@@ -3,9 +3,9 @@ import sys
 
 import pytest
 
-from ukiyomi.card import card_html, dictionary_names, split_dictionaries
-from ukiyomi.config import LONGER_KEY, SHORTER_KEY, Settings
-from ukiyomi.settings_ui import follow_lookup_key
+from uyomi.card import card_html, dictionary_names, split_dictionaries
+from uyomi.config import LONGER_KEY, SHORTER_KEY, Settings
+from uyomi.settings_ui import follow_lookup_key
 
 ENTRY = {"headwords": [{"term": "猫", "reading": "ねこ"}],
          "definitions": [{"dictionary": "Jitendex.org [2025-03-04]", "entries": ["cat"]},
@@ -45,7 +45,7 @@ def test_adjust_shortcuts_follow_the_lookup_key():
 def test_settings_tabs_roundtrip_and_lookup_change_moves_the_adjust_keys():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(), autostart=False, dictionaries=["Jitendex.org", "JMdict (French)"])
     dlg.lookup.setCurrentIndex(dlg.lookup.findData("ctrl"))                   # Shift -> Ctrl
@@ -65,7 +65,7 @@ def test_settings_tabs_roundtrip_and_lookup_change_moves_the_adjust_keys():
 
 
 def test_known_word_decks_become_an_anki_search_and_back():
-    from ukiyomi.config import decks_query, query_decks
+    from uyomi.config import decks_query, query_decks
     assert decks_query([]) == "deck:*" and query_decks("deck:*") == []
     q = decks_query(["Japanese::Vocab", "Japanese::Workbook 文法"])
     assert q == 'deck:Japanese::Vocab OR "deck:Japanese::Workbook 文法"'
@@ -77,7 +77,7 @@ def test_known_word_decks_are_checked_in_a_tree():
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     decks = ["Japanese", "Japanese::Vocab", "Japanese::Vocab::Genki 1", "Japanese::Workbook 文法", "Sciences"]
     dlg = SettingsDialog(Settings(anki_known_query="deck:Japanese::Vocab"), autostart=False, anki_decks=decks)
@@ -98,7 +98,7 @@ def test_known_word_decks_are_checked_in_a_tree():
 
 def test_simple_hover_settings_get_plain_q_and_d(tmp_path):
     import json
-    from ukiyomi.config import SHORTER_KEY
+    from uyomi.config import SHORTER_KEY
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"lookup_key": "none", "shorter_hotkey": f"shift+{SHORTER_KEY}",
                                 "longer_hotkey": "ctrl+alt+d"}), encoding="utf-8")
@@ -108,8 +108,8 @@ def test_simple_hover_settings_get_plain_q_and_d(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only (keyboard position codes)")
 def test_default_adjust_keys_follow_the_place_on_the_keyboard():
-    from ukiyomi.config import LONGER_KEY, SHORTER_KEY
-    from ukiyomi.native.windows.system import key_at, physical_key
+    from uyomi.config import LONGER_KEY, SHORTER_KEY
+    from uyomi.native.windows.system import key_at, physical_key
     assert physical_key("a") == key_at(0x1E, "a") and physical_key("d") == key_at(0x20, "d")
     assert key_at(0x1E, "a") in ("a", "q") and key_at(0x20, "d") == "d"     # QWERTY: A / D; AZERTY: Q / D
     assert key_at(0x7FF, "x") == "x"                                       # unknown key: fallback letter
@@ -120,7 +120,7 @@ def test_default_adjust_keys_follow_the_place_on_the_keyboard():
 def test_default_adjust_keys_follow_the_lookup_key_of_older_settings(tmp_path):
     import json
 
-    from ukiyomi.config import LONGER_KEY, SHORTER_KEY
+    from uyomi.config import LONGER_KEY, SHORTER_KEY
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"lookup_key": "shift"}), encoding="utf-8")       # without shortcuts: Shift+Q / Shift+D
     s = Settings.load(path)
@@ -198,8 +198,8 @@ def test_resize_shortcuts_can_be_left_empty_when_keys_are_taken(monkeypatch):
     from PySide6.QtGui import QKeySequence
     from PySide6.QtWidgets import QApplication
 
-    import ukiyomi.settings_ui as ui
-    from ukiyomi.settings_ui import SettingsDialog
+    import uyomi.settings_ui as ui
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     warnings = []
     monkeypatch.setattr(ui.QMessageBox, "warning", lambda *a: warnings.append(a[1]))   # no real window
@@ -223,7 +223,7 @@ def test_resize_shortcuts_can_be_left_empty_when_keys_are_taken(monkeypatch):
         def register(self, hid, spec):
             self.registered.append(spec)
             return True
-    from ukiyomi.app import App
+    from uyomi.app import App
     app = App.__new__(App)
     app.s, app.hotkeys, app._adjust_registered = s, Hotkeys(), False
     app._set_adjust_keys(True)
@@ -244,11 +244,11 @@ class FakeLayer:
 def app(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    from ukiyomi.app import App
-    from ukiyomi.overlay import Overlay
+    from uyomi.app import App
+    from uyomi.overlay import Overlay
     saved = []
     monkeypatch.setattr(Settings, "save", lambda self, *a, **k: saved.append(True))
-    import ukiyomi.app as app_module
+    import uyomi.app as app_module
     if app_module.MouseLayer is None:   # Mac: no mouse layer; Windows' quick menu is tested anyway
         monkeypatch.setattr(app_module, "MouseLayer", object)
     a = App.__new__(App)
@@ -270,7 +270,7 @@ def menus(app):
     from PySide6.QtWidgets import QMenu
     menu = QMenu()
     app._act_read, app._act_region = menu.addAction(""), menu.addAction("")
-    from ukiyomi.config import CAPTURE_MODES
+    from uyomi.config import CAPTURE_MODES
     app._mode_actions = {k: [] for k in CAPTURE_MODES}
     app._layer_actions, app._return_actions = [], {"initial": [], "pointer": []}
     app._add_mode_actions(menu.addMenu("Zone lue"))
@@ -285,11 +285,9 @@ def menus(app):
 def test_quick_menu_and_tray_menu_share_the_same_settings(app):
     menu, quick = menus(app)
     labels = [a.text().strip() for a in quick.actions() if a.text()]
-    keys = (["⇧ Maj", "⌘ Commande", "⌥ Option  (sert à copier)"] if sys.platform == "darwin"
-            else ["Maj", "Ctrl", "Alt  (sert à copier)"])
-    assert labels == ["Connexions", "… Yomitan", "… Anki", "Touche pour chercher", *keys, "Aucune (simple survol)",
+    assert labels == ["Connexions", "… Yomitan", "… Anki", "Chercher au survol",
                       "Souris sur le calque", "Retour de la souris", "À sa place d'avant la lecture",
-                      "Là où est le pointeur d'Ukiyomi", "Zone lue", "Fenêtre sous la souris",
+                      "Là où est le pointeur d'Uyomi", "Zone lue", "Fenêtre sous la souris",
                       "Autour de la souris", "Écran entier", "Zone fixe"]
     app._return_actions["pointer"][0].trigger()                               # quick menu
     app._mode_actions["screen"][1].trigger()
@@ -299,21 +297,27 @@ def test_quick_menu_and_tray_menu_share_the_same_settings(app):
     assert not app._return_actions["pointer"][0].isEnabled() and len(app.saved) == 3
 
 
-def test_lookup_key_from_the_quick_menu_moves_the_adjust_shortcuts(app):
-    from ukiyomi.native import VK
+def test_the_quick_menu_offers_hover_only_and_brings_it_back(app):
+    from uyomi.native import VK
     menu, quick = menus(app)
-    assert app._lookup_actions["none"].isChecked() and not app._lookup_actions["alt"].isEnabled()   # Alt: copy
-    app._lookup_actions["ctrl"].trigger()
-    assert (app.s.lookup_key, app.lookup_vk) == ("ctrl", VK["ctrl"])
+    assert list(app._lookup_actions) == ["none"]                              # no key choice in the menu
+    hover = app._lookup_actions["none"]
+    assert hover.isChecked()
+    hover.trigger()                                                           # clicked while on: stays on
+    app._refresh_menu()
+    assert app.s.lookup_key == "none" and hover.isChecked()
+    app.set_lookup_key("ctrl")                                                # a key chosen in the settings
+    assert (app.s.lookup_key, app.lookup_vk) == ("ctrl", VK["ctrl"]) and not hover.isChecked()
     q, d = app.s.shorter_hotkey.split("+")[-1], app.s.longer_hotkey.split("+")[-1]   # Q / D in AZERTY
     assert (app.s.shorter_hotkey, app.s.longer_hotkey) == (f"ctrl+{q}", f"ctrl+{d}")
-    app._lookup_actions["none"].trigger()                                     # plain hover
+    hover.trigger()                                                           # back to plain hover
     assert (app.s.lookup_key, app.lookup_vk, app.s.shorter_hotkey, app.s.longer_hotkey) == ("none", None, q, d)
+    assert hover.isChecked()
     app.set_lookup_key("alt")                                                 # used to copy: refused
-    assert app.s.lookup_key == "none" and app._lookup_actions["none"].isChecked()
+    assert app.s.lookup_key == "none"
 
 
-def test_connection_state_in_the_quick_menu_and_tooltip_lantern_never_dimmed(app):
+def test_connection_state_in_the_quick_menu_and_tooltip_icon_never_dimmed(app):
     menu, quick = menus(app)
     icons, tips = [], []
     app.tray = type("Tray", (), {"setToolTip": lambda self, t: tips.append(t),
@@ -327,4 +331,4 @@ def test_connection_state_in_the_quick_menu_and_tooltip_lantern_never_dimmed(app
     app._on_links(True, True)
     texts = [a.text().strip() for a in quick.actions()]
     assert "✓ Yomitan (navigateur)" in texts and "✓ Anki" in texts and "\n" not in tips[-1]
-    assert icons == []                                                          # the lantern never changes
+    assert icons == []                                                          # the icon never changes

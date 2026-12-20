@@ -1,10 +1,10 @@
 """Shorten / lengthen the card's word (Shift+Q / Shift+D) and choose another split in "also"."""
-from ukiyomi.anki import AnkiResult, sentence_parts
-from ukiyomi.card import ALT_LINK, card_html
-from ukiyomi.config import Settings
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_page
-from ukiyomi.model import Box
+from uyomi.anki import AnkiResult, sentence_parts
+from uyomi.card import ALT_LINK, card_html
+from uyomi.config import Settings
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_page
+from uyomi.model import Box
 
 
 def entry(term, reading, length):
@@ -49,7 +49,7 @@ def raw_line(text, y):
 
 
 def make_app(above=""):
-    from ukiyomi.app import App, Bridge, Shown
+    from uyomi.app import App, Bridge, Shown
     text = "食べ物が好き"
     raws = [raw_line(text, 120)]
     if above:   # line above with 1.5 characters of line spacing: the OCR makes another paragraph of it

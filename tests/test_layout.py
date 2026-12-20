@@ -3,9 +3,9 @@ import math
 
 import pytest
 
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_line, build_page
-from ukiyomi.model import Box
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_line, build_page
+from uyomi.model import Box
 
 
 def hline(text: str, x: float, y: float, size: float) -> RawLine:

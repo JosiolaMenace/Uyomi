@@ -1,7 +1,8 @@
-"""macOS version of the code tied to the system (ukiyomi/native/macos/): folders, keys, shortcuts, login item,
+"""macOS version of the code tied to the system (uyomi/native/macos/): folders, keys, shortcuts, login item,
 Yomitan bridge, OCR, screen coordinates."""
 import json
 import plistlib
+import os
 import subprocess
 import sys
 import threading
@@ -13,14 +14,14 @@ import pytest
 if sys.platform != "darwin":
     pytest.skip("macOS only", allow_module_level=True)
 
-from ukiyomi.native.macos import browsers, input as keys, ocr, system  # noqa: E402
+from uyomi.native.macos import browsers, input as keys, ocr, system  # noqa: E402
 
 HIRAGINO = Path("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc")
 
 
 def test_settings_logs_and_bridge_live_in_application_support():
-    from ukiyomi import bridge
-    base = Path.home() / "Library" / "Application Support" / "Ukiyomi"
+    from uyomi import bridge
+    base = Path.home() / "Library" / "Application Support" / "Uyomi"
     assert system.CONFIG_DIR == base and system.LOG_DIR == base / "logs"
     assert bridge.host_dir() == base / "yomitan_bridge"        # next to the logs (LOG_DIR.parent)
     assert system.system_language().isalpha()
@@ -68,13 +69,13 @@ def test_global_shortcut_can_be_registered_and_released():
 
 
 def test_login_item_is_a_launch_agent(tmp_path, monkeypatch):
-    monkeypatch.setattr(system, "launcher_app", lambda: None)     # without Ukiyomi.app: Python itself
-    path = tmp_path / "LaunchAgents" / "ukiyomi.plist"
+    monkeypatch.setattr(system, "launcher_app", lambda: None)     # without Uyomi.app: Python itself
+    path = tmp_path / "LaunchAgents" / "uyomi.plist"
     assert not system.autostart_enabled(path) and not system.refresh_autostart(path)
     system.set_autostart(True, path)
     job = plistlib.loads(path.read_bytes())
     assert job["Label"] == system.LABEL and job["RunAtLoad"] is True
-    assert job["ProgramArguments"][1:] == ["-m", "ukiyomi", "run"]
+    assert job["ProgramArguments"][1:] == ["-m", "uyomi", "run"]
     job["ProgramArguments"][0] = "/old/place/python"                # project moved since
     path.write_bytes(plistlib.dumps(job))
     assert system.refresh_autostart(path)
@@ -92,7 +93,7 @@ def test_bridge_is_registered_with_the_browsers_used_on_this_mac(tmp_path):
     data = json.loads(found["firefox"].read_text(encoding="utf-8"))
     launcher = Path(data["path"])
     assert launcher == folder / browsers.LAUNCHER and launcher.stat().st_mode & 0o111      # executable
-    assert launcher.read_text() == "#!/bin/sh\nexec /usr/bin/python3 -u -m ukiyomi bridge\n"
+    assert launcher.read_text() == "#!/bin/sh\nexec /usr/bin/python3 -u -m uyomi bridge\n"
     other = browsers.hosts_dir("chrome", home)                      # yomitan-api installed by someone else
     other.mkdir(parents=True)
     (other / f"{browsers.HOST_NAME}.json").write_text(json.dumps({"path": "/elsewhere/host"}), encoding="utf-8")
@@ -103,7 +104,7 @@ def test_bridge_is_registered_with_the_browsers_used_on_this_mac(tmp_path):
 
 
 def test_bridge_follows_the_project_to_its_new_folder(tmp_path):
-    from ukiyomi.runtime import bridge_command
+    from uyomi.runtime import bridge_command
     home, folder = tmp_path / "home", tmp_path / "host"
     (home / "Library" / "Application Support" / "Mozilla").mkdir(parents=True)
     launcher = folder / browsers.LAUNCHER
@@ -132,7 +133,7 @@ def page_image():
 
 
 def test_live_text_reads_horizontal_and_vertical_japanese():
-    from ukiyomi.pipeline import ocr_image
+    from uyomi.pipeline import ocr_image
     page = ocr_image(page_image(), ocr.LiveTextEngine())
     assert [(b.text, b.vertical) for b in page.blocks] == [
         ("親譲りの無鉄砲で小供の時から損ばかりしている。", False), ("一週間ほど腰を抜かした事がある", True)]
@@ -141,7 +142,7 @@ def test_live_text_reads_horizontal_and_vertical_japanese():
 
 
 def test_vision_reads_horizontal_japanese():
-    from ukiyomi.pipeline import ocr_image
+    from uyomi.pipeline import ocr_image
     page = ocr_image(page_image(), ocr.VisionEngine())
     assert page.blocks[0].text == "親譲りの無鉄砲で小供の時から損ばかりしている。"
     assert page.hit(211, 62).char.text == "無"
@@ -150,9 +151,9 @@ def test_vision_reads_horizontal_japanese():
 def test_live_text_cells_are_centred_on_the_characters():
     """Live Text's boxes are about centred but of uneven widths: cells from the start of a box to the start of the
     next one reached into the neighbour. Here the glyphs are 40 px wide, from x = 100."""
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.layout import build_page
-    from ukiyomi.model import Box
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.layout import build_page
+    from uyomi.model import Box
     widths = [20, 60, 24, 56]
     words = [RawWord(ch, Box(120 + 40 * i, 120, w, 40)) for i, (ch, w) in enumerate(zip("他には何", widths))]
     line_box = Box(180, 120, 160, 40)
@@ -177,8 +178,8 @@ def glyph_line(starts, width=32, y0=100, h=40, size=(200, 1400)):
 
 def drifting_words(text, x0, widths, y=120, h=40):
     """Words laid end to end with uneven widths, as Live Text gives them."""
-    from ukiyomi.engines import RawWord
-    from ukiyomi.model import Box
+    from uyomi.engines import RawWord
+    from uyomi.model import Box
     out, x = [], x0
     for ch, w in zip(text, widths):
         out.append(RawWord(ch, Box(x + w / 2, y, w, h)))
@@ -189,7 +190,7 @@ def drifting_words(text, x0, widths, y=120, h=40):
 def test_live_text_boxes_go_to_the_slots_of_their_glyphs():
     """Glyphs every 40 px; Live Text's boxes drift by up to half a glyph. Each character gets its glyph's slot,
     and the blank inside a glyph (い, は…) never becomes an edge."""
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     text = "他にはいかがでしょうかね"
     starts = [104 + 40 * i for i in range(len(text))]
     gray = glyph_line(starts)
@@ -204,7 +205,7 @@ def test_live_text_boxes_go_to_the_slots_of_their_glyphs():
 def test_live_text_line_with_a_speaker_name_and_a_missing_character():
     """「はるか：」 then a wide blank and the line itself, at another phase; Live Text left one glyph out.
     The glyphs of the line still get their slots."""
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     name = [104 + 36 * i for i in range(4)]                            # the name, closer set
     body = [320 + 40 * i for i in range(10)]
     gray = glyph_line(name + body, width=30)
@@ -240,7 +241,7 @@ def typeset(parts, y=100):
 def test_live_text_boxes_a_whole_cell_off_go_to_their_glyphs():
     """Live Text's first box twice too wide and a glyph it did not read (「心」は read 「心は): the boxes in between
     are a whole cell off. Each character still gets its own glyph, told by its shape."""
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     glyphs = "日本のスポーツでは「心」は精神力だ"
     gray, centres = typeset([(glyphs, 36, 40)])
     read = glyphs.replace("」", "")
@@ -259,8 +260,8 @@ class FakeReader:
         self.lines, self.images = lines, []
 
     def recognize(self, image):
-        from ukiyomi.engines import RawLine
-        from ukiyomi.model import Box
+        from uyomi.engines import RawLine
+        from uyomi.model import Box
         self.images.append(image)
         return [RawLine(t, Box(image.width / 2, y, image.width, h)) for t, h, y in self.lines]
 
@@ -269,7 +270,7 @@ def test_live_text_glyph_left_out_is_read_again():
     """「心」は read 「心は by Live Text: the slot of 」 stays empty between two characters. It is read again with the
     characters around it (furigana read as a line of their own), and 」 gets that slot."""
     from PIL import Image
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     glyphs = "日本のスポーツでは「心」は精神力だ"
     gray, centres = typeset([(glyphs, 36, 40)])
     read = glyphs.replace("」", "")
@@ -291,8 +292,8 @@ def test_live_text_glyph_left_out_is_read_again():
 def test_live_text_glyph_read_again_corrects_its_neighbour_or_is_left_out():
     """Read again, 穏り (稲刈り, 刈 left out) becomes 稲刈り; a reading that does not line up with the characters
     around leaves the line as it was."""
-    from ukiyomi.engines import RawWord
-    from ukiyomi.model import Box
+    from uyomi.engines import RawWord
+    from uyomi.model import Box
     words = [RawWord(ch, Box(100 + 40 * i, 120, 40, 40)) for i, ch in enumerate("取る＝穏り")]
     hole = ocr._Hole(at=4, boxes=[Box(300, 120, 40, 40)], x0=200, y0=100, x1=360, y1=140, before=2, after=1)
     filled = ocr._fill(words, hole, "＝稲刈り")
@@ -305,8 +306,8 @@ def test_live_text_glyph_read_again_corrects_its_neighbour_or_is_left_out():
 def test_live_text_furigana_inside_their_line_are_left_out():
     """いなさく, read by Live Text as a line of its own inside the box of 「稲作」と呼ばれ: left out, so that pointing
     under 稲作 gives 稲作. Furigana next to their line, and a line of kana as large as the text, stay."""
-    from ukiyomi.engines import RawLine
-    from ukiyomi.model import Box
+    from uyomi.engines import RawLine
+    from uyomi.model import Box
     base = RawLine("「稲作」と呼ばれ", Box(400, 120, 400, 70))          # y 85–155: text and furigana below
     inner = RawLine("いなさく", Box(330, 140, 100, 28))                 # y 126–154: inside it
     beside = RawLine("こめ", Box(500, 170, 60, 26))                     # y 157–183: under it, outside
@@ -318,8 +319,8 @@ def test_live_text_furigana_inside_their_line_are_left_out():
 def test_kanji_read_again_without_furigana_replace_live_texts_when_their_glyph_agrees():
     """Read again in their band alone, the kanji 主 (read 声 by Live Text) is taken; a reading whose glyph is not
     in the cell (一 for 本) and a change of a letter or a sign are not."""
-    from ukiyomi.engines import RawWord
-    from ukiyomi.model import Box
+    from uyomi.engines import RawWord
+    from uyomi.model import Box
     gray, centres = typeset([("日本人の主食はＡ：", 36, 40)])
     words = [RawWord(ch, Box(c, 120, 40, 44)) for ch, c in zip("日本人の声食はＡ：", centres)]
     out = ocr._swap(words, "日一人の主食はＢ；", gray, 100, 140)
@@ -331,8 +332,8 @@ def test_kanji_read_again_without_furigana_replace_live_texts_when_their_glyph_a
 def test_kanji_band_leaves_furigana_out():
     """The band read again holds the line's characters, not their furigana below."""
     import numpy as np
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.model import Box
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.model import Box
     gray, centres = typeset([("主食はお米です", 36, 40)])
     gray = gray.copy()
     gray[150:166, 100:180] = 0                                         # furigana below 主食
@@ -345,8 +346,8 @@ def test_kanji_band_leaves_furigana_out():
 def test_kanji_with_furigana_are_read_again_with_two_characters_around():
     """Furigana under 主食 (a block of a kana's height below the band): 主食 and two characters on each side are read
     again; a line without furigana is not."""
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.model import Box
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.model import Box
     gray, centres = typeset([("日本人の主食はお米です", 36, 40)])
     words = [RawWord(ch, Box(c, 128, 40, 60)) for ch, c in zip("日本人の主食はお米です", centres)]
     line = RawLine("日本人の主食はお米です", Box(320, 128, 440, 60), words)
@@ -359,7 +360,7 @@ def test_kanji_with_furigana_are_read_again_with_two_characters_around():
 def test_live_text_line_after_a_smaller_speaker_name():
     """「マイク：」 set smaller than what is said, at another pitch: what is said keeps its own pitch (the name's
     was forced on it)."""
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     name, said = "マイク：", "うん、いいよ。"
     gray, centres = typeset([(name, 26, 28), (said, 36, 40)])
     widths = [28] * len(name) + [40] * len(said)
@@ -379,7 +380,7 @@ def test_live_text_boxes_go_to_their_slots_without_the_fonts(monkeypatch):
 def test_live_text_boxes_left_alone_without_an_even_pitch():
     """Proportional text (widths all different): no grid, Live Text's boxes are kept (centred)."""
     import random
-    from ukiyomi.model import Box
+    from uyomi.model import Box
     rnd = random.Random(3)
     starts, x = [], 104
     for _ in range(12):
@@ -395,9 +396,9 @@ def test_live_text_cells_are_not_moved_to_blank_columns(monkeypatch):
     two with Live Text's boxes: it is skipped for this engine, and only for it."""
     from PIL import Image
 
-    from ukiyomi import layout, pipeline
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.model import Box
+    from uyomi import layout, pipeline
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.model import Box
     moved = []
     monkeypatch.setattr(layout, "snap_cells_to_ink", lambda *args: moved.append(args))
 
@@ -432,7 +433,7 @@ def test_live_text_answers_an_ocr_thread():
 
 
 def test_open_engine_falls_back_from_the_windows_setting():
-    from ukiyomi.engines import open_engine
+    from uyomi.engines import open_engine
     engine, reason = open_engine("oneocr")             # settings made on Windows
     assert engine.name == "livetext" and reason is None
 
@@ -455,7 +456,7 @@ def test_screen_coordinates_are_physical_pixels():
 
 
 def test_only_one_copy_runs(tmp_path):
-    code = ("import time; from ukiyomi.native.macos import input as k; print(k.single_instance('test_lock'), "
+    code = ("import time; from uyomi.native.macos import input as k; print(k.single_instance('test_lock'), "
             "flush=True); time.sleep(3)")
     first = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
     try:
@@ -473,9 +474,9 @@ def test_menu_bar_icon_has_one_menu_with_the_mouse_layer_off():
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
-    from ukiyomi.i18n import tr
+    from uyomi.app import App
+    from uyomi.config import Settings
+    from uyomi.i18n import tr
     qapp = QApplication.instance() or QApplication([])
     app = App.__new__(App)
     app.s, app.qapp, app.icon = Settings(), qapp, QIcon()
@@ -487,12 +488,12 @@ def test_menu_bar_icon_has_one_menu_with_the_mouse_layer_off():
         assert labels[:2] == [tr("Read the screen ({key})").format(key="⌥S"),
                               tr("Choose the fixed area… ({key})").format(key="⌥⇧S")]
         assert "✓ Yomitan (navigateur)" in labels and "✗ Anki fermé : pas de ＋ ni de ✓" in labels
-        assert labels.index("Touche pour chercher") < labels.index("⇧ Maj") < labels.index("⌘ Commande")
+        assert "Chercher au survol" in labels and "⇧ Maj" not in labels   # the keys: in the settings only
         assert "Souris sur le calque" in labels and "Retour de la souris" not in labels   # option, off on a Mac
         layer_action = next(a for a in tray.contextMenu().actions() if a.text() == "Souris sur le calque")
         assert layer_action.isCheckable() and not layer_action.isChecked()
         assert "Fermer le calque" in labels and labels[-1] == "Quitter"
-        assert tray.toolTip().startswith("Ukiyomi — ⌥S : lire")
+        assert tray.toolTip().startswith("Uyomi — ⌥S : lire")
     finally:
         tray.hide()
 
@@ -500,11 +501,11 @@ def test_menu_bar_icon_has_one_menu_with_the_mouse_layer_off():
 def test_settings_window_speaks_mac():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.config import Settings
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.config import Settings
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(), autostart=True)
-    assert dlg.autostart.text() == "Ouvrir Ukiyomi à l'ouverture de session"
+    assert dlg.autostart.text() == "Ouvrir Uyomi à l'ouverture de session"
     assert dlg.language.itemText(0) == "Automatique (langue de macOS)"
     assert [dlg.lookup.itemText(i) for i in range(3)] == ["⇧ Maj", "⌘ Commande", "⌥ Option"]
     assert dlg.mouse_layer.parentWidget() is not None and not dlg.mouse_layer.isChecked()   # for games, off
@@ -524,25 +525,25 @@ def test_bridge_launcher_keeps_odd_folder_names_in_one_piece(tmp_path):
 
 
 def test_login_item_opens_the_launcher_app_when_there_is_one(tmp_path, monkeypatch):
-    from ukiyomi.runtime import SOURCE_ROOT
-    app = tmp_path / "Ukiyomi.app"
+    from uyomi.runtime import SOURCE_ROOT
+    app = tmp_path / "Uyomi.app"
     (app / "Contents" / "Resources").mkdir(parents=True)
     (app / "Contents" / "Resources" / "project_folder.txt").write_text(f"{SOURCE_ROOT}\n", encoding="utf-8")
-    monkeypatch.setenv("UKIYOMI_APP", str(app))
+    monkeypatch.setenv("UYOMI_APP", str(app))
     assert system.launcher_app() == app
-    assert system.autostart_plist()["ProgramArguments"] == ["/usr/bin/open", str(app)]   # permissions of "Ukiyomi"
+    assert system.autostart_plist()["ProgramArguments"] == ["/usr/bin/open", str(app)]   # permissions of "Uyomi"
     (app / "Contents" / "Resources" / "project_folder.txt").write_text("/another/project\n", encoding="utf-8")
     monkeypatch.setattr(system.Path, "home", staticmethod(lambda: tmp_path / "nobody"))
-    if not Path("/Applications/Ukiyomi.app").exists():
+    if not Path("/Applications/Uyomi.app").exists():
         assert system.launcher_app() is None                     # another project's app: Python itself
-        assert system.autostart_plist()["ProgramArguments"][1:] == ["-m", "ukiyomi", "run"]
+        assert system.autostart_plist()["ProgramArguments"][1:] == ["-m", "uyomi", "run"]
 
 
 def test_downloaded_app_starts_itself_at_login_and_as_the_bridge(tmp_path, monkeypatch):
-    """Ukiyomi.app made by make_mac_app.sh (PyInstaller): one program, also the bridge with "bridge"."""
-    from ukiyomi import runtime
-    app = tmp_path / "Ukiyomi.app"
-    exe = app / "Contents" / "MacOS" / "Ukiyomi"
+    """Uyomi.app made by make_mac_app.sh (PyInstaller): one program, also the bridge with "bridge"."""
+    from uyomi import runtime
+    app = tmp_path / "Uyomi.app"
+    exe = app / "Contents" / "MacOS" / "Uyomi"
     exe.parent.mkdir(parents=True)
     exe.write_text("")
     monkeypatch.setattr(runtime, "FROZEN", True)
@@ -556,7 +557,7 @@ def test_downloaded_app_starts_itself_at_login_and_as_the_bridge(tmp_path, monke
     description = json.loads((browsers.hosts_dir("firefox", home) / f"{browsers.HOST_NAME}.json").read_text())
     assert description["path"] == str(folder / browsers.LAUNCHER)              # a script: it gives the argument
     assert (folder / browsers.LAUNCHER).read_text() == f"#!/bin/sh\nexec {exe.resolve()} bridge\n"
-    moved = tmp_path / "Applications" / "Ukiyomi.app" / "Contents" / "MacOS" / "Ukiyomi"   # app moved: followed
+    moved = tmp_path / "Applications" / "Uyomi.app" / "Contents" / "MacOS" / "Uyomi"   # app moved: followed
     monkeypatch.setattr(runtime.sys, "executable", str(moved))
     assert browsers.refresh_bridge(folder=folder)
     assert (folder / browsers.LAUNCHER).read_text() == f"#!/bin/sh\nexec {moved} bridge\n"
@@ -580,13 +581,13 @@ def test_captures_of_other_pixel_formats_become_bgrx():
     assert abs(r - 200) < 12 and abs(g - 30) < 12 and abs(b - 10) < 12
 
 
-def test_overlay_windows_stay_visible_while_ukiyomi_is_in_the_background():
-    """Ukiyomi never takes the focus from the app being read: without this, macOS hides its tool windows."""
+def test_overlay_windows_stay_visible_while_uyomi_is_in_the_background():
+    """Uyomi never takes the focus from the app being read: without this, macOS hides its tool windows."""
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.overlay import Overlay
-    from ukiyomi.picker import RegionPicker
+    from uyomi.overlay import Overlay
+    from uyomi.picker import RegionPicker
     QApplication.instance() or QApplication([])
     overlay = Overlay(exclude_capture=False)
     picker = RegionPicker(QRect(0, 0, 200, 100), 2.0, (0, 0), None)
@@ -595,7 +596,7 @@ def test_overlay_windows_stay_visible_while_ukiyomi_is_in_the_background():
 
 
 def test_without_screen_recording_nothing_is_read_and_the_setup_check_says_why(monkeypatch):
-    from ukiyomi.setup_check import BAD, needs_setup
+    from uyomi.setup_check import BAD, needs_setup
     asked = []
     monkeypatch.setattr(system, "screen_readable", lambda: False)
     monkeypatch.setattr(system, "ask_screen_access", lambda: asked.append(True))   # never opens System Settings
@@ -605,7 +606,7 @@ def test_without_screen_recording_nothing_is_read_and_the_setup_check_says_why(m
     row = ocr.ocr_row()
     assert row.state == BAD and "Enregistrement de l'écran" in row.detail
     assert [label for label, _ in row.actions] == ["Autoriser l'accès à l'écran"]
-    assert "relancez Ukiyomi" in row.actions[0][1]() and asked == [True]
+    assert "relancez Uyomi" in row.actions[0][1]() and asked == [True]
 
     class Browser:
         def listening(self):
@@ -613,22 +614,25 @@ def test_without_screen_recording_nothing_is_read_and_the_setup_check_says_why(m
     assert needs_setup(Browser())                                  # even with Yomitan answering
 
 
-def test_launcher_app_runs_ukiyomi_inside_its_own_program(tmp_path):
-    """Ukiyomi.app runs the .venv's Python inside its own program (not the python command, which Homebrew
-    restarts as Python.app): macOS then asks the Screen Recording permission for Ukiyomi alone."""
+def test_launcher_app_runs_uyomi_inside_its_own_program(tmp_path):
+    """Uyomi.app runs the .venv's Python inside its own program (not the python command, which Homebrew
+    restarts as Python.app): macOS then asks the Screen Recording permission for Uyomi alone."""
     import shutil
-    from ukiyomi.runtime import SOURCE_ROOT
+    from uyomi.runtime import SOURCE_ROOT
     if shutil.which("clang") is None or not (SOURCE_ROOT / ".venv" / "bin" / "python").exists():
         pytest.skip("needs Apple's command line tools and the project's .venv")
     built = subprocess.run(["sh", str(SOURCE_ROOT / "packaging" / "make_mac_launcher.sh"), str(tmp_path)],
                            capture_output=True, text=True, timeout=180)
     assert built.returncode == 0, built.stderr
-    app = tmp_path / "Ukiyomi.app"
+    app = tmp_path / "Uyomi.app"
     assert (app / "Contents" / "Resources" / "project_folder.txt").read_text().strip() == str(SOURCE_ROOT)
-    program = app / "Contents" / "MacOS" / "Ukiyomi"
+    program = app / "Contents" / "MacOS" / "Uyomi"
     assert program.read_bytes()[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")      # compiled, not a script
-    out = subprocess.run([str(program), "diagnose"], capture_output=True, text=True, timeout=60)
-    assert out.returncode == 0 and out.stdout.startswith("Ukiyomi "), out.stderr      # the .venv's packages load
+    home = tmp_path / "home"                    # its own home folder: the user's folders are never read or moved
+    home.mkdir()
+    out = subprocess.run([str(program), "diagnose"], capture_output=True, text=True, timeout=60,
+                         env={**os.environ, "HOME": str(home)})
+    assert out.returncode == 0 and out.stdout.startswith("Uyomi "), out.stderr      # the .venv's packages load
 
 
 class FakeScroll:
@@ -655,7 +659,7 @@ def test_scrolling_the_page_is_seen_but_not_inertia_nor_a_resting_finger():
     watcher = keys.ScrollWatcher(lambda: calls.append(1))
     watcher.start()
     try:
-        assert len(watcher._monitors) == 2                     # over other apps, and over Ukiyomi's card
+        assert len(watcher._monitors) == 2                     # over other apps, and over Uyomi's card
         watcher._seen(FakeScroll(30, momentum=4))              # inertia of a scroll begun before the overlay
         watcher._seen(FakeScroll(1.5))                          # finger resting on the trackpad
         assert calls == []
@@ -674,8 +678,8 @@ def test_app_closes_the_overlay_when_the_page_scrolls(monkeypatch):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
+    from uyomi.app import App
+    from uyomi.config import Settings
     QApplication.instance() or QApplication([])
     app = App.__new__(App)
     app.s, app.scroll_watch = Settings(), keys.ScrollWatcher(lambda: None)
@@ -695,8 +699,8 @@ def test_messages_show_under_the_menu_bar():
     from PySide6.QtCore import QRect
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi import overlay as ov
-    from ukiyomi.native.macos.notify import Toaster
+    from uyomi import overlay as ov
+    from uyomi.native.macos.notify import Toaster
     QApplication.instance() or QApplication([])
     o = ov.Overlay(exclude_capture=False)
     o.cover(QRect(0, 0, 800, 300), 1.0, (0, 0))
@@ -709,7 +713,7 @@ def test_messages_show_under_the_menu_bar():
         return image.pixelColor(int(x * d), int(y * d)).alpha()
     assert alpha(400, 25) == 0                                                          # under the menu bar: free
     assert alpha(400, 38 + ov.BANNER_TOP + 15) > 150                                    # the pill
-    assert Toaster().show("Zone fixe enregistrée")              # shown by Ukiyomi itself
+    assert Toaster().show("Zone fixe enregistrée")              # shown by Uyomi itself
     notice = ov._NOTICE
     area = QApplication.primaryScreen().availableGeometry()
     assert notice.isVisible() and notice.y() == area.top() + ov.BANNER_TOP and notice.width() <= notice.MAX_WIDTH
@@ -720,7 +724,7 @@ def test_messages_show_under_the_menu_bar():
 def test_card_never_takes_the_focus_from_the_app_being_read(monkeypatch):
     """Qt makes the whole app active when it raises a window: the card, raised at each word, took the focus from
     the PDF reader, which then no longer scrolled until clicked. Windows opened on purpose take it explicitly."""
-    from ukiyomi.native.macos import notify
+    from uyomi.native.macos import notify
     monkeypatch.delenv("QT_MAC_SET_RAISE_PROCESS", raising=False)
     notify.ensure_identity(Path("."), Path("."), Path("/nonexistent"))
     import os
@@ -732,7 +736,7 @@ def test_card_never_takes_the_focus_from_the_app_being_read(monkeypatch):
 def held_layer(start=(400, 300)):
     """A Mac mouse layer that holds the mouse on paper: its tap is never created nor enabled (the real mouse of
     the Mac running the tests stays free); events are given to its callback by hand."""
-    from ukiyomi.native.macos.mouse_layer import MouseLayer
+    from uyomi.native.macos.mouse_layer import MouseLayer
     signals = []
     layer = MouseLayer(lambda: signals.append(1))
     (l, t, w, h), scale = system.displays()[0]
@@ -760,7 +764,7 @@ def scroll_event(points, momentum=0, phase=0):
     return event
 
 
-def test_mac_mouse_layer_holds_moves_and_drives_ukiyomis_pointer():
+def test_mac_mouse_layer_holds_moves_and_drives_uyomis_pointer():
     import Quartz
     layer, signals, scale = held_layer()
     before = layer.pos
@@ -769,14 +773,14 @@ def test_mac_mouse_layer_holds_moves_and_drives_ukiyomis_pointer():
     drag = mouse_event(Quartz.kCGEventLeftMouseDragged, 3, 0)    # a drag moves it too (selection on the card)
     assert layer._on_event(None, Quartz.kCGEventLeftMouseDragged, drag, None) is None
     assert layer.pos[0] == before[0] + round(13 * scale)
-    assert not layer.follows_cursor and layer.pointer_needed     # real cursor frozen: Ukiyomi draws its pointer
+    assert not layer.follows_cursor and layer.pointer_needed     # real cursor frozen: Uyomi draws its pointer
 
 
 def test_mac_mouse_layer_uses_the_real_cursor_when_macos_lets_it_move():
     """macOS freezes the cursor only for the app in front: in a game, the real cursor moves and is the pointer."""
     import Quartz
     layer, _, _ = held_layer()
-    assert not layer.pointer_needed                              # before any move: no pointer of Ukiyomi's
+    assert not layer.pointer_needed                              # before any move: no pointer of Uyomi's
     move = mouse_event(Quartz.kCGEventMouseMoved, 10, -5, at=(410, 295))   # the real cursor moved
     assert layer._on_event(None, Quartz.kCGEventMouseMoved, move, None) is None     # still held from the game
     assert layer.follows_cursor and not layer.pointer_needed and layer.pos == system.to_physical(410, 295)
@@ -786,11 +790,11 @@ def test_mac_mouse_layer_uses_the_real_cursor_when_macos_lets_it_move():
 
 
 def test_mac_mouse_layer_does_not_ask_macos_for_the_screens_on_each_move(monkeypatch):
-    """Each call to macOS from the tap gives the GIL away; another Ukiyomi thread computing then made every move
+    """Each call to macOS from the tap gives the GIL away; another Uyomi thread computing then made every move
     wait (~50 ms: the cursor froze and jumped). The screens are read when the tap is turned on, not per move."""
     import Quartz
     layer, _, _ = held_layer()
-    frozen, _, scale = held_layer()                                 # real cursor frozen: Ukiyomi's pointer moves
+    frozen, _, scale = held_layer()                                 # real cursor frozen: Uyomi's pointer moves
     for one in (layer, frozen):
         one._screens = [((0, 0, 1000, 800), 2.0)]
     monkeypatch.setattr(system, "displays", lambda: pytest.fail("screens asked for during a move"))
@@ -807,7 +811,7 @@ def test_mac_mouse_layer_does_not_ask_macos_for_the_screens_on_each_move(monkeyp
 
 def test_mac_mouse_layer_shortens_pythons_switch_interval_while_a_tap_is_on():
     import sys
-    from ukiyomi.native.macos.mouse_layer import SWITCH_INTERVAL_S, MouseLayer
+    from uyomi.native.macos.mouse_layer import SWITCH_INTERVAL_S, MouseLayer
     layer, before = MouseLayer(lambda: None), sys.getswitchinterval()
     try:
         layer._wheel_enabled = True
@@ -824,7 +828,7 @@ def test_mac_mouse_layer_shortens_pythons_switch_interval_while_a_tap_is_on():
 
 
 def test_app_draws_no_pointer_of_its_own_over_a_moving_cursor():
-    from ukiyomi.app import App
+    from uyomi.app import App
     calls = []
     app = App.__new__(App)
     app.overlay = type("O", (), {"show_pointer": lambda self, x, y: calls.append(("show", x, y)),
@@ -856,7 +860,7 @@ def test_mac_mouse_layer_turns_scrolling_into_wheel_notches_without_inertia():
 
 def test_mac_mouse_layer_lets_everything_through_when_idle_or_when_the_interface_hangs():
     import Quartz
-    from ukiyomi.native.macos.mouse_layer import MouseLayer
+    from uyomi.native.macos.mouse_layer import MouseLayer
     idle = MouseLayer(lambda: None)
     move = mouse_event(Quartz.kCGEventMouseMoved, 10, 0)
     assert idle._on_event(None, Quartz.kCGEventMouseMoved, move, None) is move       # not held: passes
@@ -867,7 +871,7 @@ def test_mac_mouse_layer_lets_everything_through_when_idle_or_when_the_interface
 
 
 def test_mac_mouse_layer_thread_starts_and_stops_without_touching_the_mouse():
-    from ukiyomi.native.macos.mouse_layer import MouseLayer, permission_text
+    from uyomi.native.macos.mouse_layer import MouseLayer, permission_text
     layer = MouseLayer(lambda: None)
     layer._make_tap = lambda: False                              # as without Accessibility: never a real tap here
     layer.start()
@@ -881,7 +885,7 @@ def test_mac_mouse_layer_thread_starts_and_stops_without_touching_the_mouse():
 
 
 def test_with_the_mouse_layer_off_the_word_scrolling_is_held_when_its_wheel_option_is_off(monkeypatch):
-    """"The wheel outside the word goes to the game" unchecked: the wheel stays with Ukiyomi (as on Windows), even with
+    """"The wheel outside the word goes to the game" unchecked: the wheel stays with Uyomi (as on Windows), even with
     "Scrolling the page closes the overlay": it no longer goes through where the real cursor stood frozen."""
     import Quartz
     done = no_real_mouse(monkeypatch)
@@ -906,7 +910,7 @@ def no_real_mouse(monkeypatch):
 
 def test_mac_layer_has_the_settings_of_the_windows_one():
     """Settings › Mouse shows "click outside the card" and "wheel outside the word" when the layer has them."""
-    from ukiyomi.native.macos.mouse_layer import MouseLayer
+    from uyomi.native.macos.mouse_layer import MouseLayer
     layer, _, _ = held_layer()
     assert hasattr(MouseLayer, "take_left")
     assert layer.pass_clicks is False and layer.pass_wheel is False        # off until the app says otherwise
@@ -917,9 +921,9 @@ def test_mac_layer_has_the_settings_of_the_windows_one():
     assert layer.take_left() is False
 
 
-def test_mac_layer_click_outside_the_card_ends_it_and_lands_under_ukiyomis_pointer(monkeypatch):
+def test_mac_layer_click_outside_the_card_ends_it_and_lands_under_uyomis_pointer(monkeypatch):
     import Quartz
-    from ukiyomi.native.macos.system import to_points
+    from uyomi.native.macos.system import to_points
     done = no_real_mouse(monkeypatch)
     layer, signals, scale = held_layer()
     layer.pass_clicks = True
@@ -933,12 +937,12 @@ def test_mac_layer_click_outside_the_card_ends_it_and_lands_under_ukiyomis_point
     assert done == [("warp", where), ("free", True), ("post", where, Quartz.kCGEventLeftMouseDown)]   # …sent there
     assert not layer.state.engaged and layer._frozen is None
     assert layer.take_left() is True and layer.take_left() is False  # the interface closes the card once
-    assert layer.take_events() == []                             # the click is the game's, not Ukiyomi's
+    assert layer.take_events() == []                             # the click is the game's, not Uyomi's
     up = mouse_event(Quartz.kCGEventLeftMouseUp, button=Quartz.kCGMouseButtonLeft)
     assert layer._on_event(None, Quartz.kCGEventLeftMouseUp, up, None) is up   # its release: from the mouse
 
 
-def test_mac_layer_click_on_the_card_or_with_the_setting_off_stays_with_ukiyomi(monkeypatch):
+def test_mac_layer_click_on_the_card_or_with_the_setting_off_stays_with_uyomi(monkeypatch):
     import Quartz
     done = no_real_mouse(monkeypatch)
     click = mouse_event(Quartz.kCGEventLeftMouseDown, button=Quartz.kCGMouseButtonLeft)
@@ -949,7 +953,7 @@ def test_mac_layer_click_on_the_card_or_with_the_setting_off_stays_with_ukiyomi(
     assert layer._on_event(None, Quartz.kCGEventLeftMouseDown, click, None) is None
     assert layer.state.engaged and layer.take_left() is False
     assert [e[:2] for e in layer.take_events()] == [("down", "left")]
-    layer, _, _ = held_layer()                                   # setting off: a click anywhere is Ukiyomi's
+    layer, _, _ = held_layer()                                   # setting off: a click anywhere is Uyomi's
     assert layer._on_event(None, Quartz.kCGEventLeftMouseDown, click, None) is None
     assert layer.state.engaged and layer.take_left() is False
     assert done == []
@@ -957,7 +961,7 @@ def test_mac_layer_click_on_the_card_or_with_the_setting_off_stays_with_ukiyomi(
 
 def test_mac_layer_wheel_off_the_word_goes_to_the_game_under_the_pointer(monkeypatch):
     import Quartz
-    from ukiyomi.native.macos.system import to_points
+    from uyomi.native.macos.system import to_points
     done = no_real_mouse(monkeypatch)
     layer, _, _ = held_layer()
     layer.pass_wheel = True
@@ -970,7 +974,7 @@ def test_mac_layer_wheel_off_the_word_goes_to_the_game_under_the_pointer(monkeyp
     assert layer._on_event(None, Quartz.kCGEventScrollWheel, rest, None) is rest
 
 
-def test_mac_layer_wheel_on_the_word_or_with_a_button_down_stays_with_ukiyomi(monkeypatch):
+def test_mac_layer_wheel_on_the_word_or_with_a_button_down_stays_with_uyomi(monkeypatch):
     import Quartz
     done = no_real_mouse(monkeypatch)
     layer, _, _ = held_layer()
@@ -991,8 +995,8 @@ def test_mac_layer_wheel_on_the_word_or_with_a_button_down_stays_with_ukiyomi(mo
 
 
 def test_with_the_mouse_layer_its_wheel_option_decides_and_the_cursor_stays_when_scrolling_closes():
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
+    from uyomi.app import App
+    from uyomi.config import Settings
     app = App.__new__(App)
     app.s, app.scroll_watch = Settings(mouse_layer=True), keys.ScrollWatcher(lambda: None)
     app._set_wheel_capture = lambda on: None
@@ -1022,8 +1026,8 @@ def test_with_the_mouse_layer_its_wheel_option_decides_and_the_cursor_stays_when
 def test_settings_offer_the_scroll_option_on_a_mac():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.config import Settings
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.config import Settings
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(), autostart=False)
     assert dlg.scroll_close.parentWidget() is not None and dlg.scroll_close.isChecked()
@@ -1043,7 +1047,7 @@ def test_settings_offer_the_scroll_option_on_a_mac():
 
 def watching_layer(signals):
     """The wheel watched as during the overlay (mouse not held), without any real tap."""
-    from ukiyomi.native.macos.mouse_layer import MouseLayer
+    from uyomi.native.macos.mouse_layer import MouseLayer
     layer = MouseLayer(lambda: signals.append(1))
     layer.beat()
     layer.wheel_only = True                                      # what watch_wheel(True) sets with its tap
@@ -1074,7 +1078,7 @@ def test_a_scroll_gesture_is_decided_once_at_its_start():
 
 def test_mouse_wheel_notches_split_gestures_by_pauses_and_moves():
     import Quartz
-    from ukiyomi.native.macos import mouse_layer as ml
+    from uyomi.native.macos import mouse_layer as ml
     layer = watching_layer([])
     wheel = Quartz.kCGEventScrollWheel
 
@@ -1097,7 +1101,7 @@ def test_mouse_wheel_notches_split_gestures_by_pauses_and_moves():
 
 def test_wheel_watching_gives_the_wheel_back_when_the_interface_hangs():
     import Quartz
-    from ukiyomi.native.macos.mouse_layer import MouseLayer
+    from uyomi.native.macos.mouse_layer import MouseLayer
     layer = watching_layer([])
     layer.wheel_zone = True
     layer._beat -= MouseLayer.WATCHDOG_S + 1
@@ -1109,10 +1113,10 @@ def test_wheel_watching_gives_the_wheel_back_when_the_interface_hangs():
 
 def test_the_wheel_means_the_word_only_after_resting_on_it_or_its_card(monkeypatch):
     """Not on a word merely passed over, nor right after moving: scrolling then closes the overlay."""
-    import ukiyomi.app as app_module
-    from ukiyomi.app import WHEEL_DWELL_S, App
-    from ukiyomi.config import Settings
-    from ukiyomi.model import Box, Char
+    import uyomi.app as app_module
+    from uyomi.app import WHEEL_DWELL_S, App
+    from uyomi.config import Settings
+    from uyomi.model import Box, Char
     assert Settings().wheel_adjust is False                      # an option on a Mac, off by default
     clock = [100.0]
     monkeypatch.setattr(app_module.time, "monotonic", lambda: clock[0])
@@ -1148,8 +1152,8 @@ def test_shared_events_wait_on_threads():
 
 
 def test_app_watches_the_wheel_while_the_overlay_is_shown_only_with_the_option():
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
+    from uyomi.app import App
+    from uyomi.config import Settings
     calls, beats = [], []
     app = App.__new__(App)
     app.s, app.scroll_watch = Settings(wheel_adjust=True), keys.ScrollWatcher(lambda: None)
@@ -1166,8 +1170,8 @@ def test_app_watches_the_wheel_while_the_overlay_is_shown_only_with_the_option()
 def test_wheel_on_the_word_says_when_macos_refuses_it():
     """Without the Accessibility permission the wheel cannot be held: scrolling on the word would close the
     overlay without a word of explanation. The user is told once."""
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
+    from uyomi.app import App
+    from uyomi.config import Settings
     told = []
     app = App.__new__(App)
     app.s, app.scroll_watch = Settings(wheel_adjust=True), keys.ScrollWatcher(lambda: None)

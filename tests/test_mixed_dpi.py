@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QRect
 
-from ukiyomi import app
+from uyomi import app
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop coordinates")

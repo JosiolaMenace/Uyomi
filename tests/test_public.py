@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 
 def test_version_is_the_same_everywhere():
-    from ukiyomi import __version__
+    from uyomi import __version__
     project = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
     info = (ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8")
     assert __version__ == project
@@ -26,11 +26,11 @@ def test_demo_scene_is_read_by_the_ocr():
         pytest.skip(str(e))
     assert image.size == make_demo.SIZE
     try:
-        from ukiyomi.engines import open_engine
+        from uyomi.engines import open_engine
         engine, _ = open_engine()
     except Exception as e:  # noqa: BLE001
         pytest.skip(f"no OCR engine: {e}")
-    from ukiyomi.pipeline import ocr_image
+    from uyomi.pipeline import ocr_image
     text = "".join(b.text for b in ocr_image(image, engine).blocks)
     for line in make_demo.LINES:
         assert line[:8] in text                     # public-domain text, free font: publishable

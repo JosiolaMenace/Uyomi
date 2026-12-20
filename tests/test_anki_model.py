@@ -1,9 +1,9 @@
-"""Ukiyomi note type: creation / update in Anki, fields, sentence from the screen."""
-from ukiyomi import anki_model
-from ukiyomi.anki import AnkiAdder, kanji_html, ocr_fields, sentence_parts
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_page
-from ukiyomi.model import Box
+"""Uyomi note type: creation / update in Anki, fields, sentence from the screen."""
+from uyomi import anki_model
+from uyomi.anki import AnkiAdder, kanji_html, ocr_fields, sentence_parts
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_page
+from uyomi.model import Box
 
 GLOSSARY = {"type": "structured-content", "content": [
     {"tag": "span", "title": "word usually written using kana alone", "data": {"code": "uk"}, "content": "kana"},
@@ -103,15 +103,15 @@ def test_ensure_model_creates_then_updates_only_when_version_changes():
 
 def test_old_note_type_name_is_used_until_renamed_in_anki():
     assert anki_model.model_name(["Basic", "OCR_jpn"]) == "OCR_jpn"          # not yet renamed in Anki
-    assert anki_model.model_name(["OCR_jpn", "Ukiyomi"]) == "Ukiyomi"
-    assert anki_model.model_name(None) == "Ukiyomi"
+    assert anki_model.model_name(["OCR_jpn", "Uyomi"]) == "Uyomi"
+    assert anki_model.model_name(None) == "Uyomi"
     old = FakeAnki(models=["OCR_jpn"], css="/* ancienne version */")
     assert anki_model.ensure_model(old) == "updated" and old.models == ["OCR_jpn"]  # no second note type
     assert dict(old.calls)["updateModelStyling"]["model"]["name"] == "OCR_jpn"
     anki = FakeAnki(models=["OCR_jpn"], css=anki_model.CSS)
     res = AnkiAdder(FakeYomitan(), anki).add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8)
     assert res.status == "added" and anki.added[0]["modelName"] == "OCR_jpn"
-    assert anki.added[0]["tags"] == ["ukiyomi"]
+    assert anki.added[0]["tags"] == ["uyomi"]
 
 
 class FakeYomitan:
@@ -143,12 +143,12 @@ def test_adder_with_own_model_creates_type_and_adds_note():
 
 
 def test_new_user_deck_is_created_once_before_the_first_card():
-    anki = FakeAnki(models=["Ukiyomi"], css=anki_model.CSS)
-    adder = AnkiAdder(FakeYomitan(), anki, deck="Ukiyomi")
+    anki = FakeAnki(models=["Uyomi"], css=anki_model.CSS)
+    adder = AnkiAdder(FakeYomitan(), anki, deck="Uyomi")
     for _ in range(2):
         adder.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8, force=True)
-    assert [c[1] for c in anki.calls if c[0] == "createDeck"] == [{"deck": "Ukiyomi"}]
-    assert [n["deckName"] for n in anki.added] == ["Ukiyomi", "Ukiyomi"]
+    assert [c[1] for c in anki.calls if c[0] == "createDeck"] == [{"deck": "Uyomi"}]
+    assert [n["deckName"] for n in anki.added] == ["Uyomi", "Uyomi"]
 
 
 def test_old_meaningfr_field_is_kept_and_filled_never_renamed():
@@ -162,8 +162,8 @@ def test_old_meaningfr_field_is_kept_and_filled_never_renamed():
                 return legacy
             return super().invoke(action, **params)
 
-    anki = Old(models=["Ukiyomi"], css="/* ancienne version */")
-    adder = AnkiAdder(FakeYomitan(), anki, deck="Ukiyomi")
+    anki = Old(models=["Uyomi"], css="/* ancienne version */")
+    adder = AnkiAdder(FakeYomitan(), anki, deck="Uyomi")
     adder.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8, force=True)
     actions = [c[0] for c in anki.calls]
     assert "modelFieldAdd" not in actions and "modelFieldRename" not in actions   # no structure change

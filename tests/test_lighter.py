@@ -1,7 +1,7 @@
 """Lightening: screen watch limited to the text, Anki index partly re-read, note types kept, warm-up."""
 from PIL import Image, ImageDraw
 
-from ukiyomi.change import ChangeDetector
+from uyomi.change import ChangeDetector
 
 
 def _screen(line_y=300, extra=None):
@@ -40,22 +40,22 @@ class CountingAnki:
         if action == "findNotes":
             return list(self.notes)
         if action == "notesInfo":
-            return [{"noteId": i, "modelName": "Ukiyomi", "fields": {"Word": {"value": self.notes[i], "order": 0}}}
+            return [{"noteId": i, "modelName": "Uyomi", "fields": {"Word": {"value": self.notes[i], "order": 0}}}
                     for i in params["notes"]]
         if action == "modelNames":
-            return ["Ukiyomi"]
+            return ["Uyomi"]
         raise AssertionError(action)
 
 
 def test_known_words_partial_update_reads_only_new_notes():
-    from ukiyomi.anki import KnownWords
+    from uyomi.anki import KnownWords
     anki = CountingAnki({1: "夏", 2: "冬"})
     k = KnownWords(anki)
     assert k.update() == 2                                     # nothing yet: full re-read
     anki.calls.clear()
     anki.notes[3] = "春"
     k.update()
-    assert k.match("春") == ("Ukiyomi", [3]) and k.match("夏") == ("Ukiyomi", [1])
+    assert k.match("春") == ("Uyomi", [3]) and k.match("夏") == ("Uyomi", [1])
     assert anki.calls == ["findNotes", "notesInfo"]
     anki.calls.clear()
     k.update()                                                # no new note: no notesInfo
@@ -67,7 +67,7 @@ def test_known_words_partial_update_reads_only_new_notes():
 
 
 def test_model_names_are_asked_once_per_five_minutes():
-    from ukiyomi.anki import AnkiAdder
+    from uyomi.anki import AnkiAdder
     anki = CountingAnki({})
     anki.can_add = lambda note: True
     adder = AnkiAdder(yomitan=None, anki=anki, deck="Japanese")
@@ -80,8 +80,8 @@ def test_model_names_are_asked_once_per_five_minutes():
 
 
 def test_warm_up_lays_out_a_card_without_showing_it():
-    from ukiyomi.app import App
-    from ukiyomi.overlay import Overlay
+    from uyomi.app import App
+    from uyomi.overlay import Overlay
     app = App.__new__(App)
     app.overlay = Overlay(exclude_capture=False)
     app._warm_up_card()

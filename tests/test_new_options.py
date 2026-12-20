@@ -3,9 +3,9 @@ import json
 
 from PIL import Image, ImageDraw
 
-from ukiyomi.capture import around_rect, choose_capture_rect
-from ukiyomi.change import ChangeDetector, grid, still
-from ukiyomi.config import Settings
+from uyomi.capture import around_rect, choose_capture_rect
+from uyomi.change import ChangeDetector, grid, still
+from uyomi.config import Settings
 
 MONITOR = (0, 0, 2560, 1440)
 
@@ -37,7 +37,7 @@ def test_old_settings_are_carried_over(tmp_path):
 def test_settings_window_saves_the_new_options():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(lookup_key="shift"), autostart=False)
     assert not dlg.hover_delay.isEnabled() and not dlg.around.isEnabled()   # irrelevant: grayed out
@@ -94,7 +94,7 @@ class FakeOverlay:
 
 
 def _app(text_change="reread"):
-    from ukiyomi.app import App
+    from uyomi.app import App
     app = App.__new__(App)
     app.s = Settings(text_change=text_change)
     app.overlay = FakeOverlay()
@@ -111,9 +111,9 @@ def _app(text_change="reread"):
 
 
 def _page(chars):
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.layout import build_page
-    from ukiyomi.model import Box
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.layout import build_page
+    from uyomi.model import Box
     if not chars:
         return build_page([], 800, 240)
     words = [RawWord(c, Box(65 + 60 * i, 105, 50, 50)) for i, c in enumerate(chars)]
@@ -123,8 +123,8 @@ def _page(chars):
 def test_auto_reread_is_quiet_and_stops_after_empty_reads():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.app import MAX_EMPTY_REREADS
-    from ukiyomi.capture import Capture
+    from uyomi.app import MAX_EMPTY_REREADS
+    from uyomi.capture import Capture
     QApplication.instance() or QApplication([])
     app = _app()
     cap = Capture(_box(3), 0, 0)
@@ -160,7 +160,7 @@ def test_text_change_closes_or_rereads():
 
 
 def test_hover_delay_only_in_simple_hover(monkeypatch):
-    from ukiyomi import app as app_module
+    from uyomi import app as app_module
     now = [100.0]
     monkeypatch.setattr(app_module.time, "monotonic", lambda: now[0])
     app = _app()
@@ -178,8 +178,8 @@ def test_hover_delay_only_in_simple_hover(monkeypatch):
 def test_settings_window_mouse_layer_click_and_wheel_options():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.native import MouseLayer
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.native import MouseLayer
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     assert Settings().layer_click_passes and Settings().layer_wheel_passes      # by default: exit in one gesture
     dlg = SettingsDialog(Settings(mouse_layer=True), autostart=False)
@@ -202,8 +202,8 @@ def test_settings_window_mouse_layer_click_and_wheel_options():
 def test_settings_window_groups_what_goes_together():
     from PySide6.QtWidgets import QApplication, QGroupBox
 
-    from ukiyomi.native import MouseLayer
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.native import MouseLayer
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(mouse_layer=True), autostart=False)
     tabs = [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())]

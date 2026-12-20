@@ -7,10 +7,10 @@ import zipfile
 
 import pytest
 
-from ukiyomi.dictionary import DictionaryImportError, LocalDictionary, LocalDictionaryError
-from ukiyomi.dictionary.deinflect import default_deinflector
-from ukiyomi.dictionary.furigana import furigana_html, segments
-from ukiyomi.dictionary.local import _frequency, variants
+from uyomi.dictionary import DictionaryImportError, LocalDictionary, LocalDictionaryError
+from uyomi.dictionary.deinflect import default_deinflector
+from uyomi.dictionary.furigana import furigana_html, segments
+from uyomi.dictionary.local import _frequency, variants
 
 
 def sc(*glosses: str) -> dict:
@@ -160,8 +160,8 @@ def test_longest_match_with_deinflection(local, text, expected):
 
 
 def test_entry_has_the_shape_the_card_reads(local):
-    from ukiyomi.card import card_html, split_dictionaries
-    from ukiyomi.yomitan import frequency_rank, inflection_rules, summarize, word_tags
+    from uyomi.card import card_html, split_dictionaries
+    from uyomi.yomitan import frequency_rank, inflection_rules, summarize, word_tags
     e = first(local, "食べさせられなかった")
     assert e["maxOriginalTextLength"] == len("食べさせられなかった")
     assert inflection_rules(e) == ["causative", "potential or passive", "negative", "-た"]
@@ -171,8 +171,9 @@ def test_entry_has_the_shape_the_card_reads(local):
     main, second = split_dictionaries(e, backup_dict="JMdict (French)")
     assert main[0].glosses == ["to eat"] and second[0].glosses == ["manger"]
     assert summarize(e)["glosses"] == ["to eat"]
-    html = card_html([e])
+    html = card_html([e], frequency_details=True)
     assert "食べる" in html and "to eat" in html and "BCCWJ 500" in html
+    assert "BCCWJ" not in card_html([e]) and "très courant" in card_html([e])   # by default: one simple badge
 
 
 def test_shorter_matches_follow_for_the_adjust_keys(local):
@@ -261,8 +262,8 @@ def test_works_from_another_thread(local):
 def test_import_refuses_oversized_files_and_keeps_going_after_a_bad_one(tmp_path, monkeypatch):
     """A booby-trapped .zip (huge file once uncompressed) is refused before being read into memory; a damaged
     file does not prevent importing the next ones."""
-    from ukiyomi.dictionary import store as store_mod
-    from ukiyomi.dictionary_ui import run_imports
+    from uyomi.dictionary import store as store_mod
+    from uyomi.dictionary_ui import run_imports
     d = LocalDictionary(tmp_path / "dict.sqlite")
     big = make_zip(tmp_path / "big.zip", "Big", TERMS)
     monkeypatch.setattr(store_mod, "MAX_BANK_BYTES", 10)

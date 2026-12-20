@@ -3,13 +3,13 @@ import pytest
 
 import sys
 
-from ukiyomi.config import Settings
-from ukiyomi.native.windows import ocr as engines     # Windows OCR: OneOCR files, fallback OCR
-from ukiyomi.setup_check import BAD, OK, WARN, SetupDialog, anki_row, keys_row, needs_setup, ocr_row, yomitan_row
+from uyomi.config import Settings
+from uyomi.native.windows import ocr as engines     # Windows OCR: OneOCR files, fallback OCR
+from uyomi.setup_check import BAD, OK, WARN, SetupDialog, anki_row, keys_row, needs_setup, ocr_row, yomitan_row
 
 IS_WINDOWS = sys.platform == "win32"
 
-PREFIX = "Software\\ukiyomi_tests_setup\\"     # separate registry keys: never those of the real browsers
+PREFIX = "Software\\uyomi_tests_setup\\"     # separate registry keys: never those of the real browsers
 
 
 class Client:
@@ -32,14 +32,14 @@ class Anki:
 
 class Adder:
     def __init__(self, up, models=()):
-        self.anki, self.models, self.model_name, self.ensured = Anki(up), list(models), "Ukiyomi", 0
+        self.anki, self.models, self.model_name, self.ensured = Anki(up), list(models), "Uyomi", 0
 
     def _find_model(self):
         return self.models
 
     def ensure_model(self):
         self.ensured += 1
-        self.models.append("Ukiyomi")
+        self.models.append("Uyomi")
 
 
 @pytest.fixture
@@ -115,7 +115,7 @@ def test_probe_rejects_an_engine_that_returns_no_text():
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
 def test_yomitan_states_and_bridge_installation(tmp_path, monkeypatch):
-    import ukiyomi.bridge as bridge
+    import uyomi.bridge as bridge
     monkeypatch.setattr(bridge, "host_dir", lambda: tmp_path)
     try:
         assert yomitan_row(Client(True), PREFIX).state == OK
@@ -174,7 +174,7 @@ def test_keys_row_and_first_run_rule(no_ocr_files, monkeypatch):
 def test_dialog_shows_rows_and_runs_repairs(qtbot=None):
     from PySide6.QtWidgets import QApplication, QLabel, QPushButton
     app = QApplication.instance() or QApplication([])
-    from ukiyomi.setup_check import Row
+    from uyomi.setup_check import Row
     state = {"done": False}
 
     def fix():
@@ -200,7 +200,7 @@ def test_dialog_shows_rows_and_runs_repairs(qtbot=None):
     settle(dlg)
     label = dlg.findChild(QLabel, "row_x")
     assert state["done"] and "réparé" in label.text() and dlg.rows[0].state == OK
-    assert dlg.windowTitle() == "Ukiyomi — Vérification de l'installation"
+    assert dlg.windowTitle() == "Uyomi — Vérification de l'installation"
 
 
 def test_a_slow_check_does_not_freeze_the_window():
@@ -208,7 +208,7 @@ def test_a_slow_check_does_not_freeze_the_window():
     import time
     from PySide6.QtWidgets import QApplication, QLabel
     app = QApplication.instance() or QApplication([])
-    from ukiyomi.setup_check import Row
+    from uyomi.setup_check import Row
     release = threading.Event()
 
     def slow():
@@ -248,7 +248,7 @@ def test_the_copied_code_note_goes_away_once_anki_answers():
 
     from PySide6.QtWidgets import QApplication, QLabel
     qapp = QApplication.instance() or QApplication([])
-    adder = Adder(False, ["Ukiyomi"])
+    adder = Adder(False, ["Uyomi"])
     assert "ouvrez simplement Anki" in anki_row(adder).detail      # Anki may just be closed
     dlg = SetupDialog(lambda: [anki_row(adder)])
 

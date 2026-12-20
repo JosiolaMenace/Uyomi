@@ -1,20 +1,20 @@
 # Offline mode: the built-in dictionary
 
-Ukiyomi can look words up in two ways, chosen in the settings ("Dictionary source"):
+Uyomi can look words up in two ways, chosen in the settings ("Dictionary source"):
 
-- **Yomitan** (as before): the Yomitan browser extension, through its local API (`ukiyomi/yomitan.py`,
+- **Yomitan** (as before): the Yomitan browser extension, through its local API (`uyomi/yomitan.py`,
   `YomitanClient`). The browser must stay open.
 - **Built-in**: dictionaries in Yomitan's format (.zip), imported once into an SQLite database
-  (`ukiyomi/dictionary/`, `LocalDictionary`). No browser. Pure Python: works on a Mac too.
+  (`uyomi/dictionary/`, `LocalDictionary`). No browser. Pure Python: works on a Mac too.
 
-Nothing comes with Ukiyomi: users import their own .zip files (Jitendex, JMdict, JMdict French, frequency
+Nothing comes with Uyomi: users import their own .zip files (Jitendex, JMdict, JMdict French, frequency
 dictionaries, KANJIDIC…).
 
-## The contract: what the rest of Ukiyomi expects from a source
+## The contract: what the rest of Uyomi expects from a source
 
 `LocalDictionary` has the same methods as `YomitanClient` and returns data **of the same shape**, so that the card
 (`card.py`), Anki (`anki.py`), the kanji (`kanji.py`), the JLPT levels (`jlpt.py`) and `app.py` hardly change. Only
-the fields below are read by Ukiyomi; the other fields of Yomitan's answers may be missing.
+the fields below are read by Uyomi; the other fields of Yomitan's answers may be missing.
 
 | Method | Called by | Role |
 |---|---|---|
@@ -67,11 +67,11 @@ changing them.
 
 ### `anki_fields(text, ["furigana"])`
 
-`{"fields": [{"furigana": "<ruby>食<rt>た</rt></ruby>べる"}]}`: the only marker used by the "Ukiyomi" note type
+`{"fields": [{"furigana": "<ruby>食<rt>た</rt></ruby>べる"}]}`: the only marker used by the "Uyomi" note type
 (`anki_model.py`). All the other fields of the note (word, reading, meanings, second language, sentence, example,
-kanji, JLPT, frequency) are already computed by Ukiyomi from the entry (`anki.ocr_fields`). Yomitan's own card
+kanji, JLPT, frequency) are already computed by Uyomi from the entry (`anki.ocr_fields`). Yomitan's own card
 formats (`{glossary}`, `{audio}`…) are only for the Yomitan mode: in built-in mode, the list of formats is empty and
-only the Ukiyomi note type is offered.
+only the Uyomi note type is offered.
 
 ## Importing .zip files (Yomitan's format)
 
@@ -83,8 +83,8 @@ only the Ukiyomi note type is offered.
 | `kanji_bank_*.json` | `[kanji, on, kun, tags, meanings, stats]` | `kanji` table |
 | `tag_bank_*.json` | `[name, category, order, notes, score]` | `tags` table |
 
-Database: `dictionaries.sqlite` in `native.DATA_DIR` (Windows: `%LOCALAPPDATA%\Ukiyomi`; Mac:
-`~/Library/Application Support/Ukiyomi`). A dictionary already imported (same title) is replaced. Dictionaries can
+Database: `dictionaries.sqlite` in `native.DATA_DIR` (Windows: `%LOCALAPPDATA%\Uyomi`; Mac:
+`~/Library/Application Support/Uyomi`). A dictionary already imported (same title) is replaced. Dictionaries can
 be removed and reordered (priority, as in Yomitan).
 
 ## Lookup (as in Yomitan)
@@ -107,7 +107,7 @@ be removed and reordered (priority, as in Yomitan).
 - Compared with Yomitan (same .zip files) on 32 words, inflected or not: same word, same reading, same text found
   and same chain of transformations for all 32.
 
-From the command line: `python -m ukiyomi dict` (list), `--import file.zip`, `--remove title`, `--lookup text`.
+From the command line: `python -m uyomi dict` (list), `--import file.zip`, `--remove title`, `--lookup text`.
 
 ## What changes in the interface
 

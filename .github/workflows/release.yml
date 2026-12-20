@@ -1,4 +1,4 @@
-# On a version tag (v1.0.0…): test, then build Ukiyomi.exe, the portable zip and the installer, and attach them to a
+# On a version tag (v1.0.0…): test, then build Uyomi.exe, the portable zip and the installer, and attach them to a
 # draft GitHub release, to check and publish by hand; then the Mac app (.dmg), added to the same draft. The
 # libraries are installed in the versions of packaging/constraints.txt, so that a build can be made again
 # identically.
@@ -45,7 +45,7 @@ jobs:
       # GitHub's Python build: it is tested on a Mac with the developer's own Python
       - run: >-
           .venv/bin/python -m pytest -q
-          --deselect tests/test_macos.py::test_launcher_app_runs_ukiyomi_inside_its_own_program
+          --deselect tests/test_macos.py::test_launcher_app_runs_uyomi_inside_its_own_program
         env:
           QT_QPA_PLATFORM: offscreen
       - run: sh packaging/make_mac_app.sh

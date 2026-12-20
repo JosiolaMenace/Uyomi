@@ -1,6 +1,6 @@
 """JLPT level: matching by JMdict number, written form/reading, and badge on the card."""
-from ukiyomi.card import card_html
-from ukiyomi.jlpt import DATA_DIR, JlptIndex
+from uyomi.card import card_html
+from uyomi.jlpt import DATA_DIR, JlptIndex
 
 HEADER = "jmdict_seq,kana,kanji,waller_definition\n"
 
@@ -35,11 +35,24 @@ def test_badge_on_card_before_frequency(tmp_path):
     entry = {"headwords": [{"term": "食べる", "reading": "たべる", "tags": [{"name": "news13k"}]}],
              "frequencies": [{"dictionary": "BCCWJ", "frequency": 199}],
              "definitions": [{"dictionary": "Jitendex.org", "sequences": [1358280], "entries": ["to eat"]}]}
-    h = card_html([entry], jlpt=idx)
+    h = card_html([entry], jlpt=idx, frequency_details=True)
     assert h.index("JLPT N5") < h.index("news13k") < h.index("BCCWJ 199")
     none = dict(entry, headwords=[{"term": "似顔絵", "reading": "にがおえ"}],
                 definitions=[{"dictionary": "Jitendex.org", "sequences": [1314620], "entries": ["portrait"]}])
-    assert "JLPT" not in card_html([none], jlpt=idx)
+    assert "JLPT" not in card_html([none], jlpt=idx, frequency_details=True)
+
+
+def test_one_simple_badge_says_how_common_the_word_is(tmp_path):
+    from uyomi.card import commonness
+    idx = make_index(tmp_path)
+    entry = {"headwords": [{"term": "食べる", "reading": "たべる", "tags": [{"name": "news13k"}]}],
+             "frequencies": [{"dictionary": "BCCWJ", "frequency": 199}],
+             "definitions": [{"dictionary": "Jitendex.org", "sequences": [1358280], "entries": ["to eat"]}]}
+    h = card_html([entry], jlpt=idx)
+    assert "très courant" in h and "JLPT" not in h and "news13k" not in h and "BCCWJ" not in h
+    assert [commonness(r) for r in (199, 5000, 20000, 90000)] == [0, 1, 2, 3]
+    assert commonness(None, jlpt_level=3) == 1 and commonness(None, news=True) == 1
+    assert commonness(None) is None   # nothing known: no badge
 
 
 def test_bundled_lists_are_present():

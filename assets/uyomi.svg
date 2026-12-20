@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Uyomi's logo: the hiragana う, its initial, drawn as a wave on an orange tile.
+       The two strokes are centred on the tile: together they span x 21.5–78.5 and y 12.75–87.25.
+       Images of the icon (assets/uyomi.ico, assets/uyomi_512.png): python tools/render_icon.py -->
+  <rect x="4" y="4" width="92" height="92" rx="20" fill="#E0533A"/>
+  <path d="M39 17.75 L59 22.75" fill="none" stroke="#FFF4E6" stroke-width="10" stroke-linecap="round"/>
+  <path d="M27 45.75 C43 35.75 73 33.75 73 54.75 C73 71.75 57 79.75 39 81.75" fill="none" stroke="#FFF4E6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

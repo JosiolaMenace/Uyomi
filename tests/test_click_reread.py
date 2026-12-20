@@ -1,5 +1,5 @@
 """Visual novels: the click that closes the overlay shows the next line; the same area is read again after a moment."""
-from ukiyomi.config import CLICK_REREADS, Settings
+from uyomi.config import CLICK_REREADS, Settings
 
 
 class Timer:
@@ -14,7 +14,7 @@ class Timer:
 
 
 def make_app(seconds):
-    from ukiyomi.app import App
+    from uyomi.app import App
     app = App.__new__(App)
     app.s = Settings(click_reread_s=seconds)
     app.cap_rect = (10, 20, 800, 200)
@@ -54,8 +54,8 @@ def test_setting_values_are_checked(tmp_path):
     assert Settings.load(path).click_reread_s == 2 and 2 in CLICK_REREADS
 
 
-def test_no_reread_over_a_window_of_ukiyomi(monkeypatch):
-    from ukiyomi import app as app_module
+def test_no_reread_over_a_window_of_uyomi(monkeypatch):
+    from uyomi import app as app_module
     app = make_app(2)
     app._close_by_click()
     app._picker = object()                                        # choosing the fixed area
@@ -69,7 +69,7 @@ def test_no_reread_over_a_window_of_ukiyomi(monkeypatch):
 
 
 def test_only_a_click_starts_the_reread_not_the_wheel():
-    from ukiyomi.pointer import WM_MOUSEWHEEL, PointerState
+    from uyomi.pointer import WM_MOUSEWHEEL, PointerState
 
     class Layer:
         left_by_click = False

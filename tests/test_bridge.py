@@ -1,4 +1,4 @@
-"""Yomitan API bridge shipped with Ukiyomi: protocol with the extension, HTTP relay, installation."""
+"""Yomitan API bridge shipped with Uyomi: protocol with the extension, HTTP relay, installation."""
 import json
 import os
 import socket
@@ -12,13 +12,13 @@ import urllib.request
 
 import pytest
 
-from ukiyomi.bridge import CHROME_ORIGINS, FIREFOX_IDS, HOST_NAME, manifest
+from uyomi.bridge import CHROME_ORIGINS, FIREFOX_IDS, HOST_NAME, manifest
 
 IS_WINDOWS = sys.platform == "win32"
 if IS_WINDOWS:   # registration with the browsers: Windows-specific (registry)
-    from ukiyomi.native.windows.browsers import BROWSERS, launcher_text
-    from ukiyomi.native.windows.browsers import bridge_registered as registered
-    from ukiyomi.native.windows.browsers import install_bridge as install
+    from uyomi.native.windows.browsers import BROWSERS, launcher_text
+    from uyomi.native.windows.browsers import bridge_registered as registered
+    from uyomi.native.windows.browsers import install_bridge as install
 
 
 def free_port() -> int:
@@ -54,10 +54,10 @@ class FakeExtension:
 
 
 def start_bridge(port, tmp):
-    env = dict(os.environ, UKIYOMI_BRIDGE_PORT=str(port), LOCALAPPDATA=str(tmp))   # log outside the real folder
+    env = dict(os.environ, UYOMI_BRIDGE_PORT=str(port), LOCALAPPDATA=str(tmp))   # log outside the real folder
     if sys.platform != "win32":
         env["HOME"] = str(tmp)                                     # macOS: log under ~/Library
-    proc = subprocess.Popen([sys.executable, "-u", "-m", "ukiyomi", "bridge"], stdin=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, "-u", "-m", "uyomi", "bridge"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, env=env, cwd=os.path.dirname(os.path.dirname(__file__)))
     ext = FakeExtension(proc)
     for _ in range(100):
@@ -110,13 +110,13 @@ def test_manifests_name_the_yomitan_extension_of_each_browser_family(tmp_path):
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_windows_launcher_runs_the_bridge(tmp_path):
-    assert launcher_text(tmp_path / "python.exe").endswith('python.exe" -u -m ukiyomi bridge\r\n')
+    assert launcher_text(tmp_path / "python.exe").endswith('python.exe" -u -m uyomi bridge\r\n')
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_install_registers_every_browser_and_is_read_back(tmp_path):
     import winreg
-    prefix = "Software\\ukiyomi_tests_bridge\\"
+    prefix = "Software\\uyomi_tests_bridge\\"
     try:
         assert set(registered(prefix).values()) == {None}
         assert install(folder=tmp_path, key_prefix=prefix, python=tmp_path / "python.exe") == list(BROWSERS)
@@ -141,10 +141,10 @@ def test_install_registers_every_browser_and_is_read_back(tmp_path):
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
-def test_uninstall_removes_only_ukiyomi_keys(tmp_path):
+def test_uninstall_removes_only_uyomi_keys(tmp_path):
     import winreg
-    from ukiyomi.native.windows.browsers import uninstall_bridge as uninstall
-    prefix = "Software\\ukiyomi_tests_uninstall\\"
+    from uyomi.native.windows.browsers import uninstall_bridge as uninstall
+    prefix = "Software\\uyomi_tests_uninstall\\"
     other = tmp_path / "yomitan-api"
     other.mkdir()
     (other / "yomitan_api.json").write_text("{}", encoding="utf-8")
@@ -176,7 +176,7 @@ def test_a_web_page_cannot_stop_the_bridge_and_a_closed_browser_frees_the_port(t
     port = free_port()
     proc, ext = start_bridge(port, tmp_path)
     try:
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/ukiyomiBridgeQuit", data=b"", method="POST")
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/uyomiBridgeQuit", data=b"", method="POST")
         with pytest.raises(urllib.error.HTTPError) as refused:     # "simple" request from a web page: refused
             urllib.request.urlopen(req, timeout=3)
         assert refused.value.code == 403 and proc.poll() is None

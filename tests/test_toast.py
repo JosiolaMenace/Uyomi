@@ -1,10 +1,10 @@
-"""Notifications in Ukiyomi's name: Start menu shortcut, content, fallback to balloons."""
+"""Notifications in Uyomi's name: Start menu shortcut, content, fallback to balloons."""
 import json
 import sys
 
 import pytest
 
-from ukiyomi.native.windows.notify import APP_ID, Toaster, ensure_identity, toast_xml
+from uyomi.native.windows.notify import APP_ID, Toaster, ensure_identity, toast_xml
 
 
 def test_toast_content_is_escaped_and_silent():
@@ -15,7 +15,7 @@ def test_toast_content_is_escaped_and_silent():
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows uniquement")
 def test_fresh_shortcut_waits_before_windows_notifications(monkeypatch):
-    from ukiyomi.native.windows import notify as toast
+    from uyomi.native.windows import notify as toast
     now = [1000.0]
     monkeypatch.setattr(toast.time, "monotonic", lambda: now[0])
     t = Toaster(fresh=True)
@@ -24,13 +24,13 @@ def test_fresh_shortcut_waits_before_windows_notifications(monkeypatch):
 
 
 def test_notify_falls_back_to_the_tray_bubble():
-    from ukiyomi.app import App
+    from uyomi.app import App
     app = App.__new__(App)
     shown = []
-    app.tray = type("Tray", (), {"showMessage": lambda self, *a: shown.append(a), "icon": lambda self: "lanterne"})()
+    app.tray = type("Tray", (), {"showMessage": lambda self, *a: shown.append(a), "icon": lambda self: "icône"})()
     app.toaster = type("T", (), {"show": lambda self, *a, **k: False})()
     app.notify("Prêt")
-    assert shown and shown[0][:3] == ("Ukiyomi", "Prêt", "lanterne")
+    assert shown and shown[0][:3] == ("Uyomi", "Prêt", "icône")
     shown.clear()
     app.toaster = type("T", (), {"show": lambda self, *a, **k: True})()
     app.notify("Prêt")
@@ -40,7 +40,7 @@ def test_notify_falls_back_to_the_tray_bubble():
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows shortcut")
 def test_start_menu_shortcut_is_written_once_with_the_app_id(tmp_path):
     import subprocess
-    root, lnk, stamp = tmp_path / "projet", tmp_path / "menu" / "Ukiyomi.lnk", tmp_path / "raccourci.json"
+    root, lnk, stamp = tmp_path / "projet", tmp_path / "menu" / "Uyomi.lnk", tmp_path / "raccourci.json"
     (root / "assets").mkdir(parents=True)
     pythonw = root / ".venv" / "Scripts" / "pythonw.exe"
     assert ensure_identity(root, pythonw, stamp, lnk) and lnk.exists()

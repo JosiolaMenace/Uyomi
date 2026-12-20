@@ -1,10 +1,10 @@
-"""Translatable interface: English texts in the code, translations in ukiyomi/locale/*.po."""
+"""Translatable interface: English texts in the code, translations in uyomi/locale/*.po."""
 import re
 import sys
 from pathlib import Path
 
-from ukiyomi.config import CAPTURE_MODES
-from ukiyomi.i18n import (LOCALE_DIR, available_languages, current_language, read_po, set_language, tr,
+from uyomi.config import CAPTURE_MODES
+from uyomi.i18n import (LOCALE_DIR, available_languages, current_language, read_po, set_language, tr,
                           system_language)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -43,15 +43,15 @@ def test_po_files_round_trip(tmp_path):
 
 
 def test_missing_ocr_engine_is_reported_at_startup():
-    from ukiyomi.app import App
-    from ukiyomi.engines import OcrError
+    from uyomi.app import App
+    from uyomi.engines import OcrError
     app = App.__new__(App)
     sent = []
     app.bridge = type("Bridge", (), {"warning": type("Sig", (), {"emit": lambda self, t: sent.append(t)})()})()
 
     def no_engine():
-        raise OcrError(tr("Ukiyomi reads the screen with the text recognition of Windows' Snipping Tool, which is "
-                          "not installed: install “Snipping Tool” from the Microsoft Store, then restart Ukiyomi."))
+        raise OcrError(tr("Uyomi reads the screen with the text recognition of Windows' Snipping Tool, which is "
+                          "not installed: install “Snipping Tool” from the Microsoft Store, then restart Uyomi."))
     app._ensure_engine = no_engine
     app._start_engine()
-    assert sent and sent[0].startswith("La reconnaissance de texte n'est pas disponible : Ukiyomi lit l'écran")
+    assert sent and sent[0].startswith("La reconnaissance de texte n'est pas disponible : Uyomi lit l'écran")

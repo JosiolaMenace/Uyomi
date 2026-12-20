@@ -1,13 +1,13 @@
-# Contributing to Ukiyomi
+# Contributing to Uyomi
 
-Thanks for your interest! Ukiyomi is a personal project maintained in spare time: bug reports, translations and
+Thanks for your interest! Uyomi is a personal project maintained in spare time: bug reports, translations and
 small, focused pull requests are the most welcome.
 
 ## Reporting a bug
 
-Right-click the lantern next to the clock (on a Mac, click it in the menu bar) › **Copy the diagnostic (for a bug
+Right-click the う icon next to the clock (on a Mac, click it in the menu bar) › **Copy the diagnostic (for a bug
 report)**, and paste it into the issue with the steps that lead to the problem. The diagnostic contains your Windows
-or macOS version, Ukiyomi's settings, the state of OCR / Yomitan / Anki and the end of the log, without any text you
+or macOS version, Uyomi's settings, the state of OCR / Yomitan / Anki and the end of the log, without any text you
 read or your user name.
 
 ## Running from source
@@ -17,36 +17,36 @@ Windows 10 or 11, Python 3.11:
 ```
 py -3.11 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m ukiyomi run
+.venv\Scripts\python -m uyomi run
 ```
 
-Already using the installed Ukiyomi? Quit it, then double-click **`tools\run_from_source.bat`** to try your
-changes: it starts `ukiyomi run --dev`, which leaves the installed app's "start with Windows" entry and Start
-menu shortcut alone. Quit it and start the installed Ukiyomi again when you are done.
+Already using the installed Uyomi? Quit it, then double-click **`tools\run_from_source.bat`** to try your
+changes: it starts `uyomi run --dev`, which leaves the installed app's "start with Windows" entry and Start
+menu shortcut alone. Quit it and start the installed Uyomi again when you are done.
 
 macOS 13 Ventura or later, Python 3.11 or later:
 
 ```
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m ukiyomi run
+.venv/bin/python -m uyomi run
 ```
 
 On a Mac, macOS asks once for **Screen Recording** (to read the screen) and may ask for **Input Monitoring**
-(to know which keys are held), for the app that starts Ukiyomi. `sh packaging/make_mac_launcher.sh` makes
-**Ukiyomi.app** in `~/Applications`: a small compiled program (`packaging/mac_launcher.c`) that runs this
-folder's `.venv` Python inside the app, so the permissions are asked for "Ukiyomi" alone (started from the
+(to know which keys are held), for the app that starts Uyomi. `sh packaging/make_mac_launcher.sh` makes
+**Uyomi.app** in `~/Applications`: a small compiled program (`packaging/mac_launcher.c`) that runs this
+folder's `.venv` Python inside the app, so the permissions are asked for "Uyomi" alone (started from the
 Terminal, Homebrew's Python restarts as its own Python.app, which needs them too). macOS sees each rebuild as a
 new app: allow it again after rebuilding (project moved, other Python version). Shortcuts use Qt's names: Alt is Option ⌥, Ctrl is Command ⌘.
 
-Other commands, handy while developing (`python -m ukiyomi --help`):
+Other commands, handy while developing (`python -m uyomi --help`):
 
 ```
-.venv\Scripts\python -m ukiyomi ocr image.png --debug check.png      # OCR an image, draw the boxes
-.venv\Scripts\python -m ukiyomi lookup image.png --at 910,1148       # OCR, then a Yomitan lookup at a point
-.venv\Scripts\python -m ukiyomi demo image.png --at 910,1148 --out preview
-.venv\Scripts\python -m ukiyomi diagnose
-.venv\Scripts\python -m ukiyomi dict --import jitendex.zip --lookup 食べさせられなかった   # built-in dictionary
+.venv\Scripts\python -m uyomi ocr image.png --debug check.png      # OCR an image, draw the boxes
+.venv\Scripts\python -m uyomi lookup image.png --at 910,1148       # OCR, then a Yomitan lookup at a point
+.venv\Scripts\python -m uyomi demo image.png --at 910,1148 --out preview
+.venv\Scripts\python -m uyomi diagnose
+.venv\Scripts\python -m uyomi dict --import jitendex.zip --lookup 食べさせられなかった   # built-in dictionary
 ```
 
 ## Tests
@@ -69,7 +69,7 @@ Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyri
 | `layout.py`, `model.py` | characters, furigana, blocks, reading order; what is under a point |
 | `overlay.py`, `card.py`, `kanji.py` | the overlay, the dictionary card, the kanji readings |
 | `selection.py`, `picker.py` | selecting text to copy; drawing the fixed area |
-| `yomitan.py`, `bridge.py` | Yomitan API client; Ukiyomi's own bridge to the browser extension |
+| `yomitan.py`, `bridge.py` | Yomitan API client; Uyomi's own bridge to the browser extension |
 | `dictionary/`, `dictionary_ui.py`, `source.py` | built-in dictionary (offline mode): Yomitan .zip import, deinflection, lookup; import window; choice between Yomitan and the built-in dictionary (see `docs/offline.md`) |
 | `anki.py`, `anki_model.py` | AnkiConnect client, card fields, sentence, words already known; the note type |
 | `audio.py` | word pronunciation from JapanesePod101: ▶ on the card, Audio field of Anki cards |
@@ -81,13 +81,13 @@ Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyri
 ### Code tied to the operating system
 
 Everything that calls the system (keys, mouse, global shortcuts, notifications, OCR engines, registering the
-bridge with browsers, folders, autostart) lives in `ukiyomi/native/<platform>/`: `windows/` and `macos/`. The rest of
-the code imports these names from `ukiyomi.native` only; `native/__init__.py` lists them all with one line each.
+bridge with browsers, folders, autostart) lives in `uyomi/native/<platform>/`: `windows/` and `macos/`. The rest of
+the code imports these names from `uyomi.native` only; `native/__init__.py` lists them all with one line each.
 A test fails if a shared module imports `ctypes`, `winreg`, `winrt` or the like.
 
-To port Ukiyomi to another system, add `native/<platform>/` with the same module names (`input.py`,
+To port Uyomi to another system, add `native/<platform>/` with the same module names (`input.py`,
 `mouse_layer.py`, `notify.py`, `system.py`, `ocr.py`, `browsers.py`) and give each name the behaviour described in
-the Windows version. `MouseLayer` is optional; its pointer logic is shared (`ukiyomi/pointer.py`), and the Mac version holds the
+the Windows version. `MouseLayer` is optional; its pointer logic is shared (`uyomi/pointer.py`), and the Mac version holds the
 mouse with a Quartz event tap (Accessibility permission, off by default). On a Mac, text is read by Live Text
 (VisionKit, vertical text included), with the Vision framework as a fallback; `tests/test_macos.py` covers that
 folder.
@@ -97,11 +97,11 @@ Code, comments, log messages and the command line are in English; only the inter
 ## Translations
 
 Interface texts are written in English in the code, wrapped in `tr("…")` (or `N_("…")` for constants, translated
-where they are displayed). Translations live in `ukiyomi/locale/<language>.po`, a standard gettext file that
+where they are displayed). Translations live in `uyomi/locale/<language>.po`, a standard gettext file that
 [Poedit](https://poedit.net/) or any text editor can open.
 
-- **New language**: copy `ukiyomi/locale/fr.po` to `de.po` (for example), translate every `msgstr`, and add the
-  language's own name to `LANGUAGE_NAMES` in `ukiyomi/i18n.py`. No other code change is needed.
+- **New language**: copy `uyomi/locale/fr.po` to `de.po` (for example), translate every `msgstr`, and add the
+  language's own name to `LANGUAGE_NAMES` in `uyomi/i18n.py`. No other code change is needed.
 - **After changing texts in the code**: run `.venv\Scripts\python tools/update_po.py`, then fill in the new empty
   `msgstr`. A test fails while a text has no translation, or when its `{fields}` differ from the English.
 
@@ -116,9 +116,9 @@ winget install JRSoftware.InnoSetup
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-This builds `dist\app\Ukiyomi\` (`Ukiyomi.exe`, and `ukiyomi-bridge.exe` started by the browser), a portable
-`.zip` and `Ukiyomi-<version>-setup.exe`. The recipes are `packaging/ukiyomi.spec` (PyInstaller) and
-`packaging/ukiyomi.iss` (Inno Setup). Keep the version in `pyproject.toml`, `ukiyomi/__init__.py` and
+This builds `dist\app\Uyomi\` (`Uyomi.exe`, and `uyomi-bridge.exe` started by the browser), a portable
+`.zip` and `Uyomi-<version>-setup.exe`. The recipes are `packaging/uyomi.spec` (PyInstaller) and
+`packaging/uyomi.iss` (Inno Setup). Keep the version in `pyproject.toml`, `uyomi/__init__.py` and
 `packaging/version_info.txt` in sync.
 
 `packaging/constraints.txt` holds the exact library versions of the released builds, so that a build can be made
@@ -140,9 +140,9 @@ Tool, so it also tests the Windows OCR fallback.
 sh packaging/make_mac_app.sh
 ```
 
-This builds `dist/app/Ukiyomi.app` (Python, Qt and Ukiyomi inside; one program, also the Yomitan bridge when the
-browser starts it with `bridge`) and `dist/Ukiyomi-<version>-macOS-apple-silicon.dmg` (`-intel` when built on an
-Intel Mac). The recipe is `packaging/ukiyomi_mac.spec`. The app is signed ad hoc, not with an Apple Developer ID:
+This builds `dist/app/Uyomi.app` (Python, Qt and Uyomi inside; one program, also the Yomitan bridge when the
+browser starts it with `bridge`) and `dist/Uyomi-<version>-macOS-apple-silicon.dmg` (`-intel` when built on an
+Intel Mac). The recipe is `packaging/uyomi_mac.spec`. The app is signed ad hoc, not with an Apple Developer ID:
 on another Mac, Gatekeeper asks once to confirm the opening (**Open Anyway**), and each build is a new app for the
 permissions. On a version tag, `.github/workflows/release.yml` builds the `.dmg` on GitHub's Apple silicon runner
 and adds it to the draft release.
@@ -150,4 +150,4 @@ and adds it to the draft release.
 ## License
 
 By contributing, you agree that your contribution is licensed under the GNU General Public License v3.0 or later,
-like the rest of Ukiyomi.
+like the rest of Uyomi.

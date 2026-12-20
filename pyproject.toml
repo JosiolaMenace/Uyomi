@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]   # license given as an SPDX expression
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ukiyomi"
+name = "uyomi"
 version = "1.1.0"
 description = "Read Japanese anywhere on your screen with a hover dictionary and one-key Anki cards"
 requires-python = ">=3.11"
@@ -15,7 +15,7 @@ dependencies = [
     "PySide6-Essentials>=6.8",
     "truststore>=0.10",   # HTTPS certificates checked by Windows or macOS (pronunciation, dictionaries)
     "oneocr>=1.0.12; sys_platform == 'win32'",
-    # Windows notifications in Ukiyomi's name (otherwise: icon balloons, in the name of "Python")
+    # Windows notifications in Uyomi's name (otherwise: icon balloons, in the name of "Python")
     "winrt-Windows.UI.Notifications>=3; sys_platform == 'win32'",
     "winrt-Windows.Data.Xml.Dom>=3; sys_platform == 'win32'",
     # Windows' built-in OCR: fallback when the Snipping Tool (OneOCR) is missing, and the engine of Windows 10
@@ -30,23 +30,23 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/JosiolaMenace/Ukiyomi"
-Issues = "https://github.com/JosiolaMenace/Ukiyomi/issues"
+Homepage = "https://github.com/JosiolaMenace/Uyomi"
+Issues = "https://github.com/JosiolaMenace/Uyomi/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# Building Ukiyomi.exe / Ukiyomi.app (packaging/build.ps1, packaging/build_mac.sh)
+# Building Uyomi.exe / Uyomi.app (packaging/build.ps1, packaging/build_mac.sh)
 build = ["pyinstaller>=6"]
 # Other OCR engines through owocr, to compare them from the command line
-# (python -m ukiyomi ocr IMAGE --engine screenai): several GB (PyTorch…). pip install -e ".[owocr]"
+# (python -m uyomi ocr IMAGE --engine screenai): several GB (PyTorch…). pip install -e ".[owocr]"
 owocr = ["owocr[screenai,ndlocrlite,meikiocr]>=1.26"]
 
 [tool.setuptools.packages.find]
-include = ["ukiyomi*"]   # ukiyomi and all its subpackages: dictionary/, native/, native/windows/, native/macos/
+include = ["uyomi*"]   # uyomi and all its subpackages: dictionary/, native/, native/windows/, native/macos/
 
 [tool.setuptools.package-data]
-ukiyomi = ["locale/*.po"]   # interface translations
-"ukiyomi.dictionary" = ["ja_transforms.json"]   # deinflection rules (offline mode)
+uyomi = ["locale/*.po"]   # interface translations
+"uyomi.dictionary" = ["ja_transforms.json"]   # deinflection rules (offline mode)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

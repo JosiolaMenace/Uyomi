@@ -1,6 +1,6 @@
 #!/bin/sh
-# macOS: builds Ukiyomi.app, a complete app (Python, Qt and Ukiyomi inside, nothing else to install), and the
-# .dmg to share it: dist/Ukiyomi-<version>-macOS-<apple-silicon|intel>.dmg, which holds the app and a link to
+# macOS: builds Uyomi.app, a complete app (Python, Qt and Uyomi inside, nothing else to install), and the
+# .dmg to share it: dist/Uyomi-<version>-macOS-<apple-silicon|intel>.dmg, which holds the app and a link to
 # the Applications folder. The app runs on Macs of the same kind as the one that built it.
 #
 #     sh packaging/make_mac_app.sh
@@ -25,30 +25,30 @@ esac
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# icon: the lantern of assets/ukiyomi_512.png at every size macOS asks for
-ICONSET="$WORK/Ukiyomi.iconset"
+# icon: the う of assets/uyomi_512.png at every size macOS asks for
+ICONSET="$WORK/Uyomi.iconset"
 mkdir -p "$ICONSET"
 for s in 16 32 128 256; do
-  sips -z $s $s assets/ukiyomi_512.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $s $s assets/uyomi_512.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   d=$((s * 2))
-  sips -z $d $d assets/ukiyomi_512.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $d $d assets/uyomi_512.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
-cp assets/ukiyomi_512.png "$ICONSET/icon_512x512.png"
-iconutil -c icns "$ICONSET" -o "$WORK/Ukiyomi.icns"
+cp assets/uyomi_512.png "$ICONSET/icon_512x512.png"
+iconutil -c icns "$ICONSET" -o "$WORK/Uyomi.icns"
 
 # the app
-UKIYOMI_ICNS="$WORK/Ukiyomi.icns" "$PY" -m PyInstaller packaging/ukiyomi_mac.spec --noconfirm --log-level WARN \
+UYOMI_ICNS="$WORK/Uyomi.icns" "$PY" -m PyInstaller packaging/uyomi_mac.spec --noconfirm --log-level WARN \
   --distpath dist/app --workpath build/mac
-APP=dist/app/Ukiyomi.app
+APP=dist/app/Uyomi.app
 codesign --force --deep --sign - "$APP"          # one signature for the whole app, Apple silicon needs one
 codesign --verify --deep --strict "$APP"
 
 # the .dmg: the app and a link to Applications, to drag it there
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/Ukiyomi.app"
+ditto "$APP" "$STAGE/Uyomi.app"
 ln -s /Applications "$STAGE/Applications"
-DMG="dist/Ukiyomi-$VERSION-macOS-$KIND.dmg"
+DMG="dist/Uyomi-$VERSION-macOS-$KIND.dmg"
 rm -f "$DMG"
-hdiutil create -quiet -volname "Ukiyomi $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+hdiutil create -quiet -volname "Uyomi $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
 echo "Built: $APP and $DMG"

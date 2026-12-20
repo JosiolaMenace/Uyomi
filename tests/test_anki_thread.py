@@ -1,7 +1,7 @@
 """A closed Anki must not slow down hovering: its checks have their own thread and are not repeated."""
 from test_adjust import ENTRIES, make_app
 
-from ukiyomi.anki import AnkiResult
+from uyomi.anki import AnkiResult
 
 
 class Recorder:

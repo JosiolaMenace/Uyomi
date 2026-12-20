@@ -4,15 +4,15 @@ import sys
 
 import pytest
 
-from ukiyomi.capture import choose_capture_rect
-from ukiyomi.config import Settings, migrate_config
-from ukiyomi.native import qt_to_spec
+from uyomi.capture import choose_capture_rect
+from uyomi.config import Settings, migrate_config
+from uyomi.native import qt_to_spec
 
 IS_WINDOWS = sys.platform == "win32"
 if IS_WINDOWS:   # start with Windows: "Run" registry key
     import winreg
 
-    from ukiyomi.native.windows.system import autostart_command, autostart_enabled, refresh_autostart, set_autostart
+    from uyomi.native.windows.system import autostart_command, autostart_enabled, refresh_autostart, set_autostart
 
 MONITOR = (0, 0, 2560, 1440)
 
@@ -50,7 +50,7 @@ def test_settings_dialog_roundtrip():
     from PySide6.QtGui import QKeySequence
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.settings_ui import SettingsDialog, spec_to_qt
+    from uyomi.settings_ui import SettingsDialog, spec_to_qt
     QApplication.instance() or QApplication([])
     assert spec_to_qt("alt+shift+s") == "Alt+Shift+S"
     dlg = SettingsDialog(Settings(), autostart=False)
@@ -65,7 +65,7 @@ def test_settings_dialog_roundtrip():
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_autostart_registry_on_a_test_key():
-    key, value = r"Software\ukiyomi_tests", "Ukiyomi_test"
+    key, value = r"Software\uyomi_tests", "Uyomi_test"
     try:
         set_autostart(True, key, value)
         assert autostart_enabled(key, value)
@@ -78,28 +78,28 @@ def test_autostart_registry_on_a_test_key():
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
         except OSError:
             pass
-    assert autostart_command().endswith('pythonw.exe" -m ukiyomi run')
+    assert autostart_command().endswith('pythonw.exe" -m uyomi run')
 
 
 def test_settings_of_the_old_ocr_jpn_folder_are_taken_over(tmp_path):
-    old, new = tmp_path / "ocr_jpn", tmp_path / "Roaming" / "Ukiyomi"
+    old, new = tmp_path / "ocr_jpn", tmp_path / "Roaming" / "Uyomi"
     old.mkdir()
     (old / "settings.json").write_text(json.dumps({"anki_format": "ocr_jpn", "anki_deck": "Japanese::Vocab"}),
                                        encoding="utf-8")
     assert migrate_config(new, (tmp_path / "absent", old)) and not old.exists()
     s = Settings.load(new / "settings.json")
-    assert (s.anki_format, s.anki_deck) == ("ukiyomi", "Japanese::Vocab")  # old name of our note type
+    assert (s.anki_format, s.anki_deck) == ("uyomi", "Japanese::Vocab")  # old name of our note type
     assert not migrate_config(new, (old,))                                # only once
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_settings_move_from_dot_config_to_the_usual_windows_folders(tmp_path):
-    from ukiyomi.config import CONFIG_DIR, LOG_DIR
+    from uyomi.config import CONFIG_DIR, LOG_DIR
     import os
     from pathlib import Path
-    assert CONFIG_DIR == Path(os.environ["APPDATA"]) / "Ukiyomi"
-    assert LOG_DIR == Path(os.environ["LOCALAPPDATA"]) / "Ukiyomi" / "logs"
-    dot, older, new = tmp_path / ".config" / "ukiyomi", tmp_path / ".config" / "ocr_jpn", tmp_path / "Ukiyomi"
+    assert CONFIG_DIR == Path(os.environ["APPDATA"]) / "Uyomi"
+    assert LOG_DIR == Path(os.environ["LOCALAPPDATA"]) / "Uyomi" / "logs"
+    dot, older, new = tmp_path / ".config" / "uyomi", tmp_path / ".config" / "ocr_jpn", tmp_path / "Uyomi"
     for d, deck in ((dot, "Recent"), (older, "Old")):
         d.mkdir(parents=True)
         (d / "settings.json").write_text(json.dumps({"anki_deck": deck}), encoding="utf-8")
@@ -111,20 +111,20 @@ def test_settings_move_from_dot_config_to_the_usual_windows_folders(tmp_path):
 
 def test_new_user_defaults_are_neutral():
     s = Settings()
-    assert s.anki_deck == "Ukiyomi" and s.backup_dictionary == "none"
+    assert s.anki_deck == "Uyomi" and s.backup_dictionary == "none"
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_autostart_follows_the_project_and_drops_the_old_name():
-    key = r"Software\ukiyomi_tests"
+    key = r"Software\uyomi_tests"
     try:
-        assert not refresh_autostart(key, "Ukiyomi_test", ("OCR_jpn_test",))   # disabled: nothing to do
+        assert not refresh_autostart(key, "Uyomi_test", ("OCR_jpn_test",))   # disabled: nothing to do
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             winreg.SetValueEx(k, "OCR_jpn_test", 0, winreg.REG_SZ, r'"C:\ancien\pythonw.exe" -m ocr_jpn run')
-        assert refresh_autostart(key, "Ukiyomi_test", ("OCR_jpn_test",))
-        assert autostart_enabled(key, "Ukiyomi_test") and not autostart_enabled(key, "OCR_jpn_test")
+        assert refresh_autostart(key, "Uyomi_test", ("OCR_jpn_test",))
+        assert autostart_enabled(key, "Uyomi_test") and not autostart_enabled(key, "OCR_jpn_test")
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
-            assert winreg.QueryValueEx(k, "Ukiyomi_test")[0] == autostart_command()
+            assert winreg.QueryValueEx(k, "Uyomi_test")[0] == autostart_command()
     finally:
         try:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
@@ -133,7 +133,7 @@ def test_autostart_follows_the_project_and_drops_the_old_name():
 
 
 def test_icon_file_has_every_size():
-    from ukiyomi.icon import ICO_FILE, ICO_SIZES, ico_bytes, read_ico
+    from uyomi.icon import ICO_FILE, ICO_SIZES, ico_bytes, read_ico
     images = read_ico(ICO_FILE.read_bytes())
     assert sorted(images) == sorted(ICO_SIZES)
     assert read_ico(ico_bytes({16: images[16], 256: images[256]})) == {16: images[16], 256: images[256]}
@@ -142,7 +142,7 @@ def test_icon_file_has_every_size():
 def test_region_picker_converts_to_physical_pixels():
     from PySide6.QtCore import QRect
 
-    from ukiyomi.picker import to_physical
+    from uyomi.picker import to_physical
     assert to_physical(QRect(10, 20, 100, 50), 1.0, (0, 0)) == (10, 20, 100, 50)
     assert to_physical(QRect(10, 20, 100, 50), 1.5, (2560, 0)) == (2575, 30, 150, 75)
 
@@ -163,9 +163,9 @@ def test_settings_survive_wrong_values_and_are_written_in_one_go(tmp_path):
 def test_card_appearance_width_opacity_and_meanings(tmp_path):
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.card import card_html
-    from ukiyomi.overlay import POPUP_WIDTH, CardPopup
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.card import card_html
+    from uyomi.overlay import POPUP_WIDTH, CardPopup
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     entry = {"headwords": [{"term": "見る", "reading": "みる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": [f"sense {i}"]} for i in range(5)]}
@@ -199,7 +199,7 @@ def test_the_widest_card_stays_within_a_small_screen():
     from PySide6.QtCore import QRect
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.overlay import Overlay
+    from uyomi.overlay import Overlay
     QApplication.instance() or QApplication([])
     overlay = Overlay()
     overlay.cover(QRect(0, 0, 640, 480), 1.0, (0, 0))
@@ -213,8 +213,8 @@ def test_the_settings_fit_on_a_small_screen():
     from PySide6.QtGui import QWheelEvent
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.config import Settings
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.config import Settings
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(), False)
     assert dlg.minimumSizeHint().height() <= 600                  # 1080p at 150 %: about 670 with the title bar

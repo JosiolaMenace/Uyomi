@@ -1,4 +1,4 @@
-"""License texts shipped inside the built app (used by packaging/ukiyomi.spec and packaging/ukiyomi_mac.spec).
+"""License texts shipped inside the built app (used by packaging/uyomi.spec and packaging/uyomi_mac.spec).
 
 The app carries Python, Qt (through PySide6) and other libraries, whose licenses ask for their texts to travel
 with it. collect() lists the files to add under licenses/ in the app:
@@ -6,7 +6,7 @@ with it. collect() lists the files to add under licenses/ in the app:
 - README.txt: each bundled component with its version and license, and where the source code of Qt and PySide6
   (LGPL) can be downloaded. Written at build time from the packages actually bundled.
 - LGPL-3.0.txt: the license of Qt and PySide6, whose packages do not include its text (the GNU GPL itself is
-  Ukiyomi's LICENSE, shipped next to it).
+  Uyomi's LICENSE, shipped next to it).
 - Python/LICENSE.txt: Python's license, followed by those of the libraries it embeds (OpenSSL, libffi, SQLite…).
 - <package>/…: the license files of each bundled package, and its software bill of materials (SBOM) when it has
   one (Qt's lists every third-party library inside Qt, with its license).
@@ -23,10 +23,10 @@ from typing import Iterable, Optional
 
 HERE = Path(__file__).resolve().parent
 LGPL = HERE / "licenses" / "LGPL-3.0.txt"
-# The Qt packages also carry a "LicenseRef-Qt-Commercial" file: Ukiyomi uses Qt under the LGPL, so it is left out.
+# The Qt packages also carry a "LicenseRef-Qt-Commercial" file: Uyomi uses Qt under the LGPL, so it is left out.
 SKIPPED = {"licenseref-qt-commercial.txt"}
 LICENSE_NAMES = ("license", "licence", "copying", "notice", "authors")
-SELF = "ukiyomi"
+SELF = "uyomi"
 QT_SOURCES = "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{version}-src/"
 
 
@@ -47,7 +47,7 @@ def normalized(name: str) -> str:
 
 def bundled_distributions(names: Iterable[str]) -> list[metadata.Distribution]:
     """Installed packages that provide these modules or files ("PIL.Image", "PySide6\\Qt6Core.dll"…),
-    Ukiyomi itself excepted, sorted by name."""
+    Uyomi itself excepted, sorted by name."""
     owners = metadata.packages_distributions()
     found: dict[str, str] = {}
     for name in names:
@@ -108,8 +108,8 @@ def homepage(dist: metadata.Distribution) -> Optional[str]:
 
 def index_text(dists: list[metadata.Distribution], app_version: str, qt_version: Optional[str] = None) -> str:
     """licenses/README.txt: what is inside the app, under which license, and where each text is."""
-    lines = [f"Ukiyomi {app_version}: licenses of the components inside this app", "",
-             "Ukiyomi is free software under the GNU General Public License v3.0 or later: LICENSE (the text of",
+    lines = [f"Uyomi {app_version}: licenses of the components inside this app", "",
+             "Uyomi is free software under the GNU General Public License v3.0 or later: LICENSE (the text of",
              "the GNU GPL) and THIRD_PARTY.md are next to this folder.", "",
              f"Python {platform.python_version()}: PSF License, in Python/LICENSE.txt, followed by the licenses of the",
              "libraries Python embeds (OpenSSL, libffi, zlib, SQLite…).", ""]

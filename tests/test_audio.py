@@ -1,4 +1,4 @@
-"""Pronunciation of words (JapanesePod101) for Anki cards of the Ukiyomi note."""
+"""Pronunciation of words (JapanesePod101) for Anki cards of the Uyomi note."""
 import base64
 import hashlib
 import io
@@ -8,8 +8,8 @@ import urllib.parse
 
 import pytest
 
-from ukiyomi import anki_model, audio
-from ukiyomi.anki import AnkiAdder, AnkiError
+from uyomi import anki_model, audio
+from uyomi.anki import AnkiAdder, AnkiError
 from test_anki_model import FakeAnki, FakeYomitan, block_of
 
 
@@ -25,9 +25,9 @@ def test_word_is_asked_by_writing_and_reading_or_by_kana_alone():
 
 
 def test_media_file_name_is_stable_and_safe_for_anki():
-    assert audio.media_filename("猫", "ねこ") == "ukiyomi_jpod_猫_ねこ.mp3"
-    assert audio.media_filename("コーヒー", "コーヒー") == "ukiyomi_jpod_コーヒー.mp3"
-    assert audio.media_filename('a/b:c [x]', "") == "ukiyomi_jpod_abcx.mp3"
+    assert audio.media_filename("猫", "ねこ") == "uyomi_jpod_猫_ねこ.mp3"
+    assert audio.media_filename("コーヒー", "コーヒー") == "uyomi_jpod_コーヒー.mp3"
+    assert audio.media_filename('a/b:c [x]', "") == "uyomi_jpod_abcx.mp3"
 
 
 class Reply(io.BytesIO):
@@ -75,10 +75,10 @@ def test_audio_field_is_only_in_the_note_type_when_audio_is_on():
 
 
 class Collection(FakeAnki):
-    """Anki collection that already has the up-to-date Ukiyomi note, without an Audio field."""
+    """Anki collection that already has the up-to-date Uyomi note, without an Audio field."""
 
     def __init__(self, refuse=False):
-        super().__init__(models=["Ukiyomi"], css=anki_model.CSS)
+        super().__init__(models=["Uyomi"], css=anki_model.CSS)
         self.fields = list(anki_model.FIELDS)
         self.refuse, self.slow, self.media = refuse, [], {}
 
@@ -105,7 +105,7 @@ def test_existing_note_type_gets_the_audio_field_once_with_time_to_answer_anki()
     anki, told = Collection(), []
     assert anki_model.ensure_model(anki, audio=True, before_audio_field=lambda: told.append(1)) == "updated"
     assert anki.slow == [("modelFieldAdd", anki_model.AUDIO_FIELD_WAIT_S,
-                          {"modelName": "Ukiyomi", "fieldName": "Audio", "index": len(anki_model.FIELDS)})]
+                          {"modelName": "Uyomi", "fieldName": "Audio", "index": len(anki_model.FIELDS)})]
     assert told == [1] and anki_model.AUDIO_FIELD_WAIT_S >= 60
     back = dict(anki.calls)["updateModelTemplates"]["model"]["templates"]["Recognition"]["Back"]
     assert "{{Audio}}" in back                                    # template updated even if the version was right
@@ -121,7 +121,7 @@ def adder(anki, monkeypatch, recording=b"ID3 deki"):
         asked.append((term, reading))
         return (audio.FOUND if recording else audio.MISSING), recording
     monkeypatch.setattr(audio, "word_audio", fetch)
-    a = AnkiAdder(FakeYomitan(), anki, deck="Ukiyomi")
+    a = AnkiAdder(FakeYomitan(), anki, deck="Uyomi")
     a.audio = True
     a.asked = asked
     return a
@@ -133,7 +133,7 @@ def test_added_card_gets_the_pronunciation(monkeypatch):
     a.notice = told.append
     res = a.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8)
     assert res.status == "added" and a.asked == [("出来る", "できる")]
-    name = "ukiyomi_jpod_出来る_できる.mp3"
+    name = "uyomi_jpod_出来る_できる.mp3"
     assert anki.added[0]["fields"]["Audio"] == f"[sound:{name}]" and anki.media[name] == b"ID3 deki"
     assert len(told) == 1 and "Audio" in told[0]                  # warned: Anki may ask a question
 
@@ -173,8 +173,8 @@ def test_duplicate_is_refused_before_downloading_anything(monkeypatch):
     assert not a.asked
 
 
-@pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_NET") != "1",
-                    reason="queries JapanesePod101: set UKIYOMI_LIVE_NET=1 to run it")
+@pytest.mark.skipif(os.environ.get("UYOMI_LIVE_NET") != "1",
+                    reason="queries JapanesePod101: set UYOMI_LIVE_NET=1 to run it")
 def test_live_japanesepod101_has_common_words_and_reports_missing_ones():
     status, mp3 = audio.download("猫", "ねこ")
     assert status == audio.FOUND
@@ -200,13 +200,13 @@ def test_answers_are_remembered_but_not_a_silent_network(monkeypatch):
 
 def test_temporary_file_is_written_once(tmp_path):
     p = audio.audio_file("猫", "ねこ", b"ID3 neko", folder=tmp_path)
-    assert p.name == "ukiyomi_jpod_猫_ねこ.mp3" and p.read_bytes() == b"ID3 neko"
+    assert p.name == "uyomi_jpod_猫_ねこ.mp3" and p.read_bytes() == b"ID3 neko"
     stamp = p.stat().st_mtime_ns
     assert audio.audio_file("猫", "ねこ", b"ID3 neko", folder=tmp_path) == p and p.stat().st_mtime_ns == stamp
 
 
 def test_card_shows_the_play_button_only_when_asked():
-    from ukiyomi.card import ADD_LINK, AUDIO_LINK, card_html
+    from uyomi.card import ADD_LINK, AUDIO_LINK, card_html
     from test_anki_model import ENTRY
     assert AUDIO_LINK not in card_html([ENTRY])
     html = card_html([ENTRY], audio_link=True, anki_button_shown=True)
@@ -219,8 +219,8 @@ def test_card_shows_the_play_button_only_when_asked():
 def test_play_button_downloads_then_plays_or_says_why(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    import ukiyomi.app as appmod
-    from ukiyomi.app import App, Shown
+    import uyomi.app as appmod
+    from uyomi.app import App, Shown
     from test_anki_model import ENTRY
 
     class Banner:
@@ -244,8 +244,8 @@ def test_play_button_downloads_then_plays_or_says_why(monkeypatch):
 
 def test_audio_is_off_by_default_and_saved():
     from PySide6.QtWidgets import QApplication
-    from ukiyomi.config import Settings
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.config import Settings
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     assert not Settings().card_audio and not Settings().anki_audio   # nothing is sent over the Internet without choosing it
     dlg = SettingsDialog(Settings(), autostart=False)

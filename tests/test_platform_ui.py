@@ -1,5 +1,5 @@
 """Names of keys and shortcuts as displayed, on Windows and on Mac (tested everywhere)."""
-from ukiyomi.platform_ui import key_label, modifier_label
+from uyomi.platform_ui import key_label, modifier_label
 
 
 def test_windows_shortcuts_read_alt_s():

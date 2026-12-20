@@ -1,5 +1,5 @@
 """Words already in Anki, whatever the note type (collection index)."""
-from ukiyomi.anki import AnkiAdder, AnkiResult, KnownWords, field_role, field_words
+from uyomi.anki import AnkiAdder, AnkiResult, KnownWords, field_role, field_words
 
 NOTES = [  # sample modelled on the real collection (note types, field names, formats)
     {"modelName": "Japanese sentences+", "fields": {
@@ -23,7 +23,7 @@ NOTES = [  # sample modelled on the real collection (note types, field names, fo
         "Front": {"value": "｛そんな / こんな / あんな｝N", "order": 0}, "Back": {"value": "that kind of", "order": 1}}},
     {"modelName": "Lexique personnel", "fields": {
         "Japonais": {"value": "背負い投げ", "order": 0}, "Français": {"value": "projection", "order": 1}}},
-    {"modelName": "Ukiyomi", "fields": {
+    {"modelName": "Uyomi", "fields": {
         "Word": {"value": "夏", "order": 0}, "Furigana": {"value": "<ruby>夏<rt>なつ</rt></ruby>", "order": 2},
         "Sentence": {"value": "日本の<b>夏</b>は暑い。", "order": 5}}},
 ]
@@ -74,7 +74,7 @@ def test_index_finds_words_from_any_note_type_without_false_positives():
     assert k.find("ボロボロ") == "Basic (optional reversed card)"
     assert k.find("こんな") == "Basic (and reversed card)+"
     assert k.find("背負い投げ") == "Lexique personnel"
-    assert k.find("夏") == "Ukiyomi"                                       # not through the RTK kanji card
+    assert k.find("夏") == "Uyomi"                                       # not through the RTK kanji card
     assert k.find("ありがとう", "ありがとう", usually_kana=True) == "Genki Decks"
     assert k.find("でも") is None                                          # present only in sentences / definitions
     assert k.find("ぼろ") is None and k.find("木村") is None
@@ -91,7 +91,7 @@ def test_adder_blocks_known_words_then_allows_forcing():
     assert adder.add("厳しい", None, 0, 3, entries, force=True).status == "added"
     new = [{"headwords": [{"term": "似顔絵", "reading": "にがおえ"}], "definitions": []}]
     assert adder.add("似顔絵", None, 0, 3, new).status == "added"
-    assert adder.known.match("似顔絵") == ("Ukiyomi", [42])                # added to the index, with its note
+    assert adder.known.match("似顔絵") == ("Uyomi", [42])                # added to the index, with its note
 
 
 def test_index_keeps_the_notes_of_each_word_for_the_open_button():
@@ -100,9 +100,9 @@ def test_index_keeps_the_notes_of_each_word_for_the_open_button():
     assert k.match("厳しい") == ("Japanese sentences+", [1000])
     assert k.match("今年", "ことし") == ("Genki Decks", [1002])
     assert k.match("ありがとう", "ありがとう", usually_kana=True) == ("Genki Decks", [1001])
-    assert k.match("夏") == ("Ukiyomi", [1007])                              # the RTK card (1004) is ignored
+    assert k.match("夏") == ("Uyomi", [1007])                              # the RTK card (1004) is ignored
     assert k.match("でも") is None
-    k.add("夏", "Ukiyomi", "なつ", note_id=99)
+    k.add("夏", "Uyomi", "なつ", note_id=99)
     assert k.match("夏")[1] == [1007, 99] and k.match("なつ")[1] == [99]
 
 
@@ -115,7 +115,7 @@ def test_probe_and_duplicate_carry_the_note_ids():
 
 
 def test_known_words_only_in_the_chosen_deck():
-    from ukiyomi.anki import scope_deck
+    from uyomi.anki import scope_deck
     assert scope_deck("deck:Japanese::Vocab") == "Japanese::Vocab" == scope_deck('"deck:Japanese::Vocab"')
     assert scope_deck('deck:"Japanese::Workbook 文法"') == "Japanese::Workbook 文法"
     assert scope_deck("deck:*") is None and scope_deck("deck:A or deck:B") is None
