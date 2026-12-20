@@ -207,7 +207,7 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
             buttons = QDialogButtonBox()
             self.again = buttons.addButton(tr("Check again"), QDialogButtonBox.ButtonRole.ActionRole)
             self.again.clicked.connect(self.refresh)
-            buttons.addButton(tr("Finish setup"), QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self.accept)
+            buttons.addButton(tr("Done"), QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self.accept)
             layout = QVBoxLayout(self)
             layout.addWidget(intro)
             layout.addWidget(self.body)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+import webbrowser
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -360,6 +361,11 @@ class App:
         from .native import screen_readable
         if not self.s.setup_shown:   # first start: the welcome (it also asks for the screen when needed)
             QTimer.singleShot(1500, self._first_run_check)
+        elif builtin(getattr(self, "yomitan", None)) and not self._has_word_dictionary():
+            # nothing to look words up with: the first start's download failed (no Internet then…), or every
+            # dictionary was removed. The basic ones are installed again, with the welcome to show it.
+            log.info("no dictionary of words: basic dictionaries installed again")
+            QTimer.singleShot(1500, self._install_basics)
         elif not screen_readable():
             # Mac without the "Screen Recording" permission: the capture would contain no text.
             # The setup check says so and offers to grant it (a notification may stay hidden).
@@ -428,26 +434,24 @@ class App:
         self._act_read.triggered.connect(lambda: QTimer.singleShot(250, self.read_screen))  # menu closed first
         self._act_region = menu.addAction("")
         self._act_region.triggered.connect(lambda: QTimer.singleShot(250, self.pick_region))
+        menu.addAction(tr("Close the overlay")).triggered.connect(self.close_overlay)
         self._mode_actions = {key: [] for key in CAPTURE_MODES}
         self._layer_actions: list = []
         self._return_actions = {key: [] for key in CURSOR_RETURNS}
+        menu.addSeparator()
         if IS_MAC:
             # Mac: a click on the menu bar icon opens its only menu, which therefore includes the quick menu
-            menu.addSeparator()
             self._add_link_actions(menu)
             menu.addSeparator()
             self._add_lookup_actions(menu)
-            menu.addSeparator()
-        modes = menu.addMenu(tr("Captured area"))
+        modes = menu.addMenu(tr("Area to read"))
         self._add_mode_actions(modes)
         if MouseLayer is not None:
             self._add_layer_action(menu)
-        if IS_MAC:
-            menu.addSeparator()
-        menu.addAction(tr("Setup check…")).triggered.connect(self.open_setup)
-        menu.addAction(tr("Copy the diagnostic (for a bug report)")).triggered.connect(self.copy_diagnostic)
+        menu.addSeparator()
         menu.addAction(tr("Settings…")).triggered.connect(self.open_settings)
-        menu.addAction(tr("Close the overlay")).triggered.connect(self.close_overlay)
+        menu.addAction(tr("Setup check…")).triggered.connect(self.open_setup)
+        self._add_help_menu(menu.addMenu(tr("Help")))
         menu.addSeparator()
         menu.addAction(tr("Quit")).triggered.connect(self.qapp.quit)
         tray.setContextMenu(menu)
@@ -471,6 +475,16 @@ class App:
             act.setActionGroup(group)
             act.triggered.connect(lambda _=False, k=key: self.set_capture_mode(k))
             self._mode_actions[key].append(act)
+
+    def _add_help_menu(self, menu: QMenu) -> None:
+        """Help: the guide, reporting a problem (the diagnostic copied, the issue page opened), and the version,
+        the first thing asked in a bug report."""
+        from . import GUIDE_URL, __version__
+        menu.addAction(tr("User guide (opens the browser)")).triggered.connect(lambda: webbrowser.open(GUIDE_URL))
+        menu.addAction(tr("Report a problem…")).triggered.connect(self.report_problem)
+        menu.addAction(tr("Copy the diagnostic (for a bug report)")).triggered.connect(self.copy_diagnostic)
+        menu.addSeparator()
+        menu.addAction(tr("Uyomi {version}").format(version=__version__)).setEnabled(False)
 
     def _add_layer_action(self, menu: QMenu) -> None:
         act = menu.addAction(tr("Mouse on the overlay"))
@@ -499,7 +513,7 @@ class App:
                 act.triggered.connect(lambda _=False, k=key: self.set_cursor_return(k))
                 self._return_actions[key].append(act)
             menu.addSeparator()
-        self._menu_title(menu, tr("Captured area"))
+        self._menu_title(menu, tr("Area to read"))
         self._add_mode_actions(menu, indent="   ")
         return menu
 
@@ -661,7 +675,7 @@ class App:
         self._refresh_menu()
         log.info("fixed area: %s", rect)
         self.notify(tr("Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the "
-                       "icon (Captured area).").format(w=rect[2], h=rect[3], key=key_label(self.s.hotkey)))
+                       "icon (Area to read).").format(w=rect[2], h=rect[3], key=key_label(self.s.hotkey)))
         QTimer.singleShot(200, self.read_screen)
 
     # ------------------------------------------------------------ settings
@@ -675,14 +689,12 @@ class App:
         """First start. With the built-in dictionary and nothing imported yet (a new user): the basic
         dictionaries install by themselves and the welcome opens, with its one question. Otherwise (Yomitan in
         the browser, dictionaries already there): the setup check, if an essential piece is missing."""
-        from .dictionary_ui import BASE_DICTIONARIES
         from .setup_check import needs_setup
         self.s.setup_shown = True
         self.s.save()
         if builtin(self.yomitan) and not self.yomitan.listening():
             log.info("first start: basic dictionaries installed, welcome opened")
-            self.install_dictionaries(BASE_DICTIONARIES)
-            self.open_welcome()
+            self._install_basics()
         elif needs_setup(self.yomitan):
             log.info("incomplete installation: setup check opened")
             self.open_setup()
@@ -693,6 +705,28 @@ class App:
     _second_language = ""              # chosen in the welcome: its dictionary becomes the card's second line
     _install_errors: list = []         # what the last installs could not do
 
+    def _install_basics(self) -> None:
+        """The basic dictionaries (English meanings, frequency, kanji) installed in the background, and the
+        welcome window opened: it shows the progress and asks for a second language."""
+        from .dictionary_ui import BASE_DICTIONARIES
+        self.install_dictionaries(BASE_DICTIONARIES)
+        self.open_welcome()
+
+    def _has_word_dictionary(self) -> bool:
+        """The built-in dictionary holds a dictionary of words, even turned off (then the user chose so)."""
+        try:
+            return any(d.terms for d in self.yomitan.store.dictionaries())
+        except Exception:  # noqa: BLE001 — unreadable database: as if empty (importing rebuilds it)
+            return False
+
+    def retry_install(self) -> None:
+        """Welcome › Try again: what failed in the last install, downloaded again."""
+        names = list(getattr(self._installer, "last_failed", None) or [])
+        if names:
+            self._install_errors = []
+            self._installer.last_failed = []
+            self.install_dictionaries(names)
+
     def install_dictionaries(self, names) -> None:
         from .welcome import Installer
         if self._installer is None:
@@ -701,14 +735,16 @@ class App:
                 lambda imported, errors: self.bridge.installed.emit(imported, errors))
         self._installer.add(names)
 
-    def _installer_state(self) -> tuple[str, int, int, bool]:
+    def _installer_state(self) -> tuple[str, int, int, bool, bool]:
+        """(label, done, total, busy, failed) for the welcome window."""
         busy = self._installer is not None and self._installer.busy
         label, done, total = self._install_state
         if busy:
-            return label or tr("Starting the download…"), done, total, True
+            return label or tr("Starting the download…"), done, total, True, False
         if self._install_errors:
-            return tr("Some dictionaries could not be installed: see the setup check."), 0, 0, False
-        return tr("Done: the dictionaries are installed."), 0, 0, False
+            return (tr("Some dictionaries could not be installed. Check the Internet connection, then click "
+                       "Try again."), 0, 0, False, True)
+        return tr("Done: the dictionaries are installed."), 0, 0, False, False
 
     def _on_installed(self, imported: list[str], errors: list[str]) -> None:
         """Every dictionary asked is done: the app reads from them at once."""
@@ -723,8 +759,9 @@ class App:
                 self.s.save()
         self._apply_source()
         if errors:
-            self.notify(tr("Some dictionaries could not be installed: {errors} (setup check › Recommended "
-                           "dictionaries to try again).").format(errors="; ".join(errors)), error=True)
+            self.notify(tr("Some dictionaries could not be installed: {errors}. Check the Internet connection, "
+                           "then try again: Setup check › Recommended dictionaries.").format(
+                errors="; ".join(errors)), error=True)
         elif imported:
             self.notify(tr("Dictionaries ready. {key}: read the screen, then point at a word.").format(
                 key=key_label(self.s.hotkey)))
@@ -742,7 +779,7 @@ class App:
             screen = None
         dlg = WelcomeDialog(self._installer_state, current_language(), key_label(self.s.hotkey),
                             screen_row=None if screen is None or screen.state == OK else screen,
-                            open_setup=lambda: QTimer.singleShot(0, self.open_setup))
+                            open_setup=lambda: QTimer.singleShot(0, self.open_setup), retry=self.retry_install)
         dlg.finished.connect(lambda _result: self._on_welcome_closed(dlg))
         self._welcome_dlg = dlg
         self._bring_front(dlg)
@@ -763,6 +800,12 @@ class App:
         from .diagnose import report
         self._set_clipboard(report())
         self.notify(tr("Diagnostic copied: paste it into your bug report (it contains no text you read)."))
+
+    def report_problem(self) -> None:
+        """Help › Report a problem…: the diagnostic copied, then GitHub's new issue page opened in the browser."""
+        from . import ISSUES_URL
+        self.copy_diagnostic()
+        webbrowser.open(ISSUES_URL)
 
     @staticmethod
     def _bring_front(dlg) -> None:

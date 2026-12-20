@@ -97,8 +97,9 @@ TEXT_CHANGES = {"close": N_("Close the overlay"), "reread": N_("Read the text ag
 CLICK_REREADS = (0, 1, 2, 3, 5)
 HOVER_DELAYS = (0, 100, 200, 300, 500)   # plain hover: the mouse must stop this long (ms) before the card
 # keys held with the mouse: "Shift", "Ctrl", "Alt" (Mac: "⇧ Shift", "⌘ Command"…)
-LOOKUP_KEYS = {k: modifier_label(k) for k in ("shift", "ctrl", "alt")} | {"none": N_("None (simple hover)")}
-SELECT_KEYS = {k: modifier_label(k) for k in ("alt", "ctrl", "shift")} | {"none": N_("None (no selection)")}
+LOOKUP_KEYS = ({k: modifier_label(k) for k in ("shift", "ctrl", "alt")}
+               | {"none": N_("None: just rest the mouse on the word")})
+SELECT_KEYS = {k: modifier_label(k) for k in ("alt", "ctrl", "shift")} | {"none": N_("None (no copying)")}
 # Mouse on the overlay: where the real cursor reappears when the overlay closes
 CURSOR_RETURNS = {"initial": N_("Where it was before reading"), "pointer": N_("Where Uyomi's pointer is")}
 AUTO_DICT, NO_DICT = "", "none"     # card dictionaries: automatic choice / none (backup line)
@@ -209,7 +210,8 @@ class Settings:
     exclude_from_capture: bool = True   # overlay invisible to screen captures (ours included)
     yomitan_url: str = DEFAULT_URL
     dictionary_source: str = "builtin"  # builtin (imported dictionaries, offline) or yomitan (browser extension)
-    language: str = "en"                # interface language ("en", "fr"…; empty: the system's)
+    language: str = ""                  # interface language ("en", "fr"…; empty: the system's, English if
+                                        # Uyomi does not speak it)
     setup_shown: bool = False           # setup check already offered at first start
     startup_notice: bool = True         # "Ready" notification at startup (errors are always reported)
     card_scale: int = 100               # text size of the card (%, see CARD_SCALES)

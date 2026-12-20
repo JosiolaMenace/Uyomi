@@ -5,8 +5,22 @@
 - **First start in one window.** The basic dictionaries download and install by themselves, without a question:
   English meanings (Jitendex), how common each word is (BCCWJ) and the kanji (KANJIDIC). A welcome window asks
   only whether the meanings should also come in a second language, and installs its JMdict. It goes on in the
-  background if the window is closed. The setup check stays, as **Advanced setup…**, for Yomitan in the browser,
-  Anki and other dictionaries.
+  background if the window is closed. The setup check stays (its **Setup check…** button), for Yomitan in the
+  browser, Anki and other dictionaries.
+- The first download failed (no Internet)? The welcome window offers **Try again**, and if Uyomi still has no
+  dictionary at its next start, it installs the basic ones again by itself.
+- Settings in six tabs instead of seven, the ones a newcomer needs first: **General**, **Reading**, **Card**,
+  **Dictionaries** (now also which dictionary fills the card, and the second-language line), **Keys and mouse**
+  (the shortcuts with the click, the wheel and the mouse on the overlay), **Anki**. Clearer labels, a
+  **Restore defaults** button that undoes every change, and a **Help** button that opens the guide.
+- The icon's menu: **Settings…** and **Setup check…** side by side, and a **Help** menu with the guide online,
+  **Report a problem…** (the diagnostic copied, GitHub's issue page opened) and Uyomi's version. *Captured area*
+  is now *Area to read*.
+- New installations speak the system's language (English or French) instead of always English.
+- macOS, from the source code: one command, `sh packaging/install_mac.sh`, installs or updates everything and
+  makes the app (it keeps the app when nothing changed, so macOS keeps its permissions).
+- README: a three-step quick start at the top, a table of contents, a Troubleshooting section and a map of the
+  settings.
 - Quick menu: the lookup key choices (Shift, Ctrl, Alt…) are gone; one item, **Look up on hover**, stays. Holding
   a key to look up is still chosen in **Settings › Reading**.
 - The card shows one badge for how common a word is (**very common**, **common**, **uncommon**, **rare**)

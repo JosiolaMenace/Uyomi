@@ -39,207 +39,223 @@ msgstr "Le dictionnaire intégré ne trouve pas ce mot."
 msgid "Yomitan does not find this word."
 msgstr "Yomitan ne trouve pas ce mot."
 
-#: app.py:49
+#: app.py:50
 msgid "✓ Yomitan (browser)"
 msgstr "✓ Yomitan (navigateur)"
 
-#: app.py:49
+#: app.py:50
 msgid "✗ Yomitan does not answer: browser closed?"
 msgstr "✗ Yomitan ne répond pas : navigateur fermé ?"
 
-#: app.py:50
+#: app.py:51
 msgid "✗ Anki closed: no ＋ or ✓"
 msgstr "✗ Anki fermé : pas de ＋ ni de ✓"
 
-#: app.py:53
+#: app.py:54
 msgid "✓ Built-in dictionary"
 msgstr "✓ Dictionnaire intégré"
 
-#: app.py:53
+#: app.py:54
 msgid "✗ No dictionary imported: see Settings"
 msgstr "✗ Aucun dictionnaire importé : voir les Réglages"
 
-#: app.py:347
+#: app.py:348
 msgid "Shortcut(s) already taken by another program: {keys}. Change them in Settings (the う icon)."
 msgstr "Raccourci(s) déjà pris par un autre programme : {keys}. Changez-les dans Réglages (icône う)."
 
-#: app.py:350 app.py:1068 setup_check.py:129
+#: app.py:351 app.py:1111 setup_check.py:129
 msgid "{key} + hover"
 msgstr "{key} + survol"
 
-#: app.py:351 setup_check.py:130
+#: app.py:352 setup_check.py:130
 msgid "hover"
 msgstr "survol"
 
-#: app.py:352
+#: app.py:353
 msgid "Ready. {read}: read ({mode}). {how}: look up. {close}: close."
 msgstr "Prêt. {read} : lire ({mode}). {how} : chercher. {close} : fermer."
 
-#: app.py:441 app.py:502
-msgid "Captured area"
-msgstr "Zone lue"
-
-#: app.py:447
-msgid "Setup check…"
-msgstr "Vérifier l'installation…"
-
-#: app.py:448
-msgid "Copy the diagnostic (for a bug report)"
-msgstr "Copier le diagnostic (pour signaler un problème)"
-
-#: app.py:449
-msgid "Settings…"
-msgstr "Réglages…"
-
-#: app.py:450 config.py:93
+#: app.py:437 config.py:93
 msgid "Close the overlay"
 msgstr "Fermer le calque"
 
+#: app.py:447 app.py:516
+msgid "Area to read"
+msgstr "Zone lue"
+
 #: app.py:452
+msgid "Settings…"
+msgstr "Réglages…"
+
+#: app.py:453 welcome.py:162
+msgid "Setup check…"
+msgstr "Vérifier l'installation…"
+
+#: app.py:454 settings_ui.py:182
+msgid "Help"
+msgstr "Aide"
+
+#: app.py:456
 msgid "Quit"
 msgstr "Quitter"
 
-#: app.py:476
+#: app.py:483
+msgid "User guide (opens the browser)"
+msgstr "Guide d'utilisation (ouvre le navigateur)"
+
+#: app.py:484
+msgid "Report a problem…"
+msgstr "Signaler un problème…"
+
+#: app.py:485
+msgid "Copy the diagnostic (for a bug report)"
+msgstr "Copier le diagnostic (pour signaler un problème)"
+
+#: app.py:487
+msgid "Uyomi {version}"
+msgstr "Uyomi {version}"
+
+#: app.py:490
 msgid "Mouse on the overlay"
 msgstr "Souris sur le calque"
 
-#: app.py:478
+#: app.py:492
 msgid "While reading, the game or program underneath no longer sees the mouse"
 msgstr "Pendant la lecture, le jeu ou le logiciel dessous ne voit plus la souris"
 
-#: app.py:493
+#: app.py:507
 msgid "Mouse return"
 msgstr "Retour de la souris"
 
-#: app.py:508
+#: app.py:522
 msgid "Connections"
 msgstr "Connexions"
 
-#: app.py:515
+#: app.py:529
 msgid "Look up on hover"
 msgstr "Chercher au survol"
 
-#: app.py:517
+#: app.py:531
 msgid "Rest the mouse on a word to see its card. To look up only while holding a key: Settings › Reading."
 msgstr "Laissez la souris sur un mot pour voir sa fiche. Pour ne chercher qu'en tenant une touche : Réglages › Lecture."
 
-#: app.py:584
+#: app.py:598
 msgid "Read the screen ({key})"
 msgstr "Lire l'écran ({key})"
 
-#: app.py:585
+#: app.py:599
 msgid "Choose the fixed area… ({key})"
 msgstr "Choisir la zone fixe… ({key})"
 
-#: app.py:598
+#: app.py:612
 msgid "Uyomi — {key}: read ({mode})"
 msgstr "Uyomi — {key} : lire ({mode})"
 
-#: app.py:663
-msgid "Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the icon (Captured area)."
+#: app.py:677
+msgid "Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the icon (Area to read)."
 msgstr "Zone fixe enregistrée ({w} × {h}). {key} lira désormais cette zone ; changez de mode depuis l'icône (Zone lue)."
 
-#: app.py:708
+#: app.py:743
 msgid "Starting the download…"
 msgstr "Début du téléchargement…"
 
-#: app.py:710
-msgid "Some dictionaries could not be installed: see the setup check."
-msgstr "Certains dictionnaires n'ont pas pu être installés : voir la vérification de l'installation."
+#: app.py:745
+msgid "Some dictionaries could not be installed. Check the Internet connection, then click Try again."
+msgstr "Certains dictionnaires n'ont pas pu être installés. Vérifiez la connexion Internet, puis cliquez sur Réessayer."
 
-#: app.py:711
+#: app.py:747
 msgid "Done: the dictionaries are installed."
 msgstr "Terminé : les dictionnaires sont installés."
 
-#: app.py:726
-msgid "Some dictionaries could not be installed: {errors} (setup check › Recommended dictionaries to try again)."
-msgstr "Certains dictionnaires n'ont pas pu être installés : {errors} (vérification de l'installation › Dictionnaires recommandés pour réessayer)."
+#: app.py:762
+msgid "Some dictionaries could not be installed: {errors}. Check the Internet connection, then try again: Setup check › Recommended dictionaries."
+msgstr "Certains dictionnaires n'ont pas pu être installés : {errors}. Vérifiez la connexion Internet, puis réessayez : Vérifier l'installation › Dictionnaires recommandés."
 
-#: app.py:729
+#: app.py:766
 msgid "Dictionaries ready. {key}: read the screen, then point at a word."
 msgstr "Dictionnaires prêts. {key} : lire l'écran, puis pointez un mot."
 
-#: app.py:765
+#: app.py:802
 msgid "Diagnostic copied: paste it into your bug report (it contains no text you read)."
 msgstr "Diagnostic copié : collez-le dans votre signalement (il ne contient aucun texte lu)."
 
-#: app.py:901
+#: app.py:944
 msgid "Opening at login not changed: {error}"
 msgstr "Ouverture à la connexion non modifiée : {error}"
 
-#: app.py:902
+#: app.py:945
 msgid "Start with Windows not changed: {error}"
 msgstr "Démarrage automatique non modifié : {error}"
 
-#: app.py:910
+#: app.py:953
 msgid "Shortcut(s) already taken: {keys}. Previous shortcuts restored."
 msgstr "Raccourci(s) déjà pris : {keys}. Anciens raccourcis rétablis."
 
-#: app.py:927
+#: app.py:970
 msgid "Text recognition is not available: {error}"
 msgstr "La reconnaissance de texte n'est pas disponible : {error}"
 
-#: app.py:1013
+#: app.py:1056
 msgid "Reading the screen…"
 msgstr "Lecture de l'écran…"
 
-#: app.py:1047
+#: app.py:1090
 msgid "Could not read the screen: {error}"
 msgstr "Échec de la lecture de l'écran : {error}"
 
-#: app.py:1069
+#: app.py:1112
 msgid "Hover"
 msgstr "Survol"
 
-#: app.py:1070
+#: app.py:1113
 msgid "{key} + drag: copy · "
 msgstr "{key} + glisser : copier · "
 
-#: app.py:1071
+#: app.py:1114
 msgid "{n} characters read · {how} to look up · {copy}{anki}: Anki · {close} to close"
 msgstr "{n} caractères lus · {how} pour chercher · {copy}{anki} : Anki · {close} pour fermer"
 
-#: app.py:1076
+#: app.py:1119
 msgid "No text found"
 msgstr "Aucun texte trouvé"
 
-#: app.py:1109
+#: app.py:1152
 msgid "{key} or scroll"
 msgstr "{key} ou défilement"
 
-#: app.py:1407 app.py:1300
+#: app.py:1450 app.py:1343
 msgid "Copied: {text}"
 msgstr "Copié : {text}"
 
-#: app.py:1562
+#: app.py:1605
 msgid "No shorter word"
 msgstr "Pas de mot plus court"
 
-#: app.py:1562
+#: app.py:1605
 msgid "No longer word"
 msgstr "Pas de mot plus long"
 
-#: app.py:1689
+#: app.py:1732
 msgid "No recording of this word on JapanesePod101."
 msgstr "Pas d'enregistrement de ce mot sur JapanesePod101."
 
-#: app.py:1691
+#: app.py:1734
 msgid "JapanesePod101 does not answer: check the Internet connection."
 msgstr "JapanesePod101 ne répond pas : vérifiez la connexion Internet."
 
-#: app.py:1693
+#: app.py:1736
 msgid "The pronunciation could not be played."
 msgstr "La prononciation n'a pas pu être jouée."
 
-#: app.py:1724
+#: app.py:1767
 msgid "This note is no longer in Anki."
 msgstr "Cette note n'est plus dans Anki."
 
-#: app.py:2057
+#: app.py:2100
 msgid "Uyomi is already running: its icon (an orange う) is in the menu bar."
 msgstr "Uyomi est déjà lancé : son icône (un う orange) est dans la barre des menus."
 
-#: app.py:2058
+#: app.py:2101
 msgid "Uyomi is already running: its icon (an orange う) is next to the clock."
 msgstr "Uyomi est déjà lancé : son icône (un う orange) est près de l'horloge."
 
@@ -479,35 +495,35 @@ msgstr "Relire le texte automatiquement"
 msgid "Do nothing"
 msgstr "Ne rien faire"
 
-#: config.py:100
-msgid "None (simple hover)"
-msgstr "Aucune (simple survol)"
-
 #: config.py:101
-msgid "None (no selection)"
-msgstr "Aucune (pas de sélection)"
+msgid "None: just rest the mouse on the word"
+msgstr "Aucune : laisser simplement la souris sur le mot"
 
-#: config.py:103
+#: config.py:102
+msgid "None (no copying)"
+msgstr "Aucune (pas de copie)"
+
+#: config.py:104
 msgid "Where it was before reading"
 msgstr "À sa place d'avant la lecture"
 
-#: config.py:103
+#: config.py:104
 msgid "Where Uyomi's pointer is"
 msgstr "Là où est le pointeur d'Uyomi"
 
-#: config.py:106
+#: config.py:107
 msgid "Dark"
 msgstr "Sombre"
 
-#: config.py:106
+#: config.py:107
 msgid "Light"
 msgstr "Clair"
 
-#: config.py:111
+#: config.py:112
 msgid "Yomitan (browser)"
 msgstr "Yomitan (navigateur)"
 
-#: config.py:111
+#: config.py:112
 msgid "Built-in (offline)"
 msgstr "Intégré (hors ligne)"
 
@@ -587,7 +603,7 @@ msgstr "Dictionnaires recommandés"
 msgid "Definition language"
 msgstr "Langue des définitions"
 
-#: dictionary_ui.py:141 settings_ui.py:164
+#: dictionary_ui.py:141
 msgid "Dictionary"
 msgstr "Dictionnaire"
 
@@ -807,311 +823,363 @@ msgstr "⌘ Commande"
 msgid "⌃ Control"
 msgstr "⌃ Contrôle"
 
-#: settings_ui.py:33
+#: settings_ui.py:36
 msgid "none (choose it with the shortcut or from the icon)"
 msgstr "aucune (choisissez-la avec le raccourci ou depuis l'icône)"
 
-#: settings_ui.py:35
+#: settings_ui.py:38
 msgid "{w} × {h} pixels, corner at ({l}, {t})"
 msgstr "{w} × {h} pixels, coin en ({l}, {t})"
 
-#: settings_ui.py:156
+#: settings_ui.py:159
 msgid "Uyomi — Settings"
 msgstr "Uyomi — Réglages"
 
-#: settings_ui.py:162
-msgid "Reading"
-msgstr "Lecture"
-
-#: settings_ui.py:163
-msgid "Mouse"
-msgstr "Souris"
-
-#: settings_ui.py:165 settings_ui.py:562
-msgid "Card"
-msgstr "Fiche"
-
-#: settings_ui.py:166
-msgid "Shortcuts"
-msgstr "Raccourcis"
-
-#: settings_ui.py:168
-msgid "General"
-msgstr "Général"
-
-#: settings_ui.py:174
+#: settings_ui.py:172
 msgid "Apply"
 msgstr "Appliquer"
 
-#: settings_ui.py:175
+#: settings_ui.py:173
 msgid "Use these settings now and keep this window open, to try them and come back."
 msgstr "Utiliser ces réglages tout de suite en gardant cette fenêtre ouverte, pour les essayer puis revenir."
 
-#: settings_ui.py:203
+#: settings_ui.py:177 settings_ui.py:215
+msgid "Restore defaults"
+msgstr "Réglages par défaut"
+
+#: settings_ui.py:178
+msgid "Every setting of this window back as it was at first (nothing changes until OK or Apply)."
+msgstr "Tous les réglages de cette fenêtre comme au premier jour (rien ne change avant OK ou Appliquer)."
+
+#: settings_ui.py:183
+msgid "Open Uyomi's guide in the browser."
+msgstr "Ouvrir le guide d'Uyomi dans le navigateur."
+
+#: settings_ui.py:196
+msgid "General"
+msgstr "Général"
+
+#: settings_ui.py:197
+msgid "Reading"
+msgstr "Lecture"
+
+#: settings_ui.py:198
+msgid "Card"
+msgstr "Fiche"
+
+#: settings_ui.py:199 setup_check.py:84 setup_check.py:80 setup_check.py:76 welcome.py:130
+msgid "Dictionaries"
+msgstr "Dictionnaires"
+
+#: settings_ui.py:200
+msgid "Keys and mouse"
+msgstr "Touches et souris"
+
+#: settings_ui.py:216
+msgid "Put every setting of this window back as it was at first? Your dictionaries, the fixed area and starting with the computer stay as they are. Nothing changes until you click OK or Apply."
+msgstr "Remettre tous les réglages de cette fenêtre comme au premier jour ? Vos dictionnaires, la zone fixe et le démarrage avec l'ordinateur ne changent pas. Rien n'est modifié avant de cliquer sur OK ou Appliquer."
+
+#: settings_ui.py:241
 msgid "The smaller the area, the faster the reading; text cut at the edge of the area is not read."
 msgstr "Plus la zone est petite, plus la lecture est rapide ; le texte coupé au bord de la zone n'est pas lu."
 
-#: settings_ui.py:213
+#: settings_ui.py:251
 msgid "Hold the key at the start of the text, move the mouse to the end (without clicking), release: the text is copied."
 msgstr "Maintenir la touche sur le début du texte, glisser la souris jusqu'à la fin (sans cliquer), relâcher : le texte est copié."
 
-#: settings_ui.py:217
+#: settings_ui.py:255
 msgid "None"
 msgstr "Aucun"
 
-#: settings_ui.py:219
+#: settings_ui.py:257
 msgid "The card only appears once the mouse stops on the word: it no longer flickers when the mouse crosses the text."
 msgstr "La fiche n'apparaît qu'une fois la souris arrêtée sur le mot : elle ne clignote plus quand la souris traverse le texte."
 
-#: settings_ui.py:225
+#: settings_ui.py:263
 msgid "“Read again”: at each new line of dialogue (once the text is still), the same area is read again, without {read}."
 msgstr "« Relire » : à chaque nouvelle réplique (une fois le texte immobile), la même zone est relue, sans {read}."
 
-#: settings_ui.py:231
+#: settings_ui.py:269
 msgid "Nothing"
 msgstr "Rien"
 
-#: settings_ui.py:231
+#: settings_ui.py:269
 msgid "Read again after {n} s"
 msgstr "Relire après {n} s"
 
-#: settings_ui.py:233
+#: settings_ui.py:271
 msgid "For visual novels: the click that closes the overlay also shows the next line of the game; a moment later, the same area is read again, without {read}. Nothing is shown if no text is found."
 msgstr "Pour les visual novels : le clic qui ferme le calque affiche aussi la ligne suivante du jeu ; un instant plus tard, la même zone est relue, sans {read}. Rien ne s'affiche si aucun texte n'est trouvé."
 
-#: settings_ui.py:239
-msgid "Default captured area:"
-msgstr "Zone lue par défaut :"
+#: settings_ui.py:277
+msgid "Area read by {key}:"
+msgstr "Zone lue par {key} :"
 
-#: settings_ui.py:240
+#: settings_ui.py:278
 msgid "Current fixed area:"
 msgstr "Zone fixe actuelle :"
 
-#: settings_ui.py:241
+#: settings_ui.py:279
 msgid "Size around the mouse:"
 msgstr "Taille autour de la souris :"
 
-#: settings_ui.py:242
-msgid "When the text changes on screen:"
-msgstr "Quand le texte change à l'écran :"
-
-#: settings_ui.py:243
-msgid "After a click closes the overlay:"
-msgstr "Après un clic qui ferme le calque :"
-
-#: settings_ui.py:245
+#: settings_ui.py:281
 msgid "Key to hold to look up:"
 msgstr "Touche à maintenir pour chercher :"
 
-#: settings_ui.py:246
-msgid "Delay before the card (simple hover):"
-msgstr "Délai avant la fiche (simple survol) :"
+#: settings_ui.py:282
+msgid "Wait before the card appears:"
+msgstr "Attente avant la fiche :"
 
-#: settings_ui.py:247
-msgid "Key to hold to copy:"
-msgstr "Touche à maintenir pour copier :"
+#: settings_ui.py:283
+msgid "Key to hold to copy text:"
+msgstr "Touche à maintenir pour copier du texte :"
 
-#: settings_ui.py:248
-msgid "Area read"
-msgstr "Zone lue"
+#: settings_ui.py:285
+msgid "When the text changes on screen:"
+msgstr "Quand le texte change à l'écran :"
 
-#: settings_ui.py:248
+#: settings_ui.py:286
+msgid "After a click closes the overlay:"
+msgstr "Après un clic qui ferme le calque :"
+
+#: settings_ui.py:287
+msgid "What is read"
+msgstr "Ce qui est lu"
+
+#: settings_ui.py:287
 msgid "Look up and copy"
 msgstr "Chercher et copier"
 
-#: settings_ui.py:253
+#: settings_ui.py:288
+msgid "Games and visual novels"
+msgstr "Jeux et visual novels"
+
+#: settings_ui.py:294
 msgid "A click outside the card closes the overlay"
 msgstr "Un clic hors de la fiche ferme le calque"
 
-#: settings_ui.py:255
+#: settings_ui.py:296
 msgid "Scrolling the page (trackpad, wheel) closes the overlay"
 msgstr "Faire défiler la page (trackpad, molette) ferme le calque"
 
-#: settings_ui.py:256
+#: settings_ui.py:297
 msgid "Except on a highlighted word, with the option below. With the mouse on the overlay, its own option about the wheel decides instead."
 msgstr "Sauf sur un mot surligné, avec l'option ci-dessous. Avec la souris sur le calque, c'est son option sur la molette qui décide."
 
-#: settings_ui.py:260
+#: settings_ui.py:301
 msgid "Wheel on the word: up lengthens it, down shortens it"
 msgstr "Molette sur le mot : vers le haut le rallonge, vers le bas le raccourcit"
 
-#: settings_ui.py:261
+#: settings_ui.py:302
 msgid "Without the mouse on the overlay, the wheel is only taken while a card is shown; the rest of the time, it scrolls the page as usual."
 msgstr "Sans la souris sur le calque, la molette n'est prise que pendant qu'une fiche est affichée ; le reste du temps, elle fait défiler la page normalement."
 
-#: settings_ui.py:264
+#: settings_ui.py:305
 msgid "On a highlighted word, the wheel changes its length"
 msgstr "Sur un mot surligné, la molette change sa longueur"
 
-#: settings_ui.py:265
+#: settings_ui.py:306
 msgid "Rest the mouse a moment on the highlighted word or on its card: the wheel then changes the length of the word instead of closing the overlay. Needs the Accessibility permission for Uyomi, asked when you turn this on."
 msgstr "Posez la souris un instant sur le mot surligné ou sur sa fiche : la molette change alors la longueur du mot au lieu de fermer le calque. Demande l'autorisation Accessibilité pour Uyomi, au moment où vous l'activez."
 
-#: settings_ui.py:277
+#: settings_ui.py:318
 msgid "Mouse on the overlay (for games)"
 msgstr "Souris sur le calque (pour les jeux)"
 
-#: settings_ui.py:281
+#: settings_ui.py:322
 msgid "For games. Needs the Accessibility permission for Uyomi, asked when you turn this on."
 msgstr "Pour les jeux. Demande l'autorisation Accessibilité pour Uyomi, au moment où vous l'activez."
 
-#: settings_ui.py:288
+#: settings_ui.py:329
 msgid "A click outside the card also goes to the game"
 msgstr "Un clic hors de la fiche va aussi au jeu"
 
-#: settings_ui.py:289
+#: settings_ui.py:330
 msgid "One click closes the overlay and clicks in the game, under Uyomi's pointer. Unchecked: the click only closes the overlay."
 msgstr "Un seul clic ferme le calque et clique dans le jeu, sous le pointeur d'Uyomi. Décoché : le clic ferme seulement le calque."
 
-#: settings_ui.py:292
+#: settings_ui.py:333
 msgid "The wheel outside the word goes to the game and closes the overlay"
 msgstr "La molette hors du mot va au jeu et ferme le calque"
 
-#: settings_ui.py:293
+#: settings_ui.py:334
 msgid "On the highlighted word or on its card, the wheel still changes the length of the word. Unchecked: elsewhere, the wheel does nothing."
 msgstr "Sur le mot surligné ou sur sa fiche, la molette change toujours la longueur du mot. Décoché : ailleurs, la molette ne fait rien."
 
-#: settings_ui.py:297
+#: settings_ui.py:338
 msgid "While you read, the game or program underneath no longer sees the mouse move."
 msgstr "Pendant la lecture, le jeu ou le logiciel dessous ne voit plus la souris bouger."
 
-#: settings_ui.py:298
+#: settings_ui.py:339
 msgid "After reading, the mouse goes back:"
 msgstr "Après la lecture, la souris revient :"
 
-#: settings_ui.py:303
+#: settings_ui.py:344
 msgid "Click and wheel"
 msgstr "Clic et molette"
 
-#: settings_ui.py:309
+#: settings_ui.py:350
 msgid "Open Uyomi at login"
 msgstr "Ouvrir Uyomi à l'ouverture de session"
 
-#: settings_ui.py:310
+#: settings_ui.py:351
 msgid "Start Uyomi when signing in to Windows"
 msgstr "Lancer Uyomi à l'ouverture de session Windows"
 
-#: settings_ui.py:312
+#: settings_ui.py:353
 msgid "Show the “Ready” notification at startup (errors are always shown)"
 msgstr "Afficher la notification « Prêt » au démarrage (les erreurs sont toujours signalées)"
 
-#: settings_ui.py:315
+#: settings_ui.py:356
 msgid "Automatic (macOS language)"
 msgstr "Automatique (langue de macOS)"
 
-#: settings_ui.py:315
+#: settings_ui.py:356
 msgid "Automatic (Windows language)"
 msgstr "Automatique (langue de Windows)"
 
-#: settings_ui.py:324
+#: settings_ui.py:365
 msgid "Language (at next start):"
 msgstr "Langue (au prochain lancement) :"
 
-#: settings_ui.py:325
+#: settings_ui.py:367
+msgid "Rest the mouse on a setting to see what it does. Help opens the guide; Restore defaults undoes every change. Something does not work? The う icon › Setup check… tests each piece and offers a button to fix it."
+msgstr "Laissez la souris sur un réglage pour voir à quoi il sert. Aide ouvre le guide ; Réglages par défaut annule tous les changements. Quelque chose ne marche pas ? Icône う › Vérifier l'installation… teste chaque élément et propose un bouton pour le réparer."
+
+#: settings_ui.py:370
 msgid "Startup"
 msgstr "Démarrage"
 
-#: settings_ui.py:325
+#: settings_ui.py:370
 msgid "Interface"
 msgstr "Interface"
 
-#: settings_ui.py:337
+#: settings_ui.py:371
+msgid "Not sure?"
+msgstr "Un doute ?"
+
+#: settings_ui.py:384
 msgid "Recommended dictionaries…"
 msgstr "Dictionnaires recommandés…"
 
-#: settings_ui.py:338
+#: settings_ui.py:385
 msgid "Choose the language of the definitions and a dictionary (JMdict, KANJIDIC…): Uyomi downloads and imports it."
 msgstr "Choisissez la langue des définitions et un dictionnaire (JMdict, KANJIDIC…) : Uyomi le télécharge et l'importe."
 
-#: settings_ui.py:341
+#: settings_ui.py:388
 msgid "Import…"
 msgstr "Importer…"
 
-#: settings_ui.py:343
+#: settings_ui.py:390
 msgid "Remove"
 msgstr "Retirer"
 
-#: settings_ui.py:345
+#: settings_ui.py:392
 msgid "Up"
 msgstr "Monter"
 
-#: settings_ui.py:345
+#: settings_ui.py:392
 msgid "Down"
 msgstr "Descendre"
 
-#: settings_ui.py:354
+#: settings_ui.py:401
 msgid "Built-in dictionary (offline)"
 msgstr "Dictionnaire intégré (hors ligne)"
 
-#: settings_ui.py:356
+#: settings_ui.py:403
 msgid "Imported dictionaries (the first ones come first on the card):"
 msgstr "Dictionnaires importés (les premiers passent d'abord sur la fiche) :"
 
-#: settings_ui.py:360
+#: settings_ui.py:407
 msgid "Import the .zip files of Yomitan dictionaries: Jitendex or JMdict (meanings), JMdict French (second language), KANJIDIC (kanji readings), a frequency list (BCCWJ, JPDB…), or a recommended dictionary in one click. They are stored on this computer."
 msgstr "Importez les fichiers .zip des dictionnaires Yomitan : Jitendex ou JMdict (sens), JMdict French (seconde langue), KANJIDIC (lectures des kanji), une liste de fréquence (BCCWJ, JPDB…), ou un dictionnaire recommandé en un clic. Ils sont rangés sur cet ordinateur."
 
-#: settings_ui.py:365
+#: settings_ui.py:412
 msgid "Look words up with:"
 msgstr "Chercher les mots avec :"
 
-#: settings_ui.py:366
+#: settings_ui.py:413
 msgid "Yomitan: the browser extension, which must stay open. Built-in: the dictionaries imported below, without the browser (offline)."
 msgstr "Yomitan : l'extension du navigateur, qui doit rester ouvert. Intégré : les dictionnaires importés ci-dessous, sans le navigateur (hors ligne)."
 
-#: settings_ui.py:370
+#: settings_ui.py:417
 msgid "Source of the words"
 msgstr "Source des mots"
 
-#: settings_ui.py:385 setup_check.py:76
-msgid "The built-in dictionary cannot be read: {error}"
-msgstr "Le dictionnaire intégré est illisible : {error}"
+#: settings_ui.py:423
+msgid "Automatic (the first in the list)"
+msgstr "Automatique (le premier de la liste)"
 
-#: settings_ui.py:386
-msgid "words"
-msgstr "mots"
-
-#: settings_ui.py:386
-msgid "frequency"
-msgstr "fréquence"
-
-#: settings_ui.py:386
-msgid "kanji"
-msgstr "kanji"
-
-#: settings_ui.py:386
-msgid "tags"
-msgstr "étiquettes"
-
-#: settings_ui.py:398
-msgid "No dictionary imported yet."
-msgstr "Aucun dictionnaire importé pour l'instant."
-
-#: settings_ui.py:427
-msgid "Remove a dictionary"
-msgstr "Retirer un dictionnaire"
-
-#: settings_ui.py:428
-msgid "Remove “{title}” from the built-in dictionary? You can import its .zip file again later."
-msgstr "Retirer « {title} » du dictionnaire intégré ? Vous pourrez réimporter son fichier .zip plus tard."
-
-#: settings_ui.py:433
-msgid "{title}: removed"
-msgstr "{title} : retiré"
-
-#: settings_ui.py:470
-msgid "Automatic (the first in Yomitan's order)"
-msgstr "Automatique (le premier dans l'ordre de Yomitan)"
-
-#: settings_ui.py:472
+#: settings_ui.py:425
 msgid "Automatic (a dictionary in the interface language)"
 msgstr "Automatique (un dictionnaire dans la langue de l'interface)"
 
-#: settings_ui.py:473
+#: settings_ui.py:426
 msgid "No second language line"
 msgstr "Aucune"
 
-#: settings_ui.py:483
+#: settings_ui.py:436
+msgid "No dictionary imported yet: see above."
+msgstr "Aucun dictionnaire importé pour l'instant : voir plus haut."
+
+#: settings_ui.py:438
+msgid "Incomplete list: the browser (Yomitan API) is closed."
+msgstr "Liste incomplète : le navigateur (API Yomitan) est fermé."
+
+#: settings_ui.py:440
+msgid "Dictionary for the meanings:"
+msgstr "Dictionnaire des sens :"
+
+#: settings_ui.py:441
+msgid "Second language line:"
+msgstr "Ligne en seconde langue :"
+
+#: settings_ui.py:442
+msgid "The card and the Anki cards created by Uyomi use these dictionaries; if the chosen dictionary does not know the word, the automatic choice takes over."
+msgstr "La fiche et les cartes Anki créées par Uyomi utilisent ces dictionnaires ; si le dictionnaire choisi ne connaît pas le mot, le choix automatique prend le relais."
+
+#: settings_ui.py:445
+msgid "On the card"
+msgstr "Sur la fiche"
+
+#: settings_ui.py:460 setup_check.py:76
+msgid "The built-in dictionary cannot be read: {error}"
+msgstr "Le dictionnaire intégré est illisible : {error}"
+
+#: settings_ui.py:461
+msgid "words"
+msgstr "mots"
+
+#: settings_ui.py:461
+msgid "frequency"
+msgstr "fréquence"
+
+#: settings_ui.py:461
+msgid "kanji"
+msgstr "kanji"
+
+#: settings_ui.py:461
+msgid "tags"
+msgstr "étiquettes"
+
+#: settings_ui.py:474
+msgid "No dictionary imported yet."
+msgstr "Aucun dictionnaire importé pour l'instant."
+
+#: settings_ui.py:503
+msgid "Remove a dictionary"
+msgstr "Retirer un dictionnaire"
+
+#: settings_ui.py:504
+msgid "Remove “{title}” from the built-in dictionary? You can import its .zip file again later."
+msgstr "Retirer « {title} » du dictionnaire intégré ? Vous pourrez réimporter son fichier .zip plus tard."
+
+#: settings_ui.py:509
+msgid "{title}: removed"
+msgstr "{title} : retiré"
+
+#: settings_ui.py:545
 msgid ""
 "Always show the readings of the word's kanji\n"
 "(otherwise: click a kanji on the card)"
@@ -1119,195 +1187,179 @@ msgstr ""
 "Toujours afficher les lectures des kanji du mot\n"
 "(sinon : cliquer sur un kanji de la fiche)"
 
-#: settings_ui.py:486
+#: settings_ui.py:548
 msgid "▶ button to hear the word (JapanesePod101, needs Internet)"
 msgstr "Bouton ▶ pour écouter le mot (JapanesePod101, Internet nécessaire)"
 
-#: settings_ui.py:487
+#: settings_ui.py:549
 msgid "The word is sent to JapanesePod101 only when you click ▶."
 msgstr "Le mot n'est envoyé à JapanesePod101 que lorsque vous cliquez sur ▶."
 
-#: settings_ui.py:489
+#: settings_ui.py:551
 msgid "Frequency details: JLPT level, newspaper tag and the frequency dictionary's rank"
 msgstr "Détails de fréquence : niveau JLPT, étiquette « journaux » et rang du dictionnaire de fréquence"
 
-#: settings_ui.py:491
+#: settings_ui.py:553
 msgid "Unchecked: one badge says how common the word is (very common, common, uncommon, rare)."
 msgstr "Décoché : une seule étiquette dit si le mot est courant (très courant, courant, peu courant, rare)."
 
-#: settings_ui.py:501
+#: settings_ui.py:563
 msgid "Below 100 %, what is behind the card shows through its background."
 msgstr "En dessous de 100 %, ce qui est derrière la fiche se voit à travers son fond."
 
-#: settings_ui.py:508
+#: settings_ui.py:570
 msgid "Text size:"
 msgstr "Taille du texte :"
 
-#: settings_ui.py:509
+#: settings_ui.py:571
 msgid "Width:"
 msgstr "Largeur :"
 
-#: settings_ui.py:510
+#: settings_ui.py:572
 msgid "Background opacity:"
 msgstr "Opacité du fond :"
 
-#: settings_ui.py:511
+#: settings_ui.py:573
 msgid "Meanings shown:"
 msgstr "Sens affichés :"
 
-#: settings_ui.py:512
+#: settings_ui.py:574
 msgid "Theme:"
 msgstr "Thème :"
 
-#: settings_ui.py:513
+#: settings_ui.py:575
 msgid "Default appearance"
 msgstr "Apparence par défaut"
 
-#: settings_ui.py:514
+#: settings_ui.py:576
 msgid "Text size, width, opacity, meanings and theme as they were at first."
 msgstr "Taille du texte, largeur, opacité, sens et thème comme à l'origine."
 
-#: settings_ui.py:522
-msgid "Dictionary for the meanings:"
-msgstr "Dictionnaire des sens :"
-
-#: settings_ui.py:523
-msgid "Second language line:"
-msgstr "Ligne en seconde langue :"
-
-#: settings_ui.py:524
-msgid "No dictionary imported yet (Dictionary tab)."
-msgstr "Aucun dictionnaire importé pour l'instant (onglet Dictionnaire)."
-
-#: settings_ui.py:526
-msgid "Incomplete list: the browser (Yomitan API) is closed."
-msgstr "Liste incomplète : le navigateur (API Yomitan) est fermé."
-
-#: settings_ui.py:527
-msgid "The card and the Anki cards created by Uyomi use these dictionaries; if the chosen dictionary does not know the word, the automatic choice takes over."
-msgstr "La fiche et les cartes Anki créées par Uyomi utilisent ces dictionnaires ; si le dictionnaire choisi ne connaît pas le mot, le choix automatique prend le relais."
-
-#: settings_ui.py:533
+#: settings_ui.py:587
 msgid "Appearance"
 msgstr "Apparence"
 
-#: settings_ui.py:533
+#: settings_ui.py:587
 msgid "Content"
 msgstr "Contenu"
 
-#: settings_ui.py:543
+#: settings_ui.py:598
 msgid "Read the screen:"
 msgstr "Lire l'écran :"
 
-#: settings_ui.py:544
+#: settings_ui.py:599
 msgid "Choose the fixed area:"
 msgstr "Choisir la zone fixe :"
 
-#: settings_ui.py:546
+#: settings_ui.py:600
+msgid "To change a shortcut: click in its field, then press the keys you want. The cross empties a field."
+msgstr "Pour changer un raccourci : cliquez dans son champ, puis appuyez sur les touches voulues. La croix vide un champ."
+
+#: settings_ui.py:603
 msgid "Add the word to Anki:"
 msgstr "Ajouter le mot à Anki :"
 
-#: settings_ui.py:547
-msgid "Card: shorten the word:"
-msgstr "Fiche : raccourcir le mot :"
+#: settings_ui.py:604
+msgid "Shorten the word:"
+msgstr "Raccourcir le mot :"
 
-#: settings_ui.py:548
-msgid "Card: lengthen the word:"
-msgstr "Fiche : rallonger le mot :"
+#: settings_ui.py:605
+msgid "Lengthen the word:"
+msgstr "Allonger le mot :"
 
-#: settings_ui.py:551
-msgid "To change a shortcut: click in the field, then press the key combination you want. Shorten / lengthen follow the lookup key (Reading tab): {shift_k} becomes {ctrl_k} if you look up with {ctrl}, and {k} alone with simple hover; they are only taken while a card is shown, like the wheel. Emptied field (cross): no shortcut, for example if these keys are already used in a game (the wheel stays)."
-msgstr "Pour changer un raccourci : cliquez dans le champ puis appuyez sur la combinaison voulue. Raccourcir / rallonger suivent la touche de recherche (onglet Lecture) : {shift_k} devient {ctrl_k} si vous cherchez avec {ctrl}, et {k} tout seul en simple survol ; ils ne sont pris que pendant qu'une fiche est affichée, comme la molette. Champ vidé (croix) : pas de raccourci, par exemple si ces touches servent déjà dans un jeu (la molette reste)."
+#: settings_ui.py:607
+msgid "These keys work only while a card is shown, so they never get in the way. Shorten / lengthen follow the key to hold to look up (Reading tab): {k} alone with no key, {ctrl_k} if you look up with {ctrl}. Leave them empty if a game needs these keys."
+msgstr "Ces touches ne servent que pendant qu'une fiche est affichée : elles ne gênent jamais. Raccourcir / allonger suivent la touche à maintenir pour chercher (onglet Lecture) : {k} seule sans touche, {ctrl_k} si vous cherchez avec {ctrl}. Laissez-les vides si un jeu a besoin de ces touches."
 
-#: settings_ui.py:557
-msgid "To change a shortcut: click in the field, then press the key combination you want. Shorten / lengthen follow the lookup key (Reading tab): {shift_k} becomes {ctrl_k} if you look up with {ctrl}, and {k} alone with simple hover; they are only taken while a card is shown. Emptied field (cross): no shortcut."
-msgstr "Pour changer un raccourci : cliquez dans le champ puis appuyez sur la combinaison voulue. Raccourcir / rallonger suivent la touche de recherche (onglet Lecture) : {shift_k} devient {ctrl_k} si vous cherchez avec {ctrl}, et {k} tout seul en simple survol ; ils ne sont pris que pendant qu'une fiche est affichée. Champ vidé (croix) : pas de raccourci."
+#: settings_ui.py:611
+msgid "Shortcuts"
+msgstr "Raccourcis"
 
-#: settings_ui.py:562
-msgid "Screen"
-msgstr "Écran"
+#: settings_ui.py:611
+msgid "Shortcuts while a card is shown"
+msgstr "Raccourcis quand une fiche est affichée"
 
-#: settings_ui.py:567
+#: settings_ui.py:616
 msgid "Uyomi — minimal card with kanji (recommended)"
 msgstr "Uyomi — carte minimaliste avec kanji (recommandé)"
 
-#: settings_ui.py:572
+#: settings_ui.py:621
 msgid "Yomitan card model “{name}”"
 msgstr "Modèle Yomitan « {name} »"
 
-#: settings_ui.py:576
+#: settings_ui.py:625
 msgid "(deck of the Yomitan card model)"
 msgstr "(paquet du modèle Yomitan)"
 
-#: settings_ui.py:590
+#: settings_ui.py:639
 msgid "Show on the card whether the word is already in Anki (all note types)"
 msgstr "Indiquer sur la fiche si le mot est déjà dans Anki (tous types de note)"
 
-#: settings_ui.py:592
+#: settings_ui.py:641
 msgid "Pronunciation of the word on Uyomi cards (JapanesePod101, needs Internet)"
 msgstr "Prononciation du mot sur les cartes Uyomi (JapanesePod101, Internet nécessaire)"
 
-#: settings_ui.py:593
+#: settings_ui.py:642
 msgid "The recording of the word is downloaded from JapanesePod101 (Yomitan's default audio source) into the Audio field of the card. The first time, Uyomi adds this field to the Uyomi note type: Anki may ask you to confirm, then to do a full sync. Yomitan card models use Yomitan's own audio."
 msgstr "L'enregistrement du mot est téléchargé depuis JapanesePod101 (la source audio par défaut de Yomitan) dans le champ Audio de la carte. La première fois, Uyomi ajoute ce champ au type de note Uyomi : Anki peut vous demander de confirmer, puis de faire une synchronisation complète. Les modèles de carte Yomitan utilisent l'audio de Yomitan."
 
-#: settings_ui.py:599
+#: settings_ui.py:648
 msgid "Card model:"
 msgstr "Modèle de carte :"
 
-#: settings_ui.py:600
+#: settings_ui.py:649
 msgid "Deck to add to:"
 msgstr "Paquet où ajouter :"
 
-#: settings_ui.py:604
+#: settings_ui.py:653
 msgid "Words already known: search these decks (subdecks included)"
 msgstr "Mots déjà connus : chercher dans ces paquets (sous-paquets compris)"
 
-#: settings_ui.py:607
+#: settings_ui.py:656
 msgid "Adding words"
 msgstr "Ajout des mots"
 
-#: settings_ui.py:607
+#: settings_ui.py:656
 msgid "Already in Anki"
 msgstr "Déjà dans Anki"
 
-#: settings_ui.py:617
+#: settings_ui.py:666
 msgid "No deck checked: the whole collection."
 msgstr "Aucun paquet coché : toute la collection."
 
-#: settings_ui.py:618
+#: settings_ui.py:667
 msgid "Anki search: {query}"
 msgstr "Recherche Anki : {query}"
 
-#: settings_ui.py:620
+#: settings_ui.py:669
 msgid "Anki is closed: open it to see all your decks."
 msgstr "Anki est fermé : ouvrez-le pour voir tous vos paquets."
 
-#: settings_ui.py:681
+#: settings_ui.py:730
 msgid "Preview:"
 msgstr "Aperçu :"
 
-#: settings_ui.py:784
+#: settings_ui.py:833
 msgid "Invalid shortcut"
 msgstr "Raccourci invalide"
 
-#: settings_ui.py:785
+#: settings_ui.py:834
 msgid "Choose a simple combination, for example {a} or {b}."
 msgstr "Choisissez une combinaison simple, par exemple {a} ou {b}."
 
-#: settings_ui.py:790
+#: settings_ui.py:839
 msgid "Identical shortcuts"
 msgstr "Raccourcis identiques"
 
-#: settings_ui.py:790
+#: settings_ui.py:839
 msgid "Each shortcut must be different."
 msgstr "Chaque raccourci doit être différent."
 
-#: settings_ui.py:794
+#: settings_ui.py:843
 msgid "Identical keys"
 msgstr "Touches identiques"
 
-#: settings_ui.py:795
+#: settings_ui.py:844
 msgid "The key to copy must be different from the key to look up."
 msgstr "La touche pour copier doit être différente de celle pour chercher."
 
@@ -1350,10 +1402,6 @@ msgstr "Importer un fichier ZIP…"
 #: setup_check.py:81
 msgid "Choose a recommended vocabulary dictionary to start looking up words offline."
 msgstr "Choisissez un dictionnaire de vocabulaire recommandé pour consulter les mots hors ligne."
-
-#: setup_check.py:84 setup_check.py:80 setup_check.py:76 welcome.py:114
-msgid "Dictionaries"
-msgstr "Dictionnaires"
 
 #: setup_check.py:85
 msgid "{count} imported: {names}. Words are looked up without the browser."
@@ -1416,8 +1464,8 @@ msgid "Check again"
 msgstr "Vérifier à nouveau"
 
 #: setup_check.py:210
-msgid "Finish setup"
-msgstr "Terminer la configuration"
+msgid "Done"
+msgstr "Terminé"
 
 #: setup_check.py:250
 msgid "Checking…"
@@ -1427,43 +1475,43 @@ msgstr "Vérification…"
 msgid "Setup check"
 msgstr "Vérification de l'installation"
 
-#: welcome.py:93 welcome.py:103
+#: welcome.py:104 welcome.py:114
 msgid "Welcome to Uyomi"
 msgstr "Bienvenue dans Uyomi"
 
-#: welcome.py:104
+#: welcome.py:115
 msgid "Read Japanese on your screen: point at a word to see what it means."
 msgstr "Lisez le japonais à l'écran : pointez un mot pour voir ce qu'il veut dire."
 
-#: welcome.py:114
+#: welcome.py:125
+msgid "Try again"
+msgstr "Réessayer"
+
+#: welcome.py:130
 msgid "Uyomi is installing what it needs: English meanings, how common each word is, and the kanji. Nothing to do, it goes on even if you close this window."
 msgstr "Uyomi installe ce qu'il lui faut : les définitions en anglais, la fréquence de chaque mot et les kanji. Rien à faire, l'installation continue même si vous fermez cette fenêtre."
 
-#: welcome.py:120
+#: welcome.py:136
 msgid "No, English is enough"
 msgstr "Non, l'anglais suffit"
 
-#: welcome.py:125
+#: welcome.py:141
 msgid "Meanings in another language too?"
 msgstr "Des définitions dans une autre langue aussi ?"
 
-#: welcome.py:125
+#: welcome.py:141
 msgid "Shown under the English ones. Fewer words are translated than in English."
 msgstr "Affichées sous celles en anglais. Moins de mots sont traduits qu'en anglais."
 
-#: welcome.py:140
+#: welcome.py:156
 msgid "Then press {key} to read the screen, and point at a word."
 msgstr "Ensuite, appuyez sur {key} pour lire l'écran, puis pointez un mot."
 
-#: welcome.py:146
-msgid "Advanced setup…"
-msgstr "Installation avancée…"
+#: welcome.py:165
+msgid "Anki, other dictionaries, Yomitan in the browser: each piece checked, with a button to fix it"
+msgstr "Anki, autres dictionnaires, Yomitan dans le navigateur : chaque élément vérifié, avec un bouton pour le réparer"
 
-#: welcome.py:149
-msgid "Yomitan in the browser, Anki, other dictionaries"
-msgstr "Yomitan dans le navigateur, Anki, autres dictionnaires"
-
-#: welcome.py:153
+#: welcome.py:170
 msgid "Start"
 msgstr "Commencer"
 

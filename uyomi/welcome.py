@@ -40,6 +40,8 @@ class Installer:
         self._thread: Optional[threading.Thread] = None
         self.imported: list[str] = []
         self.errors: list[str] = []
+        self.failed_names: list[str] = []   # files that could not be installed, while working
+        self.last_failed: list[str] = []    # the same, for the last batch told: "Try again" installs them
 
     @property
     def busy(self) -> bool:
@@ -55,32 +57,41 @@ class Installer:
 
     def _work(self) -> None:
         from .dictionary_ui import install_dictionaries
+        done, failed = [], []
         try:
             while True:
                 with self._lock:
                     try:
                         name = self._queue.get_nowait()
                     except queue.Empty:
-                        self._thread = None   # under the lock: an add() from now on starts a new thread
+                        # under the lock: an add() from now on starts a new thread, which reports its own files
+                        self._thread = None
+                        done, failed = self.imported, self.errors
+                        self.last_failed = self.failed_names
+                        self.imported, self.errors, self.failed_names = [], [], []   # told once
                         break
                 imported, errors = install_dictionaries(self.local, [name], self.progress)
-                self.imported += imported
-                self.errors += errors
+                with self._lock:
+                    self.imported += imported
+                    self.errors += errors
+                    if errors:
+                        self.failed_names.append(name)
         finally:
             try:
                 self.local.store.close()   # this thread's connection to the database
             except Exception:  # noqa: BLE001
                 pass
-        self.finished(list(self.imported), list(self.errors))
-        self.imported, self.errors = [], []   # told once
+        self.finished(list(done), list(failed))
 
 
-def WelcomeDialog(installer_state: Callable[[], tuple[str, int, int, bool]], interface: str,
-                  read_key: str, screen_row=None, open_setup: Optional[Callable[[], None]] = None, parent=None):
-    """The first start's window. `installer_state()` -> (label, done, total, busy), read every half second;
-    `screen_row`: the setup check's text recognition line when something is missing there (Mac: Screen
-    Recording permission; Windows: OneOCR files), else None. After exec(), `dialog.second_language` holds the
-    language chosen for the meanings ("french"…) or NO_SECOND."""
+def WelcomeDialog(installer_state: Callable[[], tuple], interface: str,
+                  read_key: str, screen_row=None, open_setup: Optional[Callable[[], None]] = None, parent=None,
+                  retry: Optional[Callable[[], None]] = None):
+    """The first start's window. `installer_state()` -> (label, done, total, busy[, failed]), read every half
+    second; `retry`: installs again what failed (no Internet at first…), offered by a "Try again" button while
+    nothing is installing and something failed. `screen_row`: the setup check's text recognition line when
+    something is missing there (Mac: Screen Recording permission; Windows: OneOCR files), else None. After
+    exec(), `dialog.second_language` holds the language chosen for the meanings ("french"…) or NO_SECOND."""
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                    QVBoxLayout)
@@ -111,9 +122,14 @@ def WelcomeDialog(installer_state: Callable[[], tuple[str, int, int, bool]], int
             self.status.setWordWrap(True)
             self.bar = QProgressBar()
             self.bar.setTextVisible(False)
+            self.retry = QPushButton(tr("Try again"))
+            self.retry.setAutoDefault(False)
+            self.retry.setVisible(False)
+            if retry is not None:
+                self.retry.clicked.connect(lambda: (retry(), self.update_state()))
             layout.addWidget(self._section(tr("Dictionaries"), tr(
                 "Uyomi is installing what it needs: English meanings, how common each word is, and the kanji. "
-                "Nothing to do, it goes on even if you close this window."), self.status, self.bar))
+                "Nothing to do, it goes on even if you close this window."), self.status, self.bar, self.retry))
 
             # 2. the only question
             self.language = QComboBox()
@@ -143,10 +159,11 @@ def WelcomeDialog(installer_state: Callable[[], tuple[str, int, int, bool]], int
 
             footer = QHBoxLayout()
             if open_setup is not None:
-                more = QPushButton(tr("Advanced setup…"))
+                more = QPushButton(tr("Setup check…"))
                 more.setFlat(True)
                 more.setAutoDefault(False)
-                more.setToolTip(tr("Yomitan in the browser, Anki, other dictionaries"))
+                more.setToolTip(tr("Anki, other dictionaries, Yomitan in the browser: each piece checked, with "
+                                   "a button to fix it"))
                 more.clicked.connect(lambda: (self.accept(), open_setup()))
                 footer.addWidget(more)
             footer.addStretch(1)
@@ -178,13 +195,15 @@ def WelcomeDialog(installer_state: Callable[[], tuple[str, int, int, bool]], int
             self.screen_note.setVisible(bool(text))
 
         def update_state(self) -> None:
-            label, done, total, busy = installer_state()
+            label, done, total, busy, *rest = installer_state()
+            failed = bool(rest and rest[0])
             self.status.setText(label)
             self.bar.setVisible(busy)
+            self.retry.setVisible(retry is not None and failed and not busy)
             self.bar.setMaximum(total if busy and total > 0 else 0)
             self.bar.setValue(done if total > 0 else 0)
 
-        def done(self, result: int) -> None:   # Start, Advanced setup… or the window closed: the choice shown
+        def done(self, result: int) -> None:   # Start, Setup check… or the window closed: the choice shown
             self.second_language = self.language.currentData()
             self.timer.stop()
             super().done(result)

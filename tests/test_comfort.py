@@ -152,7 +152,7 @@ def test_settings_survive_wrong_values_and_are_written_in_one_go(tmp_path):
     path.write_text(json.dumps({"language": 3, "mouse_layer": "oui", "scan_length": True, "region": [1, 2, "x", 4],
                                 "anki_deck": "Japanese::Vocab", "hover_delay_ms": 300}), encoding="utf-8")
     s = Settings.load(path)
-    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("en", False, 20, None)   # defaults
+    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("", False, 20, None)   # defaults (language: the system's)
     assert (s.anki_deck, s.hover_delay_ms) == ("Japanese::Vocab", 300)                     # the rest is kept
     s.region = [10, 20, 300, 200]
     s.save(path)
