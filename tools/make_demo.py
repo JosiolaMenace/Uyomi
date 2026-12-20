@@ -52,34 +52,45 @@ def font_path(bold: bool = False) -> Path:
 ORANGE, CREAM = (224, 83, 58), (255, 244, 230)
 
 
+def _mix(a: tuple[int, ...], b: tuple[int, ...], t: float) -> tuple[int, ...]:
+    return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+
+
 def scene(size: tuple[int, int] = SIZE) -> Image.Image:
-    """Game scene in Uyomi's colors: dusk sky from deep plum to orange, a cream sun on the hills, dialogue box
-    with the character's name on an orange tag and three lines in cream."""
+    """Game scene in Uyomi's colors, like washi paper by day: a cream background whose bottom deepens to peach,
+    covered by a wave pattern (seigaiha) in orange that is bold at the bottom and fades away towards the top, a
+    pale sun, and a dark dialogue box framed in orange with the character's name on an orange tag."""
     w, h = size
+
+    def depth(y: float) -> float:                            # 1 at the bottom, 0 from 15 % of the height upwards
+        return max(0.0, min(1.0, (y - h * 0.15) / (h * 0.85))) ** 1.4
+
     img = Image.new("RGB", size)
     draw = ImageDraw.Draw(img)
-    stops = ((0.0, (34, 22, 48)), (0.24, (104, 42, 68)), (0.46, ORANGE), (1.0, (246, 170, 112)))
-    for y in range(h):                                       # sky: plum to Uyomi's orange, warmer near the hills
-        t = y / h
-        (t0, c0), (t1, c1) = next((a, b) for a, b in zip(stops, stops[1:]) if t <= b[0])
-        k = (t - t0) / (t1 - t0)
-        draw.line([(0, y), (w, y)], fill=tuple(int(a + (b - a) * k) for a, b in zip(c0, c1)))
-    sun = (w * 0.7, h * 0.4, 130)                            # low cream sun in two flat rings, like the icon's
-    for ring, mix in ((52, 0.22), (26, 0.45)):              # flat style (a soft glow bands in the GIF's palette)
-        r = sun[2] / 2 + ring
-        draw.ellipse((sun[0] - r, sun[1] - r, sun[0] + r, sun[1] + r),
-                     fill=tuple(int(c * mix + o * (1 - mix)) for c, o in zip(CREAM, ORANGE)))
-    draw.ellipse((sun[0] - sun[2] / 2, sun[1] - sun[2] / 2, sun[0] + sun[2] / 2, sun[1] + sun[2] / 2), fill=CREAM)
-    for i, (top, color) in enumerate(((0.5, (92, 38, 58)), (0.58, (58, 26, 44)))):
-        points = [(x, h * top + 40 * ((x / w * (3 + i)) % 1 - 0.5) ** 2 * 4) for x in range(0, w + 40, 40)]
-        draw.polygon([(0, h)] + points + [(w, h)], fill=color)
-    img = img.filter(ImageFilter.GaussianBlur(1.2))
+    for y in range(h):                                       # paper: cream, deeper peach at the bottom
+        draw.line([(0, y), (w, y)], fill=_mix(CREAM, _mix(CREAM, ORANGE, 0.32), depth(y)))
+    r = 46
+    waves = Image.new("RGBA", size, (0, 0, 0, 0))            # each row of waves drawn over the one above it
+    wd = ImageDraw.Draw(waves)
+    for row, y in enumerate(range(-r, h + r, r // 2)):
+        t = depth(y)
+        ground = _mix(CREAM, _mix(CREAM, ORANGE, 0.32), t)
+        stroke = (*_mix(ground, ORANGE, 0.12 + 0.5 * t), int(40 + 215 * t))
+        for x in range(-r * 2, w + r * 2, r * 2):
+            cx = x + (r if row % 2 else 0)
+            for k in (r, r * 0.72, r * 0.44):
+                wd.ellipse((cx - k, y - k, cx + k, y + k), outline=stroke, width=2 if t < 0.5 else 3,
+                           fill=(*ground, 255) if k == r else None)
+    img = Image.alpha_composite(img.convert("RGBA"), waves)
+    draw = ImageDraw.Draw(img)
+    for k, t in ((0, 0.35), (16, 0.55)):                     # a pale orange sun with one paper-thin ring
+        draw.ellipse((w - 330 + k, 80 + k, w - 190 - k, 220 - k), fill=_mix(CREAM, ORANGE, t))
     box = Image.new("RGBA", size, (0, 0, 0, 0))
     bd = ImageDraw.Draw(box)
     bx0, by0, bx1, by1 = 60, int(h * 0.64), w - 60, h - 40
-    bd.rounded_rectangle((bx0, by0, bx1, by1), 18, fill=(28, 16, 24, 222), outline=(*CREAM, 150), width=2)
-    bd.rounded_rectangle((bx0 + 24, by0 - 30, bx0 + 230, by0 + 14), 12, fill=(*ORANGE, 245))
-    img = Image.alpha_composite(img.convert("RGBA"), box).convert("RGB")
+    bd.rounded_rectangle((bx0, by0, bx1, by1), 18, fill=(36, 22, 28, 235), outline=(*ORANGE, 200), width=2)
+    bd.rounded_rectangle((bx0 + 24, by0 - 30, bx0 + 230, by0 + 14), 12, fill=(*ORANGE, 255))
+    img = Image.alpha_composite(img, box).convert("RGB")
     draw = ImageDraw.Draw(img)
     draw.text((bx0 + 44, by0 - 26), SPEAKER, font=ImageFont.truetype(str(font_path(True)), 30), fill=CREAM)
     text_font = ImageFont.truetype(str(font_path()), 38)
@@ -173,8 +184,9 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
 
 def save_gif(path: Path, shots: list[tuple[Image.Image, int]], width: int = 960) -> None:
     images = [im.resize((width, round(im.height * width / im.width)), Image.LANCZOS) for im, _ in shots]
-    # one palette for every frame, from a strip of several of them (the cards and the sky's gradient both count)
-    picks = images[:: max(1, len(images) // 6)] + [images[-1]]
+    # one palette for every frame, from a strip of the first frame and every card (the highlight's amber and the
+    # card's colors must not lose their place to the background's many pinks)
+    picks = [images[0]] + [im for im, (_, ms) in zip(images, shots) if ms == CARD_MS]
     strip = Image.new("RGB", (width, sum(im.height for im in picks)))
     for i, im in enumerate(picks):
         strip.paste(im, (0, sum(p.height for p in picks[:i])))
