@@ -4,15 +4,15 @@
 #     powershell -ExecutionPolicy Bypass -File packaging\sandbox.ps1 [-NoStart]
 #
 # Requires Windows 10/11 Pro or Enterprise with the "Windows Sandbox" feature turned on (once, then restart).
-# Also writes dist\Ukiyomi-sandbox.wsb, which can be double-clicked afterwards.
+# Also writes dist\Uyomi-sandbox.wsb, which can be double-clicked afterwards.
 param([switch]$NoStart)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root "dist"
 if (-not (Test-Path (Join-Path $dist "*.zip"))) { throw "nothing built in dist\: run packaging\build.ps1 first" }
 
-$inside = "C:\Users\WDAGUtilityAccount\Desktop\Ukiyomi-builds"
-$wsb = Join-Path $dist "Ukiyomi-sandbox.wsb"
+$inside = "C:\Users\WDAGUtilityAccount\Desktop\Uyomi-builds"
+$wsb = Join-Path $dist "Uyomi-sandbox.wsb"
 $xml = @"
 <Configuration>
   <MappedFolders>

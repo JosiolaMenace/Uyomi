@@ -2,8 +2,8 @@
 import json
 import re
 
-from ukiyomi.card import LIGHT_TEXT, card_html, styled_card
-from ukiyomi.config import Settings
+from uyomi.card import LIGHT_TEXT, card_html, styled_card
+from uyomi.config import Settings
 
 ENTRY = {"headwords": [{"term": "読む", "reading": "よむ", "sources": [{"originalText": "読んだ"}]}],
          "definitions": [{"dictionary": "Jitendex", "entries": ["to read"]}],
@@ -30,7 +30,7 @@ def test_light_theme_darkens_text_but_keeps_light_text_on_colored_badges():
 def test_popup_follows_the_chosen_size_and_theme():
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    from ukiyomi.overlay import POPUP_WIDTH, CardPopup
+    from uyomi.overlay import POPUP_WIDTH, CardPopup
     popup = CardPopup(exclude_capture=False)
     card = card_html([ENTRY])
     popup.set_card(card)
@@ -56,7 +56,7 @@ def ink_box(img, back):
 def test_card_buttons_are_drawn_with_their_symbol_in_the_middle():
     """Font symbols (▶ ＋ ↗) sat too high in their frame: the buttons are drawn."""
     from PySide6.QtGui import QColor
-    from ukiyomi.overlay import ICON_BACK, card_icon
+    from uyomi.overlay import ICON_BACK, card_icon
     for ratio in (1.0, 2.0):
         for name in ("add", "open", "play", "done", "busy"):
             img = card_icon(name, 22, ratio)
@@ -78,8 +78,8 @@ def test_card_buttons_follow_the_text_size_and_are_not_copied():
     from PySide6.QtGui import QTextDocument
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    from ukiyomi.card import ICON_NAMES, ICON_SCHEME
-    from ukiyomi.overlay import CardPopup
+    from uyomi.card import ICON_NAMES, ICON_SCHEME
+    from uyomi.overlay import CardPopup
     card = card_html([ENTRY], anki_button_shown=True, audio_link=True)
     assert "width='22' height='22'" in card and "width='29' height='29'" in styled_card(card, 1.3)
     popup = CardPopup(exclude_capture=False)
@@ -103,7 +103,7 @@ def test_wrong_size_or_theme_fall_back_and_silent_start_is_kept(tmp_path):
 
 
 def test_ready_notification_only_when_wanted():
-    from ukiyomi.app import App
+    from uyomi.app import App
     for wanted in (True, False):
         app = App.__new__(App)
         app.s = Settings(startup_notice=wanted, setup_shown=True)

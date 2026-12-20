@@ -1,9 +1,9 @@
-"""Updates the translation files ukiyomi/locale/*.po from the texts in the code.
+"""Updates the translation files uyomi/locale/*.po from the texts in the code.
 
     python tools/update_po.py            # all .po files
     python tools/update_po.py fr         # only fr.po
 
-The texts to translate are the tr("...") and N_("...") of the ukiyomi/ folder. Existing translations are
+The texts to translate are the tr("...") and N_("...") of the uyomi/ folder. Existing translations are
 kept; a new text arrives with an empty translation (to fill in, for example with Poedit); a text that
 is no longer in the code is removed. For a new language: copy fr.po under the language's name (de.po…),
 empty the msgstr, then translate.
@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ukiyomi.i18n import LOCALE_DIR, read_po  # noqa: E402
+from uyomi.i18n import LOCALE_DIR, read_po  # noqa: E402
 
 MARKERS = ("tr", "N_")
 HEADER = '''msgid ""
@@ -27,7 +27,7 @@ msgstr ""
 '''
 
 
-def extract(package: Path = ROOT / "ukiyomi") -> dict[str, list[str]]:
+def extract(package: Path = ROOT / "uyomi") -> dict[str, list[str]]:
     """Texts to translate from the code -> locations ("app.py:42"), in code order."""
     found: dict[str, list[str]] = {}
     for path in sorted(package.rglob("*.py")):     # native/<system>/ included

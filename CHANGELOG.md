@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **First start in one window.** The basic dictionaries download and install by themselves, without a question:
+  English meanings (Jitendex), how common each word is (BCCWJ) and the kanji (KANJIDIC). A welcome window asks
+  only whether the meanings should also come in a second language, and installs its JMdict. It goes on in the
+  background if the window is closed. The setup check stays, as **Advanced setup…**, for Yomitan in the browser,
+  Anki and other dictionaries.
+- Quick menu: the lookup key choices (Shift, Ctrl, Alt…) are gone; one item, **Look up on hover**, stays. Holding
+  a key to look up is still chosen in **Settings › Reading**.
+- The card shows one badge for how common a word is (**very common**, **common**, **uncommon**, **rare**)
+  instead of a JLPT level, a newspaper tag and a frequency rank side by side. The details are still there:
+  **Settings › Card › Frequency details**.
+- macOS: turning on an option that needs the Accessibility permission opened two windows (macOS's request and
+  System Settings), sometimes twice. It now opens macOS's request alone, once.
+- **Ukiyomi is now Uyomi**, with a new icon: the hiragana う on an orange tile. Nothing to redo when updating:
+  at its first start Uyomi moves the settings, the imported dictionaries and the Yomitan bridge from the
+  Ukiyomi folders, keeps using the Ukiyomi note type in Anki until you rename it, and takes over Ukiyomi's
+  start with Windows / at login. On Windows the installer updates the Ukiyomi installation in place. On a Mac,
+  drag Uyomi to Applications, delete the old Ukiyomi app, and give Uyomi the Screen Recording (and, if used,
+  Accessibility) permission again: macOS ties them to the app's name.
+
 ## 1.1.0 (2026-12-17)
 
 - Setup check, dictionaries: a **Recommended dictionaries** button downloads and imports a dictionary in one

@@ -1,12 +1,12 @@
-"""Code tied to the operating system: only in ukiyomi/native/<platform>/, reached through ukiyomi.native."""
+"""Code tied to the operating system: only in uyomi/native/<platform>/, reached through uyomi.native."""
 import ast
 from pathlib import Path
 
 import pytest
 
-from ukiyomi import native
+from uyomi import native
 
-PACKAGE = Path(__file__).resolve().parent.parent / "ukiyomi"
+PACKAGE = Path(__file__).resolve().parent.parent / "uyomi"
 SYSTEM_ONLY = {"ctypes", "winreg", "winrt", "oneocr", "msvcrt", "_winapi", "AppKit", "Quartz", "objc", "Vision"}
 
 

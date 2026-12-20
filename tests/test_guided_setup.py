@@ -2,7 +2,7 @@ import io
 
 import pytest
 
-from ukiyomi import dictionary_ui as ui
+from uyomi import dictionary_ui as ui
 
 
 def test_download_streams_selected_dictionary(monkeypatch, tmp_path):
@@ -33,7 +33,7 @@ def test_incomplete_download_never_reaches_import(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("reply, expected", [(6, True), (5, False), (None, False), ({}, False)])
 def test_ankiconnect_checks_protocol_even_if_port_is_open(monkeypatch, reply, expected):
-    from ukiyomi.anki import AnkiClient
+    from uyomi.anki import AnkiClient
     client = AnkiClient()
     monkeypatch.setattr(client, "listening", lambda: True)
     def respond(action, timeout):
@@ -90,7 +90,7 @@ def press_cancel():
 @pytest.fixture
 def local(tmp_path):
     from PySide6.QtWidgets import QApplication
-    from ukiyomi.dictionary import LocalDictionary
+    from uyomi.dictionary import LocalDictionary
     QApplication.instance() or QApplication([])
     return LocalDictionary(tmp_path / "dict.sqlite")
 
@@ -159,7 +159,7 @@ def test_https_certificates_are_checked_by_the_system(monkeypatch):
 
     import truststore
 
-    from ukiyomi import web
+    from uyomi import web
     asked = []
     monkeypatch.setattr(web.urllib.request, "urlopen", lambda url, timeout, context: asked.append(context))
     web.urlopen("https://example.org", timeout=5)

@@ -1,13 +1,13 @@
-"""Converts Yomitan's Japanese deinflection rules to JSON for Ukiyomi (offline mode).
+"""Converts Yomitan's Japanese deinflection rules to JSON for Uyomi (offline mode).
 
 Source: ext/js/language/ja/japanese-transforms.js from Yomitan (https://github.com/yomidevs/yomitan),
-GPL-3.0-or-later, like Ukiyomi. The JavaScript file is read as text (never run): each rule
+GPL-3.0-or-later, like Uyomi. The JavaScript file is read as text (never run): each rule
 there is a call suffixInflection('…', '…', […], […]) (or wholeWordInflection / prefixInflection), plus two
 helper functions whose computation is redone here.
 
 Run again when Yomitan changes its rules:
     python tools/yomitan_transforms.py path/to/japanese-transforms.js
-writes ukiyomi/dictionary/ja_transforms.json.
+writes uyomi/dictionary/ja_transforms.json.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "ukiyomi" / "dictionary" / "ja_transforms.json"
+OUT = Path(__file__).resolve().parent.parent / "uyomi" / "dictionary" / "ja_transforms.json"
 STR = r"'((?:[^'\\]|\\.)*)'"
 LIST = r"\[([^\]]*)\]"
 RULE = re.compile(rf"^\s+(suffix|wholeWord|prefix)Inflection\({STR}, {STR}, {LIST}, {LIST}\),?\s*$")

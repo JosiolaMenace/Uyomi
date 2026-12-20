@@ -1,0 +1,67 @@
+# PyInstaller recipe for macOS: builds dist/app/Uyomi.app, a complete app (Python, Qt and Uyomi inside),
+# for Macs with Apple silicon when built on one. Use packaging/make_mac_app.sh, which also makes the icon and
+# the .dmg:
+#
+#     sh packaging/make_mac_app.sh
+#
+# One program, Contents/MacOS/Uyomi: the application, and the Yomitan bridge when the browser starts it with
+# "bridge" (packaging/app_main.py passes the arguments on, like python -m uyomi).
+# The license texts of everything inside go to Contents/Resources/licenses (packaging/bundle_licenses.py).
+import os
+import re
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_submodules
+from PySide6.QtCore import qVersion
+
+sys.path.insert(0, SPECPATH)
+from bundle_licenses import collect as collect_licenses  # noqa: E402
+
+ROOT = Path(SPECPATH).parent
+VERSION = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
+ICON = os.environ.get("UYOMI_ICNS")   # made by make_mac_app.sh from assets/uyomi_512.png
+
+datas = [
+    (str(ROOT / "assets" / "uyomi.ico"), "assets"),
+    (str(ROOT / "data" / "jlpt"), "data/jlpt"),
+    (str(ROOT / "uyomi" / "locale"), "uyomi/locale"),
+    (str(ROOT / "uyomi" / "dictionary" / "ja_transforms.json"), "uyomi/dictionary"),
+    (str(ROOT / "LICENSE"), "."),
+    (str(ROOT / "THIRD_PARTY.md"), "."),
+]
+# loaded on demand (native/__init__.py), with the macOS frameworks they use through pyobjc
+hidden = collect_submodules("uyomi.native.macos") + ["objc", "Foundation", "AppKit", "Quartz", "Vision"]
+excludes = ["tkinter", "owocr", "torch", "matplotlib", "pytest", "PyInstaller",
+            "PySide6.QtNetwork"]   # Uyomi talks to Yomitan and Anki with Python, not with Qt
+
+
+def useless(dest: str) -> bool:
+    """Files Uyomi never uses: Qt's network and TLS, Qt translations other than the buttons' ones."""
+    d = dest.replace("\\", "/").lower()
+    if "qtnetwork" in d or "/plugins/tls/" in d or "/plugins/networkinformation/" in d:
+        return True
+    return "pyside6/qt/translations/" in d and not d.rsplit("/", 1)[-1].startswith("qtbase_")
+
+
+app = Analysis([str(ROOT / "packaging" / "app_main.py")], pathex=[str(ROOT)], datas=datas, hiddenimports=hidden,
+               excludes=excludes)
+app.binaries = [entry for entry in app.binaries if not useless(entry[0])]
+app.datas = [entry for entry in app.datas if not useless(entry[0])]
+app.datas += collect_licenses((app,), ROOT / "build" / "licenses-mac", VERSION, qVersion())
+
+exe = EXE(PYZ(app.pure), app.scripts, [], exclude_binaries=True, name="Uyomi", console=False,
+          argv_emulation=False)
+files = COLLECT(exe, app.binaries, app.datas, name="Uyomi")
+BUNDLE(files, name="Uyomi.app", icon=ICON, bundle_identifier="io.github.josiolamenace.uyomi",
+       version=VERSION,
+       info_plist={
+           "CFBundleName": "Uyomi",
+           "CFBundleDisplayName": "Uyomi",
+           "CFBundleShortVersionString": VERSION,
+           "CFBundleVersion": VERSION,
+           "LSMinimumSystemVersion": "13.0",
+           "LSUIElement": True,              # no Dock icon: Uyomi lives in the menu bar
+           "NSHighResolutionCapable": True,
+           "NSHumanReadableCopyright": "Copyright (C) 2026 JosiolaMenace, GPL-3.0-or-later",
+       })

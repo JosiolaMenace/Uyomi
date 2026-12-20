@@ -1,6 +1,6 @@
 """Demo without protected content: a game scene drawn here, with a public-domain text
 (Natsume Sōseki, "Botchan", 1906, Aozora Bunko) written in BIZ UDGothic (free font, SIL OFL), read by
-Ukiyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif and
+Uyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif and
 docs/screenshot.png for the README.
 
     python tools/make_demo.py            (OneOCR and dictionaries imported into the built-in dictionary)
@@ -71,7 +71,7 @@ def scene(size: tuple[int, int] = SIZE) -> Image.Image:
 def _arrow(painter, x: float, y: float) -> None:
     from PySide6.QtCore import QPointF
     from PySide6.QtGui import QColor, QPen, QPolygonF
-    from ukiyomi.overlay import ARROW
+    from uyomi.overlay import ARROW
     painter.setPen(QPen(QColor(0, 0, 0), 1.2))
     painter.setBrush(QColor(255, 255, 255))
     painter.drawPolygon(QPolygonF([QPointF(x + dx * 1.3, y + dy * 1.3) for dx, dy in ARROW]))
@@ -93,18 +93,18 @@ CARD_MS = 2200                     # card shown
 
 def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
     """(image, duration in ms): the scene, the reading banner, then the mouse sliding from word to word; each
-    word shows its card when the mouse stops on it (simple hover, Ukiyomi's default settings)."""
+    word shows its card when the mouse stops on it (simple hover, Uyomi's default settings)."""
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QImage, QPainter
     from PySide6.QtWidgets import QApplication
-    from ukiyomi.app import apply_lookup
-    from ukiyomi.config import Settings
-    from ukiyomi.engines import open_engine
-    from ukiyomi.i18n import set_language, tr
-    from ukiyomi.overlay import Overlay
-    from ukiyomi.pipeline import ocr_image
-    from ukiyomi.platform_ui import key_label
-    from ukiyomi.source import make_source
+    from uyomi.app import apply_lookup
+    from uyomi.config import Settings
+    from uyomi.engines import open_engine
+    from uyomi.i18n import set_language, tr
+    from uyomi.overlay import Overlay
+    from uyomi.pipeline import ocr_image
+    from uyomi.platform_ui import key_label
+    from uyomi.source import make_source
     QApplication.instance() or QApplication([])
     s = Settings()                     # default settings: English, simple hover, built-in dictionary
     set_language(s.language)

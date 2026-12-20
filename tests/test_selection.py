@@ -1,10 +1,10 @@
 """Selection by hovering (Alt held) to copy the text read by the OCR."""
 import pytest
 
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_page
-from ukiyomi.model import Box
-from ukiyomi.selection import Pos, Selection, pos_of, preview
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_page
+from uyomi.model import Box
+from uyomi.selection import Pos, Selection, pos_of, preview
 
 LINES = [("教室を出たところで、", 0), ("女の子とぶつかった。", 1), ("次の場面", 8)]   # (text, row)
 
@@ -65,7 +65,7 @@ class Overlay:
 def app(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    import ukiyomi.app as appmod
+    import uyomi.app as appmod
     keys = {"alt": False, "other": False}
     masked = []
     monkeypatch.setattr(appmod, "key_down", lambda vk: keys["alt"] if vk == appmod.VK["alt"] else False)

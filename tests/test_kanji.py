@@ -1,6 +1,6 @@
 """Readings of the word's kanji: splitting the reading, main readings, card section, click."""
-from ukiyomi.card import KANJI_LINK, card_html
-from ukiyomi.kanji import kanji_chars, main_readings, section_html, sound_variants, split_reading
+from uyomi.card import KANJI_LINK, card_html
+from uyomi.kanji import kanji_chars, main_readings, section_html, sound_variants, split_reading
 
 
 def k(ch, on, kun, defs=("x",)):
@@ -96,15 +96,15 @@ class SyncPool:
 
 
 def make_app():
-    from ukiyomi.app import App, Bridge, Shown
-    from ukiyomi.engines import RawLine, RawWord
-    from ukiyomi.layout import build_page
-    from ukiyomi.model import Box
+    from uyomi.app import App, Bridge, Shown
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.layout import build_page
+    from uyomi.model import Box
     words = [RawWord(ch, Box(120 + 40 * i, 120, 40, 40)) for i, ch in enumerate("食べ物")]
     block = build_page([RawLine("食べ物", Box(160, 120, 120, 40), words)], 1000, 500).blocks[0]
     hit = type("Hit", (), {"char": block.chars[0], "block": block, "offset": 0})()
     app = App.__new__(App)
-    from ukiyomi.config import Settings
+    from uyomi.config import Settings
     app.active, app.yomitan, app.lookup_pool, app.kanji_cache = True, FakeYomitan(), SyncPool(), {}
     app.s = Settings()
     app.overlay = Overlay()

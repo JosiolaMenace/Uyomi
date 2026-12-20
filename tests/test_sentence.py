@@ -1,8 +1,8 @@
 """Sentence of Anki cards: never cut at a line break, at most MAX_SIDE characters on each side."""
-from ukiyomi.anki import MAX_SIDE, SENTENCE_REACH, sentence_parts
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_page, sentence_context
-from ukiyomi.model import Box
+from uyomi.anki import MAX_SIDE, SENTENCE_REACH, sentence_parts
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_page, sentence_context
+from uyomi.model import Box
 
 SIZE = 40
 GAP = 60   # 1.5 characters of line spacing: too much for the same paragraph, enough for a sentence wrapped to the next line

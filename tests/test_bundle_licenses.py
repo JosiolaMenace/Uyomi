@@ -30,9 +30,9 @@ def test_python_license_is_found():
 
 
 def test_bundled_packages_come_from_the_modules_and_files():
-    dists = bundle_licenses.bundled_distributions(["PIL.Image", "PySide6\\Qt6Core.dll", "os", "ukiyomi.app"])
+    dists = bundle_licenses.bundled_distributions(["PIL.Image", "PySide6\\Qt6Core.dll", "os", "uyomi.app"])
     assert {"pillow", "pyside6-essentials"} <= names_of(dists)
-    assert "ukiyomi" not in names_of(dists)                      # Ukiyomi's own license is LICENSE
+    assert "uyomi" not in names_of(dists)                      # Uyomi's own license is LICENSE
 
 
 def test_qt_keeps_its_bill_of_materials_but_not_the_commercial_reference():
@@ -51,5 +51,5 @@ def test_collect_lists_every_text_and_writes_the_index(tmp_path):
     assert any(d.startswith("licenses/pillow/") for d in destinations)
     assert all(Path(source).is_file() and kind == "DATA" for _, source, kind in entries)
     index = (tmp_path / "README.txt").read_text(encoding="utf-8")
-    assert "Ukiyomi 9.9.9" in index and "- pillow " in index
+    assert "Uyomi 9.9.9" in index and "- pillow " in index
     assert "LGPL-3.0.txt" in index and "PySide6-" in index        # where Qt's source code is

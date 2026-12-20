@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from ukiyomi.native.windows.mouse_layer import WM_MOUSEMOVE, WM_MOUSEWHEEL, PointerState
+from uyomi.native.windows.mouse_layer import WM_MOUSEMOVE, WM_MOUSEWHEEL, PointerState
 
 LDOWN, LUP, RDOWN, RUP, XDOWN, XUP = 0x201, 0x202, 0x204, 0x205, 0x20B, 0x20C
 SCREEN = (0, 0, 1920, 1080)
@@ -140,9 +140,9 @@ class FakeLayer:
 def app(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    from ukiyomi.app import App
-    from ukiyomi.config import Settings
-    from ukiyomi.overlay import Overlay
+    from uyomi.app import App
+    from uyomi.config import Settings
+    from uyomi.overlay import Overlay
     a = App.__new__(App)
     a.s, a.overlay, a.active, a.layer = Settings(), Overlay(exclude_capture=False), True, FakeLayer()
     a.beat_timer = type("T", (), {"stop": lambda self: None})()
@@ -186,7 +186,7 @@ def test_layer_left_by_a_passed_click_closes_the_overlay_where_the_pointer_is(ap
 
 def test_card_zone_is_given_in_physical_pixels(app):
     from PySide6.QtCore import QRect, QRectF
-    from ukiyomi.card import card_html
+    from uyomi.card import card_html
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
     app.overlay.cover(QRect(0, 0, 960, 540), 2.0, (1920, 0))     # second screen, scaled to 200 %
@@ -199,7 +199,7 @@ def test_card_zone_is_given_in_physical_pixels(app):
 
 
 def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
-    from ukiyomi.card import ADD_LINK, card_html
+    from uyomi.card import ADD_LINK, card_html
     popup = app.overlay.popup
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat something"]}]}
@@ -221,7 +221,7 @@ def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
 
 
 def test_pointer_position_replaces_the_real_mouse_while_on_the_layer(app, monkeypatch):
-    import ukiyomi.app as appmod
+    import uyomi.app as appmod
     monkeypatch.setattr(appmod, "cursor_pos", lambda: (1, 1))
     assert app._pointer_pos() == (300, 200)
     app.layer.active = False
@@ -229,13 +229,13 @@ def test_pointer_position_replaces_the_real_mouse_while_on_the_layer(app, monkey
 
 
 # ---------------------------------------------------------------- real Windows hook (on request)
-@pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="blocks the real mouse for a second: set UKIYOMI_LIVE_MOUSE=1 to run it")
+@pytest.mark.skipif(os.environ.get("UYOMI_LIVE_MOUSE") != "1",
+                    reason="blocks the real mouse for a second: set UYOMI_LIVE_MOUSE=1 to run it")
 def test_live_hook_freezes_the_real_cursor(tmp_path):
     import ctypes
     from ctypes import wintypes as W
 
-    from ukiyomi.native.windows.mouse_layer import MouseLayer
+    from uyomi.native.windows.mouse_layer import MouseLayer
 
     class MI(ctypes.Structure):
         _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("data", W.DWORD), ("flags", W.DWORD), ("time", W.DWORD),
@@ -272,7 +272,7 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
         send(0x0800, data=120)                                   # one wheel notch upwards
         time.sleep(0.1)
         assert cursor() == start                                 # the real cursor did not move
-        assert layer.pos[0] > start[0] + 20                      # Ukiyomi's pointer, however, did move
+        assert layer.pos[0] > start[0] + 20                      # Uyomi's pointer, however, did move
         events = [e[:2] for e in layer.take_events()]            # (the real mouse may add to it)
         assert ("down", "left") in events and ("up", "left") in events
         assert ("wheel", 120) in events
@@ -290,13 +290,13 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
     assert moved != pointer                                      # the mouse is given back
 
 
-@pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="uses the real mouse: set UKIYOMI_LIVE_MOUSE=1 to run it")
+@pytest.mark.skipif(os.environ.get("UYOMI_LIVE_MOUSE") != "1",
+                    reason="uses the real mouse: set UYOMI_LIVE_MOUSE=1 to run it")
 def test_live_wheel_only_capture_leaves_the_mouse_free():
     import ctypes
     from ctypes import wintypes as W
 
-    from ukiyomi.native.windows.mouse_layer import MouseLayer
+    from uyomi.native.windows.mouse_layer import MouseLayer
 
     class MI(ctypes.Structure):
         _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("data", W.DWORD), ("flags", W.DWORD), ("time", W.DWORD),
@@ -369,9 +369,9 @@ def test_engaging_the_layer_follows_the_click_and_wheel_options(app):
         assert (app.layer.pass_clicks, app.layer.pass_wheel) == passes
 
 
-@pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="covers the screen and uses the real mouse: set UKIYOMI_LIVE_MOUSE=1 to run it")
-def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
+@pytest.mark.skipif(os.environ.get("UYOMI_LIVE_MOUSE") != "1",
+                    reason="covers the screen and uses the real mouse: set UYOMI_LIVE_MOUSE=1 to run it")
+def test_live_click_outside_the_card_lands_under_uyomis_pointer():
     import ctypes
     from ctypes import wintypes as W
 
@@ -379,7 +379,7 @@ def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
     from PySide6.QtGui import QCursor
     from PySide6.QtWidgets import QApplication, QWidget
 
-    from ukiyomi.native.windows.mouse_layer import MouseLayer
+    from uyomi.native.windows.mouse_layer import MouseLayer
     qapp = QApplication.instance() or QApplication([])
 
     class MI(ctypes.Structure):

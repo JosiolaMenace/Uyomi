@@ -5,11 +5,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from ukiyomi.anki import (AnkiAdder, AnkiClient, AnkiError, AnkiResult, build_note, markers_in, render,
+from uyomi.anki import (AnkiAdder, AnkiClient, AnkiError, AnkiResult, build_note, markers_in, render,
                           search_text, sentence_parts)
-from ukiyomi.engines import RawLine, RawWord
-from ukiyomi.layout import build_page
-from ukiyomi.model import Box
+from uyomi.engines import RawLine, RawWord
+from uyomi.layout import build_page
+from uyomi.model import Box
 
 FORMAT = {  # Yomitan's "Expression" format (as returned by /ankiCardFormats)
     "name": "Expression", "type": "term", "deck": "Japanese::Yomitan",
@@ -45,7 +45,7 @@ def test_markers_render_and_note():
                                "cloze-suffix": "なさい"})
     assert note["deckName"] == "Japanese::Yomitan" and note["fields"]["Front"] == "食べる"
     assert note["fields"]["Sentence"] == "もっと食べなさい" and note["fields"]["Sentence No word"] == "もっと (...) なさい"
-    assert note["options"]["allowDuplicate"] is False and note["tags"] == ["ukiyomi"]
+    assert note["options"]["allowDuplicate"] is False and note["tags"] == ["uyomi"]
 
 
 class FakeYomitan:
@@ -164,7 +164,7 @@ def test_ankiconnect_client_protocol(fake_ankiconnect):
 def test_closed_and_busy_programs_get_different_messages():
     import socket
     import urllib.error
-    from ukiyomi.yomitan import YomitanClient, YomitanError
+    from uyomi.yomitan import YomitanClient, YomitanError
     with pytest.raises(YomitanError, match="Le navigateur est fermé"):
         YomitanClient("http://127.0.0.1:9", timeout=0.3).term_entries("食べる")
     server = socket.socket()                     # open port that never answers: busy program
@@ -182,7 +182,7 @@ def test_closed_and_busy_programs_get_different_messages():
 
 
 def test_card_shows_anki_button_and_status():
-    from ukiyomi.card import ADD_LINK, card_html
+    from uyomi.card import ADD_LINK, card_html
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
     assert ADD_LINK in card_html([entry], anki_button_shown=True)                       # ＋ button
@@ -212,8 +212,8 @@ class CardOverlay:
 
 
 def test_open_button_only_when_the_word_is_already_in_anki():
-    from ukiyomi.app import apply_lookup
-    from ukiyomi.card import OPEN_LINK
+    from uyomi.app import apply_lookup
+    from uyomi.card import OPEN_LINK
     b = block_of("食べる")
     hit = type("Hit", (), {"char": b.chars[0], "block": b, "offset": 0})()
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
@@ -251,7 +251,7 @@ class OpenAdder:
 
 def make_app(adder, anki):
     """App reduced to what the ↗ button uses (no shortcuts, icon or capture)."""
-    from ukiyomi.app import App, Bridge, Shown
+    from uyomi.app import App, Bridge, Shown
     b = block_of("食べる")
     hit = type("Hit", (), {"char": b.chars[0], "block": b, "offset": 0})()
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}], "definitions": []}
@@ -270,7 +270,7 @@ def make_app(adder, anki):
 
 
 def test_open_button_shows_the_notes_in_anki_then_closes_the_overlay():
-    from ukiyomi.card import OPEN_LINK
+    from uyomi.card import OPEN_LINK
     ok = make_app(OpenAdder(), AnkiResult("present", note_ids=[7, 8]))
     ok._on_card_link(OPEN_LINK)
     assert ok.adder.opened == [[7, 8]] and ok.closed == [True]

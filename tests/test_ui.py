@@ -4,10 +4,10 @@ import threading
 import pytest
 from PIL import Image, ImageDraw
 
-from ukiyomi.card import card_html, short_dict
-from ukiyomi.change import ChangeDetector
-from ukiyomi.native.windows.input import IS_WINDOWS, MOD_ALT, MOD_CONTROL, parse_hotkey
-from ukiyomi.yomitan import extract_senses
+from uyomi.card import card_html, short_dict
+from uyomi.change import ChangeDetector
+from uyomi.native.windows.input import IS_WINDOWS, MOD_ALT, MOD_CONTROL, parse_hotkey
+from uyomi.yomitan import extract_senses
 
 
 # ------------------------------------------------------------------ shortcuts
@@ -22,7 +22,7 @@ def test_parse_hotkey():
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_hotkey_thread_roundtrip():
-    from ukiyomi.native.windows.input import HotkeyThread
+    from uyomi.native.windows.input import HotkeyThread
     got, ev = [], threading.Event()
     hk = HotkeyThread(lambda i: (got.append(i), ev.set()))
     hk.start()
@@ -93,7 +93,7 @@ def test_examples_are_extracted_without_furigana():
 
 
 def test_minimal_card_order_and_content():
-    from ukiyomi.card import rank_color
+    from uyomi.card import rank_color
     content = {"type": "structured-content", "content": [{"tag": "li", "data": {"sense-number": "1"}, "content": [
         {"tag": "ul", "data": {"content": "glossary"}, "content": [{"tag": "li", "content": g} for g in
                                                                  ["to eat", "to dine", "to feed", "to munch"]]},
@@ -107,7 +107,7 @@ def test_minimal_card_order_and_content():
                              {"dictionary": "JMdict (French) [2025-03-17]", "entries": ["manger"]},
                              {"dictionary": "JMdict (French) [2025-03-17]", "entries": ["se <nourrir>"]}]}
     other = {"headwords": [{"term": "食", "reading": "しょく"}], "definitions": []}
-    h = card_html([entry, other])
+    h = card_html([entry, other], frequency_details=True)
     order = [h.index(x) for x in ["食べる", "news13k", "BCCWJ 199", "食べた ← passé", "to eat; to dine; to feed; …",
                                   "You should eat more fruit.", "manger · se &lt;nourrir&gt;", "食 しょく"]]
     assert order == sorted(order)
@@ -138,8 +138,8 @@ def test_change_detector_ignores_small_changes_but_sees_new_text():
 def test_place_popup_and_runs():
     from PySide6.QtCore import QPointF, QRectF, QSizeF
 
-    from ukiyomi.model import Box, Char
-    from ukiyomi.overlay import place_popup, runs
+    from uyomi.model import Box, Char
+    from uyomi.overlay import place_popup, runs
     area = QRectF(0, 0, 1000, 800)
     below = place_popup(QRectF(100, 100, 60, 30), QSizeF(300, 200), area, vertical=False)
     assert below == QPointF(100, 138)
@@ -158,8 +158,8 @@ def test_overlay_renders_highlight_and_popup():
     from PySide6.QtGui import QColor, QImage, QPainter
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.model import Box, Char
-    from ukiyomi.overlay import Overlay
+    from uyomi.model import Box, Char
+    from uyomi.overlay import Overlay
     QApplication.instance() or QApplication([])
     ov = Overlay(exclude_capture=False)
     ov.cover(QRect(0, 0, 800, 600), 1.0, (0, 0))
@@ -181,8 +181,8 @@ def test_card_popup_is_selectable_and_plus_link_emits():
     from PySide6.QtCore import QUrl
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.card import ADD_LINK, card_html
-    from ukiyomi.overlay import CardPopup
+    from uyomi.card import ADD_LINK, card_html
+    from uyomi.overlay import CardPopup
     app = QApplication.instance() or QApplication([])
     popup = CardPopup(exclude_capture=False)
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
@@ -209,7 +209,7 @@ def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
     that a click on a kanji does not make it jump onto the word (the mouse would leave it, the card would close)."""
     from PySide6.QtCore import QRectF, QSizeF
 
-    from ukiyomi.overlay import place_popup
+    from uyomi.overlay import place_popup
     area, word = QRectF(0, 0, 1000, 800), QRectF(100, 500, 60, 30)
     assert place_popup(word, QSizeF(300, 200), area, vertical=False).y() == 538            # fits: below
     above = place_popup(word, QSizeF(300, 200), area, vertical=False, room=300)            # 538 + 300 > 800
@@ -221,9 +221,9 @@ def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
 def test_card_popup_measures_unfolded_card():
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.app import KANJI_PLACEHOLDER
-    from ukiyomi.card import card_html
-    from ukiyomi.overlay import CardPopup
+    from uyomi.app import KANJI_PLACEHOLDER
+    from uyomi.card import card_html
+    from uyomi.overlay import CardPopup
     QApplication.instance() or QApplication([])
     popup = CardPopup(exclude_capture=False)
     entry = {"headwords": [{"term": "食事", "reading": "しょくじ"}],
@@ -246,7 +246,7 @@ def test_popup_stays_out_of_the_taskbar():
     from PySide6.QtCore import QRectF
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.overlay import Overlay
+    from uyomi.overlay import Overlay
     QApplication.instance() or QApplication([])
     ov = Overlay(exclude_capture=False)
     ov.resize(1000, 800)
@@ -269,7 +269,7 @@ def test_room_below_is_measured_with_the_real_kanji_readings_when_known():
 
     from PySide6.QtWidgets import QApplication
 
-    from ukiyomi.app import apply_lookup
+    from uyomi.app import apply_lookup
     QApplication.instance() or QApplication([])
     seen = []
     overlay = SimpleNamespace(set_hover=lambda *a, unfolded=None: seen.append(unfolded))

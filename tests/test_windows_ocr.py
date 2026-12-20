@@ -3,10 +3,10 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 pytest.importorskip("winreg")                                              # Windows only
-from ukiyomi.engines import OcrError, open_engine                          # noqa: E402
-from ukiyomi.native.windows import ocr as engines                          # noqa: E402
-from ukiyomi.native.windows.ocr import windows_ocr_available                # noqa: E402
-from ukiyomi.layout import build_page                                         # noqa: E402
+from uyomi.engines import OcrError, open_engine                          # noqa: E402
+from uyomi.native.windows import ocr as engines                          # noqa: E402
+from uyomi.native.windows.ocr import windows_ocr_available                # noqa: E402
+from uyomi.layout import build_page                                         # noqa: E402
 
 FONT = "C:/Windows/Fonts/YuGothM.ttc"
 
@@ -84,7 +84,7 @@ def test_an_engine_that_crashes_while_starting_is_tried_once_more(monkeypatch):
     class FakeWindows:
         name = "windows"
 
-    import ukiyomi.engines as core
+    import uyomi.engines as core
     monkeypatch.setattr(core, "START_RETRY_DELAY", 0)
     monkeypatch.setitem(engines.ENGINES, "oneocr", Flaky)
     monkeypatch.setitem(engines.ENGINES, "windows", FakeWindows)

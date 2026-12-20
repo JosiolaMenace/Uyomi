@@ -1,4 +1,4 @@
-"""Offline mode wired into Ukiyomi: "Dictionary source" setting, choice of the source, Anki with the
+"""Offline mode wired into Uyomi: "Dictionary source" setting, choice of the source, Anki with the
 built-in dictionary, installation check, Dictionary tab of the settings."""
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ import pytest
 from test_anki_model import FakeAnki, block_of
 from test_dictionary import FREQ, FRENCH, KANJI, TERMS, make_zip
 
-from ukiyomi import anki_model
-from ukiyomi.anki import AnkiAdder
-from ukiyomi.config import Settings
-from ukiyomi.dictionary import LocalDictionary
-from ukiyomi.setup_check import BAD, OK, dictionary_row, needs_setup, rows
-from ukiyomi.source import builtin, make_source, term_dictionary_names
-from ukiyomi.yomitan import YomitanClient
+from uyomi import anki_model
+from uyomi.anki import AnkiAdder
+from uyomi.config import Settings
+from uyomi.dictionary import LocalDictionary
+from uyomi.setup_check import BAD, OK, dictionary_row, needs_setup, rows
+from uyomi.source import builtin, make_source, term_dictionary_names
+from uyomi.yomitan import YomitanClient
 
 
 @pytest.fixture
@@ -58,7 +58,7 @@ def test_anki_card_with_the_builtin_dictionary(local):
     adder.dictionaries = ("", "JMdict (French)")
     b = block_of("食べさせられなかった。")
     res = adder.add(b.text_from(0, 20), b, 0, 10)
-    assert res.status == "added" and res.deck == "Ukiyomi"
+    assert res.status == "added" and res.deck == "Uyomi"
     note = anki.added[0]
     assert note["modelName"] == anki_model.MODEL_NAME
     f = note["fields"]
@@ -88,7 +88,7 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
 
 
 def test_setup_rows_and_first_run_in_offline_mode(local, tmp_path, monkeypatch):
-    import ukiyomi.native as native
+    import uyomi.native as native
     adder = type("Adder", (), {"anki": type("A", (), {"connected": lambda self: False})()})()
     keys = rows(local, adder, Settings(), lambda: None, import_dictionaries=lambda: None)
     assert keys[1].key == "yomitan" and keys[1].title == "Dictionnaires"
@@ -101,7 +101,7 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from ukiyomi.settings_ui import SettingsDialog
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(dictionary_source="yomitan"), autostart=False, local=local)
     assert not dlg.builtin_box.isEnabled()                       # Yomitan mode: list grayed out
@@ -127,7 +127,7 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
 
 
 def test_run_imports_reports_each_file(tmp_path):
-    from ukiyomi.dictionary_ui import run_imports
+    from uyomi.dictionary_ui import run_imports
     d = LocalDictionary(tmp_path / "d.sqlite")
     good = make_zip(tmp_path / "good.zip", "Good", TERMS)
     (tmp_path / "bad.zip").write_bytes(b"nope")
@@ -139,8 +139,8 @@ def test_run_imports_reports_each_file(tmp_path):
 
 
 def test_app_switches_source_and_forgets_results(local, monkeypatch):
-    from ukiyomi import source
-    from ukiyomi.app import App
+    from uyomi import source
+    from uyomi.app import App
     monkeypatch.setattr(source, "_local", local)
     app = App.__new__(App)
     app.s = Settings(dictionary_source="builtin")
@@ -157,7 +157,7 @@ def test_app_switches_source_and_forgets_results(local, monkeypatch):
 
 
 def test_dictionaries_move_out_of_the_settings_folder_once(tmp_path):
-    from ukiyomi.dictionary.local import moved_database
+    from uyomi.dictionary.local import moved_database
     old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
     d = LocalDictionary(old)
     d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
@@ -172,7 +172,7 @@ def test_dictionaries_move_out_of_the_settings_folder_once(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to move an open file")
 def test_dictionaries_in_use_stay_where_they_are(tmp_path):
-    from ukiyomi.dictionary.local import moved_database
+    from uyomi.dictionary.local import moved_database
     old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
     d = LocalDictionary(old)
     d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
@@ -185,8 +185,8 @@ def test_dictionaries_in_use_stay_where_they_are(tmp_path):
 def test_settings_offer_the_recommended_dictionaries(local, monkeypatch):
     from PySide6.QtWidgets import QApplication
 
-    import ukiyomi.dictionary_ui as ui
-    from ukiyomi.settings_ui import SettingsDialog
+    import uyomi.dictionary_ui as ui
+    from uyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     asked = []
     monkeypatch.setattr(ui, "recommended_dialog", lambda store, parent: asked.append(store) or "JMdict: importé")
