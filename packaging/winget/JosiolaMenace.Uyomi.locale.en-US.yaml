@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 PackageIdentifier: JosiolaMenace.Uyomi
-PackageVersion: 1.1.0
+PackageVersion: 1.2.0
 PackageLocale: en-US
 Publisher: JosiolaMenace
 PublisherUrl: https://github.com/JosiolaMenace
@@ -24,6 +24,6 @@ Tags:
   - language-learning
   - ocr
   - yomitan
-ReleaseNotesUrl: https://github.com/JosiolaMenace/Uyomi/releases/tag/v1.1.0
+ReleaseNotesUrl: https://github.com/JosiolaMenace/Uyomi/releases/tag/v1.2.0
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0

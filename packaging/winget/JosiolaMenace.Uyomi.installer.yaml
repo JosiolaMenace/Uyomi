@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 PackageIdentifier: JosiolaMenace.Uyomi
-PackageVersion: 1.1.0
+PackageVersion: 1.2.0
 InstallerType: inno
 Scope: user
 InstallModes:
@@ -8,10 +8,10 @@ InstallModes:
   - silent
 UpgradeBehavior: install
 ProductCode: '{6F1C2B7E-4E0A-4B8E-9C35-2D7A1E9B5C10}_is1'
-ReleaseDate: 2026-12-17
+ReleaseDate: 2026-12-21
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/JosiolaMenace/Uyomi/releases/download/v1.1.0/Uyomi-1.1.0-setup.exe
-    InstallerSha256: 051BA090D2160741E8E5180E82F8D71262C819B62CF02021FDE1DEAA7FAC8E08
+    InstallerUrl: https://github.com/JosiolaMenace/Uyomi/releases/download/v1.2.0/Uyomi-1.2.0-setup.exe
+    InstallerSha256: CDDBF9081F7A83260D763F62BC335879139CC5EAD0A7E10142B826C89C4FB259
 ManifestType: installer
 ManifestVersion: 1.10.0
