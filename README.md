@@ -21,37 +21,66 @@ select. If you can see it on your screen, you can look it up.
 - 🏮 **Works anywhere**: games, visual novels, anime and films with Japanese subtitles, manga, scanned PDFs, any
   window, even text in images.
 - 🔒 **100% local**: the screen is read on your PC and words are looked up in dictionaries stored on your PC. No
-  account, no cloud, no internet needed once a dictionary is installed, nothing leaves your computer.
+  account, no cloud, no internet needed once the dictionaries are installed, nothing leaves your computer.
 - ⚡ **Instant**: a fraction of a second from key press to card.
 
 ![Uyomi reading a visual-novel dialogue box: hovering words shows their dictionary cards](docs/demo.gif)
 
 *Demo scene made for this README; text: Natsume Sōseki, "Botchan" (1906, public domain, Aozora Bunko).*
 
+## Quick start
+
+1. **Download Uyomi** from the [latest release](../../releases/latest), under **Assets**:
+   - **Windows 10 or 11**: `Uyomi-<version>-setup.exe`. Double-click it and follow the installer
+     ([details](#installation-on-windows)).
+   - **Mac with an Apple chip** (M1 or later): `Uyomi-<version>-macOS-apple-silicon.dmg`. Drag Uyomi to
+     Applications ([details](#installation-on-macos): macOS asks you to confirm the first opening).
+   - **Mac with an Intel processor**: [one Terminal command](#installing-from-the-source-code-intel-macs).
+2. **Open Uyomi.** Its **う icon** appears next to the clock (Windows) or in the menu bar (Mac), and a
+   **Welcome** window opens: the dictionaries install by themselves in about a minute. On a Mac, click **Allow
+   screen access** there and follow it.
+3. **Press Alt+S** (**⌥S** on a Mac), then **rest the mouse on a Japanese word**: its meaning appears. **Esc**
+   closes.
+
+That's all you need. Everything else is optional: [Anki cards in one key](#optional-anki-cards), a
+[fixed area for a game's dialogue box](#everyday-use), [other dictionaries](#first-steps). Stuck? See
+[Troubleshooting](#troubleshooting), or the う icon › **Setup check…**, which tests every piece and fixes it in one
+click.
+
+## Contents
+
+- [Features](#features) · [Learn Japanese with games, anime and manga](#learn-japanese-with-games-anime-and-manga)
+  · [En français](#en-français)
+- **Install**: [What you need](#what-you-need) · [Windows](#installation-on-windows) ·
+  [macOS](#installation-on-macos) · [From the source code (Intel Macs)](#installing-from-the-source-code-intel-macs)
+- **Use**: [First steps](#first-steps) · [Everyday use](#everyday-use) · [Settings](#settings)
+- **Help**: [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Reporting a problem](#reporting-a-problem)
+- **More**: [How Uyomi compares](#how-uyomi-compares) · [Privacy](#privacy) · [Support Uyomi](#support-uyomi) ·
+  [Building from source](#building-from-source) · [License and credits](#license-and-credits)
+
 ## Features
 
 - **Reads any window, even games**: the screen is read on demand (no browser extension or text hooker needed),
   horizontal and vertical text, furigana ignored.
-- **Dictionary cards, offline**: import Yomitan dictionaries (.zip) once, no browser needed: meanings, deinflection
-  with the conjugation named (読んだ → 読む, past), reading, estimated JLPT level, frequency, an example sentence, kanji
-  readings and other possible words. Shorten or lengthen the matched word with the mouse wheel. Already a Yomitan
-  user? Uyomi can look words up through Yomitan in your browser instead.
-- **Anki sentence mining in one key**: Alt+A (or ＋) adds a clean card (through AnkiConnect) with the word, its reading with furigana, the meanings,
-  the sentence you read it in, its kanji and, if you turn it on, its pronunciation (JapanesePod101). Words
-  already in your collection are marked ✓.
+- **Dictionary cards, offline**: meanings, deinflection with the conjugation named (読んだ → 読む, past), reading,
+  how common the word is, an example sentence, kanji readings and other possible words. Shorten or lengthen the
+  matched word with the mouse wheel. Add any Yomitan dictionary (.zip). Already a Yomitan user? Uyomi can look
+  words up through Yomitan in your browser instead.
+- **Anki sentence mining in one key**: Alt+A (or ＋) adds a clean card (through AnkiConnect) with the word, its
+  reading with furigana, the meanings, the sentence you read it in, its kanji and, if you turn it on, its
+  pronunciation (JapanesePod101). Words already in your collection are marked ✓.
 - **Made for games**: reading follows the dialogue (optional automatic re-read when the line changes, or a
-  moment after the click that shows the next line); a fixed
-  area can be read in a fraction of a second; optionally, the game underneath stops seeing the mouse while you
-  read (*Mouse on the overlay*).
+  moment after the click that shows the next line); a fixed area can be read in a fraction of a second;
+  optionally, the game underneath stops seeing the mouse while you read (*Mouse on the overlay*).
 - **Works with video too**: any video player, in the browser or not (Netflix, YouTube, VLC, mpv…), and even
   subtitles burned into the image (hardsubs), as long as the Japanese text is on screen.
 - **Copy text**: hold Alt and move over text to select and copy it.
 - **Optional pronunciation**: a ▶ button on the card and an audio field on Anki cards (JapanesePod101, off by
   default).
-- **Private**: everything runs on your PC. The internet is only used when you download a recommended dictionary,
-  and for the pronunciation if you turn it on.
-- English and French interface (**Settings › General**), more languages welcome (see
-  [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Private**: everything runs on your PC. The internet is only used to download dictionaries, and for the
+  pronunciation if you turn it on.
+- English and French interface (it follows your system's language; **Settings › General** to change it), more
+  languages welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Learn Japanese with games, anime and manga
 
@@ -66,54 +95,30 @@ into Anki cards (sentence mining).
 - **A kanji you can't copy or type**: in a screenshot, a picture or a game menu, hover it and get its reading and
   meaning, no handwriting input needed.
 
-## How Uyomi compares
-
-Many learners combine several of these tools. Here is where each one shines.
-
-| Tool | How it gets the text | Best for |
-|---|---|---|
-| **Uyomi** | Reads the screen on demand (system OCR), built-in offline dictionary, no browser needed | Anything visible on screen: games, video, manga, images |
-| [Yomitan](https://github.com/yomidevs/yomitan) / [10ten](https://github.com/birchill/10ten-ja-reader) | Popup dictionary in the browser, on selectable text | Web pages and text-based subtitles in the browser |
-| [YomiNinja](https://github.com/matt-m-o/YomiNinja) | Screen OCR with an overlay, looked up through a browser popup dictionary | Users who want to keep their browser setup; it inspired Uyomi |
-| [Textractor](https://github.com/Artikash/Textractor) and other texthookers | Reads the text from the game's memory | Visual novels it supports, with the exact text |
-| [Game Sentence Miner](https://github.com/bpwhelan/GameSentenceMiner) | Sits between the game and Anki, records audio and screenshots | Rich Anki cards with audio from games |
-| [Mokuro](https://github.com/kha-white/mokuro) | Runs OCR on whole manga volumes ahead of time | Reading full manga volumes in a browser reader |
-| [Language Reactor](https://www.languagereactor.com/) | Browser extension on streaming subtitles | Dual subtitles on supported streaming sites |
-
-Looking for a **YomiNinja alternative**, a **Textractor alternative** for games it can't hook, or a popup
-dictionary that works outside the browser? That's what Uyomi is for.
-
 ## En français
 
-Uyomi existe en français (**Settings › General**). C'est un dictionnaire japonais hors ligne qui lit l'écran :
-pour apprendre le japonais avec les jeux vidéo, les animes, les mangas ou les films, il suffit de survoler un mot
-pour voir sa lecture et son sens, puis de l'envoyer dans Anki en une touche. Des dictionnaires japonais-français
-(JMdict) sont proposés dans **Recommended dictionaries**.
+Uyomi existe en français : l'interface suit la langue du système (sinon **Settings › General › Language**).
+C'est un dictionnaire japonais hors ligne qui lit l'écran : pour apprendre le japonais avec les jeux vidéo, les
+animes, les mangas ou les films, il suffit de survoler un mot pour voir sa lecture et son sens, puis de l'envoyer
+dans Anki en une touche. À la première ouverture, la fenêtre de bienvenue propose d'ajouter les définitions en
+français (JMdict), sous les définitions anglaises.
 
 ## What you need
 
-- **A computer with one of these systems:**
-  - **Windows 10 or 11** (64-bit): ready-made installer, nothing else to install (on Windows 10, add the
-    Japanese language to Windows, see *Text recognition* below).
-  - **macOS 13 Ventura or later**, on a Mac with an Apple chip (M1 or later): ready-made app, nothing else to
-    install. On a Mac with an Intel processor, Uyomi is installed from its source code in a few Terminal
-    commands (step by step below, no programming knowledge needed).
-- **At least one dictionary** in Yomitan's format (a `.zip` file), for example [Jitendex](https://jitendex.org/)
-  (Japanese → English). You download it during the installation, see [First steps](#first-steps). Free
-  dictionaries are listed on [Yomitan's dictionary page](https://yomitan.wiki/dictionaries/): also KANJIDIC (kanji
-  readings and meanings), frequency lists, JMdict in other languages.
+- **Windows 10 or 11** (64-bit), or **macOS 13 Ventura or later**. Nothing else to install: the dictionaries
+  download by themselves at the first start (about a minute, then everything works offline).
 - Optional: **[Anki](https://apps.ankiweb.net/)** with the **[AnkiConnect](https://ankiweb.net/shared/info/2055492159)**
   add-on, to make flashcards.
-- Optional: **a browser with [Yomitan](https://yomitan.wiki/)** (Firefox and forks such as Zen, Chrome, Edge, Brave),
-  only if you prefer looking words up through it (see [below](#using-yomitan-in-your-browser-instead)).
+- Optional: **a browser with [Yomitan](https://yomitan.wiki/)** (Firefox and forks such as Zen, Chrome, Edge,
+  Brave), only if you prefer looking words up through it (see [below](#using-yomitan-in-your-browser-instead)).
 
 **Text recognition** comes with your system, nothing to download: on Windows 11, the one of the **Snipping Tool**
 (fast and very accurate; without it, Uyomi falls back to Windows' own text recognition, which makes more
 mistakes); on a Mac, **Live Text**. **On Windows 10**, the Snipping Tool cannot read text: Uyomi uses Windows'
-own text recognition, which needs its Japanese part. The setup check tells you when it is missing and installs it
-with its **Install Japanese OCR** button (Windows asks for administrator permission). You can also do it yourself:
-in Windows **Settings › Time & Language › Language**, click **Add a language**, choose **Japanese** and keep its
-**Optical character recognition** feature.
+own text recognition, which needs its Japanese part. The welcome window and the setup check tell you when it is
+missing and install it with their **Install Japanese OCR** button (Windows asks for administrator permission).
+You can also do it yourself: in Windows **Settings › Time & Language › Language**, click **Add a language**,
+choose **Japanese** and keep its **Optical character recognition** feature.
 
 ## Installation on Windows
 
@@ -129,11 +134,12 @@ in Windows **Settings › Time & Language › Language**, click **Add a language
    the clock). The first time, the **Welcome** window opens by itself, and the dictionaries start downloading.
 5. If the welcome window has a **Text recognition** section, Windows still lacks something to read the screen:
    click its button (**Get Snipping Tool**, or on Windows 10 **Install Japanese OCR**, see
-   [What you need](#what-you-need)). The **Setup check** (う menu › **Setup check…**) tests it again by reading a
-   sample text.
+   [What you need](#what-you-need)).
 6. Continue with **[First steps](#first-steps)** below.
 
-To uninstall: Windows **Settings › Apps**, find **Uyomi** in the list, then **Uninstall**. Your settings and
+**Updating:** download and run the new `setup.exe`; your settings and dictionaries are kept.
+
+**Uninstalling:** Windows **Settings › Apps**, find **Uyomi** in the list, then **Uninstall**. Your settings and
 imported dictionaries are kept for a later reinstall; to remove them too, delete the folders `%APPDATA%\Uyomi`
 and `%LOCALAPPDATA%\Uyomi` (paste each path into File Explorer's address bar), and `%USERPROFILE%\.config\oneocr`
 (the copy of the Snipping Tool's text recognition).
@@ -141,7 +147,8 @@ and `%LOCALAPPDATA%\Uyomi` (paste each path into File Explorer's address bar), a
 ## Installation on macOS
 
 For a Mac with an **Apple chip** (M1 or later: Apple menu › **About This Mac** shows *Chip Apple M…*) and **macOS 13
-Ventura** or later. With an Intel processor, see [from the source code](#installing-from-the-source-code) below.
+Ventura** or later. With an Intel processor, see [from the source code](#installing-from-the-source-code-intel-macs)
+below.
 
 1. Open the [latest release](../../releases/latest). Under **Assets**, click
    **`Uyomi-<version>-macOS-apple-silicon.dmg`** to download it.
@@ -167,7 +174,8 @@ Ventura** or later. With an Intel processor, see [from the source code](#install
 **Mac differences.** Scrolling the page (trackpad or wheel) closes the overlay. Two options use macOS's
 **Accessibility** permission, asked when you turn them on (allow **Uyomi** in **System Settings › Privacy &
 Security › Accessibility**, then restart it): **On a highlighted word, the wheel changes its length**, and **Mouse
-on the overlay** (for games), both in **Settings › Mouse**. Uyomi's messages appear briefly under the menu bar.
+on the overlay** (for games), both in **Settings › Keys and mouse**. Uyomi's messages appear briefly under the menu
+bar.
 
 **Updating.** Your settings and dictionaries are kept, but **macOS sees each new version as a new app**: the
 switches of the old one stay on in System Settings, yet they no longer count, and Uyomi then cannot read the
@@ -188,11 +196,11 @@ from **Screen & System Audio Recording** and **Accessibility** in **System Setti
 **−**. (Installed from the source code: also move the **Uyomi** folder of your home folder to the Trash, and
 the app is in your home folder's **Applications** folder.)
 
-### Installing from the source code
+### Installing from the source code (Intel Macs)
 
-For a Mac with an Intel processor (or to follow Uyomi's development): you install Uyomi from its source code. It
-takes about ten minutes, most of it waiting for downloads. You will type a few commands in the **Terminal** app:
-open it with **Spotlight** (⌘ Space, type `Terminal`, press Return). For each command below, copy the line, paste it
+For a Mac with an Intel processor (or to follow Uyomi's development). It takes about ten minutes, most of it
+waiting for downloads, and no programming knowledge. You will type a few commands in the **Terminal** app: open
+it with **Spotlight** (⌘ Space, type `Terminal`, press Return). For each command below, copy the line, paste it
 in the Terminal (⌘V) and press **Return**, then wait until the Terminal shows its prompt again before the next one.
 
 **Step 1: check your macOS version.** **Apple menu** (top left of the screen) › **About This Mac**: you need
@@ -201,77 +209,51 @@ in the Terminal (⌘V) and press **Return**, then wait until the Terminal shows 
 **Step 2: install Apple's command line tools** (they bring `git`, used to download Uyomi, and the compiler that
 builds the Uyomi app):
 
-```
+```bash
 xcode-select --install
 ```
 
 A window asks to install the *command line developer tools*: click **Install** and wait until it is done (a few
 minutes). If the Terminal answers that they are *already installed*, go on.
 
-**Step 3: install Python 3.11 or later.** The `python3` that comes with macOS is too old (3.9). Download the
-**macOS installer** of the latest Python from [python.org/downloads](https://www.python.org/downloads/), open the
-`.pkg` file and follow its steps. Then **quit the Terminal (⌘Q) and open it again**, and check:
+**Step 3: install Python 3.11 or later.** The `python3` that comes with macOS is too old. Download the **macOS
+installer** of the latest Python from [python.org/downloads](https://www.python.org/downloads/), open the `.pkg`
+file and follow its steps. Then **quit the Terminal (⌘Q) and open it again**. (With
+[Homebrew](https://brew.sh/), `brew install python` works too.)
 
-```
-python3 --version
-```
+**Step 4: download Uyomi** into your home folder (this creates a folder named **Uyomi** there; leave it where it
+is, the app runs Uyomi from it):
 
-It must answer **Python 3.11** or a higher number (3.12, 3.13…). If you use [Homebrew](https://brew.sh/),
-`brew install python` works too.
-
-**Step 4: download Uyomi** into your home folder (this creates a folder named **Uyomi** there):
-
-```
+```bash
 cd ~ && git clone https://github.com/JosiolaMenace/Uyomi.git
 ```
 
-Leave this folder where it is: the Uyomi app made at step 6 runs Uyomi from it. (Without git, you can also
-download **Source code (zip)** from the [latest release](../../releases/latest), unzip it, rename the folder to
-`Uyomi` and move it to your home folder; updating is easier with git.)
+**Step 5: install it.** One command does the rest: it checks your Mac, gives Uyomi its own copy of Python (in the
+`.venv` folder, about 400 MB) with the libraries it needs, and makes **Uyomi.app** in your home folder's
+**Applications** folder. It explains what is missing, if anything.
 
-**Step 5: install what Uyomi needs** (a private copy of Python for Uyomi, in the `.venv` folder, with the
-libraries it uses; a few minutes, about 400 MB on disk):
-
-```
-cd ~/Uyomi && python3 -m venv .venv && .venv/bin/python -m pip install -e .
+```bash
+sh ~/Uyomi/packaging/install_mac.sh
 ```
 
-Near the end it says *Successfully installed … uyomi-…* (a notice about a newer pip can be ignored).
+It ends with *Done. Uyomi is installed.* You can quit the Terminal: from now on, you start Uyomi like any app
+(Spotlight: ⌘ Space, `Uyomi`; Launchpad; or drag it to the Dock).
 
-**Step 6: make the Uyomi app:**
+**Step 6: open Uyomi and allow it to read the screen**, as for the ready-made app: its **う icon** appears in the
+menu bar and the **Welcome** window opens. In its **Text recognition** section, click **Allow screen access**,
+turn on **Uyomi** in **System Settings › Privacy & Security › Screen & System Audio Recording** (if it is not in
+the list, click **+** and choose **Uyomi** in your home folder's **Applications** folder), then restart Uyomi
+(う icon › **Quit**, then open it again). Continue with **[First steps](#first-steps)**.
 
-```
-cd ~/Uyomi && sh packaging/make_mac_launcher.sh
-```
+**Updating** (when a new version is out): quit Uyomi (う icon › **Quit**), then in the Terminal:
 
-This creates **Uyomi.app** in the **Applications** folder of your home folder (`~/Applications`), and prints its
-path. From now on, you start Uyomi like any app: Spotlight (⌘ Space, `Uyomi`), Launchpad, or drag it to the
-Dock. You can quit the Terminal.
-
-**Step 7: start Uyomi and allow it to read the screen.** Open **Uyomi**: it has no Dock icon,
-its **う icon** appears in the **menu bar** at the top of the screen, and the **Setup check** window opens.
-macOS lets an app see the content of other windows only with the **Screen Recording** permission:
-
-1. On the **Text recognition** line, click **Allow screen access**.
-2. In **System Settings › Privacy & Security › Screen & System Audio Recording**, turn on **Uyomi** (if it is
-   not in the list, click **+** and choose **Uyomi** in your home folder's **Applications** folder).
-3. Restart Uyomi: click the う icon › **Quit**, then open Uyomi again (if macOS offers **Quit & Reopen**, that
-   does it too).
-
-If macOS asks for **Input Monitoring** (to know which keys are held), allow it the same way.
-
-**Step 8:** continue with **[First steps](#first-steps)** below.
-
-**Updating** an installation from the source code (when a new version is out): quit Uyomi (う icon › **Quit**),
-then in the Terminal:
-
-```
-cd ~/Uyomi && git pull && .venv/bin/python -m pip install -e .
+```bash
+cd ~/Uyomi && git pull && sh packaging/install_mac.sh
 ```
 
-and open Uyomi again. No need to make the app again (step 6), unless you moved the Uyomi folder or installed
-another Python version. If you do, macOS sees a new app: allow **Screen Recording** (and **Accessibility**)
-again, first removing the old **Uyomi** entry with **−**.
+and open Uyomi again. The app is kept as it is, so macOS keeps its permissions. (If the script says that it made
+Uyomi.app again, macOS sees a new app: remove the old **Uyomi** with **−** in **Screen & System Audio
+Recording**, and **Accessibility** if it is there, then allow it again.)
 
 ## First steps
 
@@ -281,32 +263,38 @@ Mac).
 1. **Dictionaries: nothing to do.** At the first start Uyomi downloads by itself the English meanings
    ([Jitendex](https://jitendex.org/)), how common each word is (the BCCWJ list) and the kanji (KANJIDIC), in
    about a minute. The **Welcome** window asks one question: meanings in a second language too (French, German,
-   Spanish…)? Choose one and Uyomi adds that language's JMdict, shown under the English meanings. On each card, one
-   badge says how common the word is: **very common**, **common**, **uncommon** or **rare** (the JLPT level and
-   the exact rank: **Settings › Card › Frequency details**). Other dictionaries, or your own Yomitan `.zip` files:
-   **Setup check › Recommended dictionaries** or **Import a ZIP file…** (**do not unzip them**).
+   Spanish…)? Choose one and Uyomi adds that language's JMdict, shown under the English meanings. If the download
+   fails (no internet), the welcome window offers **Try again**, and Uyomi tries again by itself at its next start.
 2. **Try it.** Open some Japanese text (a web page, a game, an image), press **Alt+S** (**⌥S** on a Mac), then
    rest the mouse on a word: its card appears after 0.2 s. Press **Esc** or click outside the card to close it.
-3. **Optional: Anki.** Install [Anki](https://apps.ankiweb.net/) and its
-   [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (in Anki: **Tools › Add-ons › Get Add-ons…**,
-   code `2055492159`, then restart Anki). Keep Anki open while you read: **Alt+A** (or **＋** on the card) adds
-   the word. The *Uyomi* note type and deck are created at your first card.
+   On each card, one badge says how common the word is: **very common**, **common**, **uncommon** or **rare**.
+3. **More dictionaries** (optional): **Settings › Dictionaries › Recommended dictionaries…** downloads one in a
+   click (JMdict in other languages, names…); **Import…** adds your own Yomitan `.zip` files (**do not unzip
+   them**). The same list orders and removes them.
 
-The setup check shows a ✓ / ! / ✗ for each piece, with a button to fix it. More dictionaries can be imported,
-ordered or removed in **Settings › Dictionary** (う menu › **Settings…**).
+### Optional: Anki cards
+
+1. Install [Anki](https://apps.ankiweb.net/) and its [AnkiConnect](https://ankiweb.net/shared/info/2055492159)
+   add-on: in Anki, **Tools › Add-ons › Get Add-ons…**, paste the code `2055492159`, then restart Anki.
+2. Keep Anki open while you read: **Alt+A** (or **＋** on the card) adds the word, with the sentence you read it
+   in. The *Uyomi* note type and deck are created at your first card. A **✓** on the card means the word is
+   already in your collection (**↗** shows it in Anki).
+
+The deck, the card model, the pronunciation and the decks that count as "already known" are in **Settings ›
+Anki**. The setup check (う menu › **Setup check…**) shows whether Anki answers.
 
 ### Using Yomitan in your browser instead
 
 If you already use Yomitan with your own dictionaries and settings, Uyomi can ask it instead (the browser must
 then be open while you read):
 
-1. In **Settings › Dictionary**, choose **Yomitan (browser)**.
+1. In **Settings › Dictionaries**, choose **Yomitan (browser)**.
 2. In your browser, open **Yomitan's settings** and turn on **Enable Yomitan API** (if you do not see it, enable
    *Advanced* at the bottom left of the settings page).
 3. Open **Setup check…**, click **Install the bridge** (the small program that lets Uyomi talk to Yomitan),
    then restart your browser.
 
-## Usage
+## Everyday use
 
 On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 
@@ -320,17 +308,84 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 | **Esc**, or a click outside the card | Close |
 | **Alt+Shift+S** | Draw a fixed area to read (for example a game's dialogue box) |
 
-All keys can be changed in **Settings**. The **left click** on the icon opens a quick menu (lookup key, mouse on
-the overlay, area to read, connection status); the **right click** opens the full menu. On a Mac, a click on the
-う icon in the menu bar opens one menu with everything.
+All keys can be changed in **Settings › Keys and mouse**.
 
-**Areas to read**: the window under the mouse (default), around the mouse, the whole screen, or a fixed area.
+**The う icon.** On Windows, the **left click** opens a quick menu (look up on hover, mouse on the overlay, area
+to read, connection status) and the **right click** the full menu. On a Mac, a click on the う icon in the menu
+bar opens one menu with everything. The full menu has, from top to bottom: **Read the screen**, **Choose the fixed
+area…**, **Close the overlay**, **Area to read**, **Mouse on the overlay** (for games), **Settings…**, **Setup
+check…**, **Help** (the guide, report a problem, the version) and **Quit**.
 
-**Settings** (right-click menu), in tabs: **Reading** (area, lookup key, delay before the card, what happens when
-the text changes), **Mouse** (click and wheel, mouse on the overlay for games), **Dictionary** (built-in or
-Yomitan, imported dictionaries), **Card** (dictionaries, an optional line in a second language, text size, dark
-or light theme, ▶ button), **Shortcuts**, **Anki** (card model, deck, which decks count as "already known",
-pronunciation), **General** (language, start with Windows or open at login on a Mac, silent start).
+**Areas to read** (う menu › **Area to read**): the window under the mouse (default), around the mouse, the whole
+screen, or a fixed area. A fixed area (Alt+Shift+S) is the fastest: draw it once around a game's dialogue box.
+
+## Settings
+
+う menu › **Settings…**, in six tabs. Rest the mouse on a setting to see what it does. **Restore defaults**
+undoes every change, **Help** opens this page, **Apply** tries the settings without closing the window.
+
+| Tab | What you find there |
+|---|---|
+| **General** | Language of Uyomi, start with Windows / open at login on a Mac, the "Ready" notification |
+| **Reading** | What Alt+S reads (window, around the mouse, whole screen, fixed area); hover or hold a key to look up, and the wait before the card; the key to copy text; for games and visual novels, reading again when the line changes or after a click |
+| **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); kanji readings always shown; ▶ pronunciation button; frequency details (JLPT level, rank) |
+| **Dictionaries** | Built-in (offline) or Yomitan in the browser; the imported dictionaries (recommended ones in one click, import, order, remove); which one gives the meanings, and the optional second-language line |
+| **Keys and mouse** | All the shortcuts; what a click and the wheel do on the overlay; **Mouse on the overlay** for games |
+| **Anki** | Card model, deck, pronunciation on the cards, which decks count as "already known" |
+
+## Troubleshooting
+
+**First, try the setup check**: う menu › **Setup check…** tests the text recognition, the dictionaries (or
+Yomitan), Anki and the keys, with a ✓ / ! / ✗ for each and a button to fix what is missing.
+
+**Nothing happens when I press Alt+S.** Another program may use the shortcut (YomiNinja uses Alt+S by default):
+Uyomi says so at startup. Change it in **Settings › Keys and mouse**. Also check that the う icon is there: Uyomi
+may not be running (open it again; it never opens twice).
+
+**"No text found", or the card never appears (Mac).** macOS gives Uyomi a picture without the text when it lacks
+the **Screen Recording** permission. Open **Setup check…**: its **Text recognition** line says so and has an
+**Allow screen access** button. After an update, see the next item.
+
+**Mac: after an update, Uyomi no longer reads the screen** (or scrolling on a word closes the overlay), although
+Uyomi is still turned on in System Settings. macOS treats each new version as a new app, and the old switch no
+longer counts. In **System Settings › Privacy & Security**, remove **Uyomi** with **−** from **Screen & System
+Audio Recording** and from **Accessibility**, then open Uyomi and allow it again as a new app (see
+[Updating](#installation-on-macos) in the Mac installation).
+
+**The dictionaries did not install** (no internet at the first start). Click **Try again** in the welcome window,
+or just restart Uyomi once you are online: it installs them by itself. You can also use **Settings › Dictionaries
+› Recommended dictionaries…**.
+
+**The card does not appear over my game.** Games in *exclusive fullscreen* do not let any window draw over
+them: switch the game to *windowed* or *borderless fullscreen*.
+
+**Nothing happens in a game started as administrator.** Windows does not let a normal program see the mouse and
+keys of an administrator one: start Uyomi as administrator too.
+
+**The game reacts to the mouse while I read** (hovering a word moves the game's cursor or camera). Turn on
+**Mouse on the overlay** (**Settings › Keys and mouse**, or the icon's quick menu): while the overlay is shown, the
+game no longer sees the mouse. A click outside the card, or the wheel outside the highlighted word, then closes the
+overlay and goes straight to the game, where Uyomi's pointer was (two options turn this off). Games that read
+raw mouse movements (*Raw Input*) may still receive them.
+
+**The text is read with mistakes (Windows).** Without the Snipping Tool, Uyomi uses Windows' own text recognition,
+which makes more mistakes: the setup check offers **Get Snipping Tool** (Windows 11).
+
+**Windows SmartScreen or my antivirus warns about Uyomi.** Uyomi is not code-signed yet, and it uses global
+shortcuts and a mouse hook, which some antivirus programs flag as suspicious. The source code is here; on
+SmartScreen, click *More info › Run anyway*.
+
+**"Yomitan does not answer"** (only when Uyomi looks words up through Yomitan). The browser must be open, with
+*Enable Yomitan API* turned on in Yomitan. The icon's quick menu shows the connection state; **Setup check…** can
+reinstall the bridge.
+
+**Reading is slow.** Reading the whole screen takes about half a second to a second; the window under the mouse
+or a fixed area is faster.
+
+**I changed too many settings.** **Settings › Restore defaults** puts them all back (your dictionaries and the
+fixed area stay).
+
+Still stuck? See [Reporting a problem](#reporting-a-problem).
 
 ## FAQ
 
@@ -347,61 +402,50 @@ comes with its own offline dictionary, so no browser is needed, and Anki cards a
 **Does it work on Mac?** Yes, on macOS 13 Ventura or later, using the Mac's own Live Text recognition (see
 [Installation on macOS](#installation-on-macos)).
 
-**Mac: after an update, Uyomi no longer reads the screen** (or scrolling on a word closes the overlay), although
-Uyomi is still turned on in System Settings. macOS treats each new version as a new app, and the old switch no
-longer counts. In **System Settings › Privacy & Security**, remove **Uyomi** with **−** from **Screen & System
-Audio Recording** and from **Accessibility**, then open Uyomi and allow it again as a new app (see
-[Updating](#installation-on-macos) in the Mac installation).
+**Which dictionaries should I use?** The ones installed at the first start are enough: [Jitendex](https://jitendex.org/)
+for meanings and example sentences, KANJIDIC for the kanji readings, and the BCCWJ frequency list. Other languages:
+JMdict exists in French, German, Spanish, Russian… (**Settings › Dictionaries › Recommended dictionaries…**, or
+[Yomitan's dictionary page](https://yomitan.wiki/dictionaries/)); choose which one fills the card, and an optional
+second-language line, in **Settings › Dictionaries**.
 
-**The card does not appear over my game.** Games in *exclusive fullscreen* do not let any window draw over
-them: switch the game to *windowed* or *borderless fullscreen*.
+## How Uyomi compares
 
-**Nothing happens in a game started as administrator.** Windows does not let a normal program see the mouse and
-keys of an administrator one: start Uyomi as administrator too.
+Many learners combine several of these tools. Here is where each one shines.
 
-**Alt+S already does something else** (YomiNinja uses it by default). Uyomi tells you at startup when a
-shortcut is taken; change it in **Settings › Shortcuts**.
+| Tool | How it gets the text | Best for |
+|---|---|---|
+| **Uyomi** | Reads the screen on demand (system OCR), built-in offline dictionary, no browser needed | Anything visible on screen: games, video, manga, images |
+| [Yomitan](https://github.com/yomidevs/yomitan) / [10ten](https://github.com/birchill/10ten-ja-reader) | Popup dictionary in the browser, on selectable text | Web pages and text-based subtitles in the browser |
+| [YomiNinja](https://github.com/matt-m-o/YomiNinja) | Screen OCR with an overlay, looked up through a browser popup dictionary | Users who want to keep their browser setup; it inspired Uyomi |
+| [Textractor](https://github.com/Artikash/Textractor) and other texthookers | Reads the text from the game's memory | Visual novels it supports, with the exact text |
+| [Game Sentence Miner](https://github.com/bpwhelan/GameSentenceMiner) | Sits between the game and Anki, records audio and screenshots | Rich Anki cards with audio from games |
+| [Mokuro](https://github.com/kha-white/mokuro) | Runs OCR on whole manga volumes ahead of time | Reading full manga volumes in a browser reader |
+| [Language Reactor](https://www.languagereactor.com/) | Browser extension on streaming subtitles | Dual subtitles on supported streaming sites |
 
-**The game reacts to the mouse while I read** (hovering a word moves the game's cursor or camera). Turn on
-**Mouse on the overlay** (**Settings › Mouse**, or the icon's quick menu): while the overlay is shown, the game
-no longer sees the mouse. A click outside the card, or the wheel outside the highlighted word, then closes the
-overlay and goes straight to the game, where Uyomi's pointer was (two options turn this off). Games that read
-raw mouse movements (*Raw Input*) may still receive them.
-
-**Which dictionaries should I import?** [Jitendex](https://jitendex.org/) for meanings and example sentences,
-KANJIDIC for the kanji readings, and a frequency list (shown as a colored badge). Other languages: JMdict exists
-in French, German, Spanish, Russian… (listed on [Yomitan's dictionary page](https://yomitan.wiki/dictionaries/));
-choose which one fills the card, and an optional second-language line, in **Settings › Card**.
-
-**Windows SmartScreen or my antivirus warns about Uyomi.** Uyomi is not code-signed yet, and it uses global
-shortcuts and a mouse hook, which some antivirus programs flag as suspicious. The source code is here; on
-SmartScreen, click *More info › Run anyway*.
-
-**"Yomitan does not answer"** (only when Uyomi looks words up through Yomitan). The browser must be open, with
-*Enable Yomitan API* turned on in Yomitan. The icon's quick menu shows the connection state; **Setup check…** can
-reinstall the bridge.
-
-**Reading is slow.** Reading the whole screen takes about half a second to a second; the window under the mouse
-or a fixed area is faster.
+Looking for a **YomiNinja alternative**, a **Textractor alternative** for games it can't hook, or a popup
+dictionary that works outside the browser? That's what Uyomi is for.
 
 ## Privacy
 
 Everything happens on your computer: the screen is read by the system's own text recognition, words are looked up in
 Uyomi's built-in dictionary (or your local Yomitan), cards go to your local Anki. Uyomi collects no statistics
-and never checks anything online by itself. It downloads a dictionary from GitHub (the
-[jmdict-yomitan](https://github.com/yomidevs/jmdict-yomitan) project) only when you ask for one with **Recommended
-dictionaries**; nothing you read is sent. The only thing you read that can be sent over the internet is a word's
-writing and reading, to JapanesePod101, to fetch its pronunciation, and only if you turn it on: the ▶ button
-(**Settings › Card**) sends the word when you click it, the Anki pronunciation (**Settings › Anki**) when you add a
-card. Both are off by default. Uyomi's bridge to Yomitan only answers programs of your own computer, never web
-pages. Settings are in `%APPDATA%\Uyomi`, imported dictionaries and the log in `%LOCALAPPDATA%\Uyomi` (on a Mac,
-everything is in `~/Library/Application Support/Uyomi`).
+and never checks anything online by itself. It downloads dictionaries from GitHub
+([Jitendex](https://jitendex.org/), the BCCWJ list of [yomitan-dictionaries](https://github.com/Kuuuube/yomitan-dictionaries)
+and [jmdict-yomitan](https://github.com/yomidevs/jmdict-yomitan)) at the first start and when you ask for one with
+**Recommended dictionaries**; nothing you read is sent.
+The only thing you read that can be sent over the internet is a word's writing and reading, to JapanesePod101, to
+fetch its pronunciation, and only if you turn it on: the ▶ button (**Settings › Card**) sends the word when you
+click it, the Anki pronunciation (**Settings › Anki**) when you add a card. Both are off by default. Uyomi's
+bridge to Yomitan only answers programs of your own computer, never web pages. Settings are in `%APPDATA%\Uyomi`,
+imported dictionaries and the log in `%LOCALAPPDATA%\Uyomi` (on a Mac, everything is in
+`~/Library/Application Support/Uyomi`).
 
 ## Reporting a problem
 
-Right-click the う icon (on a Mac, click it) › **Copy the diagnostic (for a bug report)**, then paste it into a
-[new issue](../../issues/new/choose). The diagnostic lists your Windows or macOS version, Uyomi's settings and the
-state of each piece; it contains no text you read and no user name.
+う menu › **Help › Report a problem…**: Uyomi copies its diagnostic and opens a [new issue](../../issues/new/choose)
+page in your browser; paste the diagnostic there (Ctrl+V, ⌘V on a Mac) with the steps that lead to the problem.
+The diagnostic lists your Windows or macOS version, Uyomi's version and settings and the state of each piece; it
+contains no text you read and no user name. (**Help › Copy the diagnostic** only copies it, to send it elsewhere.)
 
 ## Support Uyomi
 
@@ -418,7 +462,8 @@ Not in a tipping mood? A ⭐ on this page, a bug report, or a word to a fellow l
 
 ## Building from source
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations, building the installer and the Mac app.
+See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations, building the installer and the
+Mac app, and a map of the code.
 
 ## License and credits
 

@@ -909,7 +909,7 @@ def no_real_mouse(monkeypatch):
 
 
 def test_mac_layer_has_the_settings_of_the_windows_one():
-    """Settings › Mouse shows "click outside the card" and "wheel outside the word" when the layer has them."""
+    """Settings › Keys and mouse shows "click outside the card" and "wheel outside the word" when the layer has them."""
     from uyomi.native.macos.mouse_layer import MouseLayer
     layer, _, _ = held_layer()
     assert hasattr(MouseLayer, "take_left")

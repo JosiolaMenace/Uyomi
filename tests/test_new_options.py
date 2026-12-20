@@ -207,7 +207,7 @@ def test_settings_window_groups_what_goes_together():
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(mouse_layer=True), autostart=False)
     tabs = [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())]
-    assert len(tabs) == 7 and tabs[-2] == "Anki"                 # Reading, Mouse, … Anki, General
+    assert tabs == ["Général", "Lecture", "Fiche", "Dictionnaires", "Touches et souris", "Anki"]   # most used first
 
     def group_of(widget):
         while widget is not None and not isinstance(widget, QGroupBox):
@@ -226,3 +226,37 @@ def test_settings_window_groups_what_goes_together():
     assert group_of(dlg.close_click) is group_of(dlg.wheel_adjust)          # click and wheel together
     assert group_of(dlg.lookup) is group_of(dlg.select)                     # lookup and copy
     assert group_of(dlg.autostart) is group_of(dlg.startup_notice)          # startup
+    assert group_of(dlg.main_dict) is group_of(dlg.backup_dict)             # the card's dictionaries, together…
+    assert dlg.tabs.indexOf(page_of(dlg.main_dict, dlg)) == dlg.tabs.indexOf(page_of(dlg.dict_list, dlg))  # …with the list
+    assert dlg.tabs.indexOf(page_of(dlg.read_key, dlg)) == dlg.tabs.indexOf(page_of(dlg.close_click, dlg))  # keys & mouse
+
+
+def page_of(widget, dlg):
+    """The tab (page of dlg.tabs) that holds `widget`."""
+    pages = [dlg.tabs.widget(i) for i in range(dlg.tabs.count())]
+    while widget is not None and widget not in pages:
+        widget = widget.parentWidget()
+    return widget
+
+
+def test_restore_defaults_puts_the_window_back_without_touching_the_rest(monkeypatch):
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from uyomi.settings_ui import SettingsDialog
+    QApplication.instance() or QApplication([])
+    mine = Settings(card_theme="light", lookup_key="ctrl", capture_mode="screen", region=[1, 2, 30, 40],
+                    mouse_layer=True, language="fr")
+    dlg = SettingsDialog(mine, autostart=True)
+    dlg.tabs.setCurrentIndex(2)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    dlg.restore_button.click()                                             # "No": nothing moves
+    assert dlg.card_theme.currentData() == "light"
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    dlg.restore_button.click()
+    assert (dlg.card_theme.currentData(), dlg.lookup.currentData(), dlg.mode.currentData()) == ("dark", "none", "window")
+    assert not dlg.mouse_layer.isChecked() and dlg.language.currentData() == ""   # language: the system's
+    assert dlg.tabs.count() == 6 and dlg.tabs.currentIndex() == 2 and dlg.autostart.isChecked()
+    assert mine.card_theme == "light"                                       # taken only with OK or Apply
+    dlg._accept()
+    s, autostart = dlg.result_settings()
+    assert (s.card_theme, s.lookup_key, s.region, autostart) == ("dark", "none", [1, 2, 30, 40], True)

@@ -3,12 +3,14 @@
 Uyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif and
 docs/screenshot.png for the README.
 
-    python tools/make_demo.py            (OneOCR and dictionaries imported into the built-in dictionary)
+    python tools/make_demo.py            (OCR engine and dictionaries imported into the built-in dictionary)
+    UYOMI_DEMO_FONTS=folder python tools/make_demo.py      (BIZ UDGothic in that folder, when not installed)
 
 scene() is also used by the tests: an image of Japanese text that can be published, instead of private captures.
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 FONT_FILES = ("BIZ-UDGothicR.ttc", "BIZ-UDGothicB.ttc")   # Morisawa BIZ UD Gothic, SIL Open Font License 1.1
+GOOGLE_FONT_FILES = ("BIZUDGothic-Regular.ttf", "BIZUDGothic-Bold.ttf")
 SPEAKER = "坊っちゃん"
 LINES = ("親譲りの無鉄砲で小供の時から損ばかりしている。",
          "小学校に居る時分学校の二階から飛び降りて",
@@ -27,44 +30,72 @@ SIZE = (1280, 720)
 
 
 FONT_DIRS = (Path("C:/Windows/Fonts"), Path.home() / "Library" / "Fonts", Path("/Library/Fonts"))
+if os.environ.get("UYOMI_DEMO_FONTS"):   # a folder with the BIZ UDGothic files (Google Fonts), without installing them
+    FONT_DIRS = (Path(os.environ["UYOMI_DEMO_FONTS"]), *FONT_DIRS)
 # macOS without BIZ UDGothic (free on Google Fonts): Hiragino, for the tests; the published demo keeps BIZ UDGothic
 MAC_FALLBACK = (Path("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"), Path("/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"))
 
 
 def font_path(bold: bool = False) -> Path:
     name = FONT_FILES[1 if bold else 0]
+    google = GOOGLE_FONT_FILES[1 if bold else 0]   # the same font, as Google Fonts names it
     for folder in FONT_DIRS:
-        if (folder / name).exists():
-            return folder / name
+        for file in (name, google):
+            if (folder / file).exists():
+                return folder / file
     if sys.platform == "darwin" and MAC_FALLBACK[bold].exists():
         return MAC_FALLBACK[bold]
     raise FileNotFoundError(f"font {name} missing (BIZ UDGothic, which comes with Windows 10 / 11)")
 
 
+# Uyomi's colors (assets/uyomi.svg): the orange of the tile and the cream of the う
+ORANGE, CREAM = (224, 83, 58), (255, 244, 230)
+
+
+def _mix(a: tuple[int, ...], b: tuple[int, ...], t: float) -> tuple[int, ...]:
+    return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+
+
 def scene(size: tuple[int, int] = SIZE) -> Image.Image:
-    """Game scene: evening sky, hills, dialogue box with the character's name and three lines."""
+    """Game scene in Uyomi's colors, like washi paper by day: a cream background whose bottom deepens to peach,
+    covered by a wave pattern (seigaiha) in orange that is bold at the bottom and fades away towards the top, a
+    pale sun, and a dark dialogue box framed in orange with the character's name on an orange tag."""
     w, h = size
+
+    def depth(y: float) -> float:                            # 1 at the bottom, 0 from 15 % of the height upwards
+        return max(0.0, min(1.0, (y - h * 0.15) / (h * 0.85))) ** 1.4
+
     img = Image.new("RGB", size)
     draw = ImageDraw.Draw(img)
-    for y in range(h):                                       # sky: night blue to orange
-        t = y / h
-        draw.line([(0, y), (w, y)], fill=(int(40 + 190 * t), int(52 + 90 * t), int(110 - 40 * t)))
-    draw.ellipse((w * 0.68, h * 0.18, w * 0.68 + 90, h * 0.18 + 90), fill=(255, 226, 170))
-    for i, (top, color) in enumerate(((0.52, (52, 70, 92)), (0.6, (36, 50, 68)))):
-        points = [(x, h * top + 40 * ((x / w * (3 + i)) % 1 - 0.5) ** 2 * 4) for x in range(0, w + 40, 40)]
-        draw.polygon([(0, h)] + points + [(w, h)], fill=color)
-    img = img.filter(ImageFilter.GaussianBlur(1.2))
+    for y in range(h):                                       # paper: cream, deeper peach at the bottom
+        draw.line([(0, y), (w, y)], fill=_mix(CREAM, _mix(CREAM, ORANGE, 0.32), depth(y)))
+    r = 46
+    waves = Image.new("RGBA", size, (0, 0, 0, 0))            # each row of waves drawn over the one above it
+    wd = ImageDraw.Draw(waves)
+    for row, y in enumerate(range(-r, h + r, r // 2)):
+        t = depth(y)
+        ground = _mix(CREAM, _mix(CREAM, ORANGE, 0.32), t)
+        stroke = (*_mix(ground, ORANGE, 0.12 + 0.5 * t), int(40 + 215 * t))
+        for x in range(-r * 2, w + r * 2, r * 2):
+            cx = x + (r if row % 2 else 0)
+            for k in (r, r * 0.72, r * 0.44):
+                wd.ellipse((cx - k, y - k, cx + k, y + k), outline=stroke, width=2 if t < 0.5 else 3,
+                           fill=(*ground, 255) if k == r else None)
+    img = Image.alpha_composite(img.convert("RGBA"), waves)
+    draw = ImageDraw.Draw(img)
+    for k, t in ((0, 0.35), (16, 0.55)):                     # a pale orange sun with one paper-thin ring
+        draw.ellipse((w - 330 + k, 80 + k, w - 190 - k, 220 - k), fill=_mix(CREAM, ORANGE, t))
     box = Image.new("RGBA", size, (0, 0, 0, 0))
     bd = ImageDraw.Draw(box)
     bx0, by0, bx1, by1 = 60, int(h * 0.64), w - 60, h - 40
-    bd.rounded_rectangle((bx0, by0, bx1, by1), 18, fill=(14, 16, 28, 215), outline=(210, 220, 255, 160), width=2)
-    bd.rounded_rectangle((bx0 + 24, by0 - 30, bx0 + 230, by0 + 14), 12, fill=(70, 86, 140, 235))
-    img = Image.alpha_composite(img.convert("RGBA"), box).convert("RGB")
+    bd.rounded_rectangle((bx0, by0, bx1, by1), 18, fill=(36, 22, 28, 235), outline=(*ORANGE, 200), width=2)
+    bd.rounded_rectangle((bx0 + 24, by0 - 30, bx0 + 230, by0 + 14), 12, fill=(*ORANGE, 255))
+    img = Image.alpha_composite(img, box).convert("RGB")
     draw = ImageDraw.Draw(img)
-    draw.text((bx0 + 44, by0 - 26), SPEAKER, font=ImageFont.truetype(str(font_path(True)), 30), fill="white")
+    draw.text((bx0 + 44, by0 - 26), SPEAKER, font=ImageFont.truetype(str(font_path(True)), 30), fill=CREAM)
     text_font = ImageFont.truetype(str(font_path()), 38)
     for i, line in enumerate(LINES):
-        draw.text((bx0 + 44, by0 + 34 + i * 58), line, font=text_font, fill=(245, 245, 245))
+        draw.text((bx0 + 44, by0 + 34 + i * 58), line, font=text_font, fill=CREAM)
     return img
 
 
@@ -106,8 +137,8 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
     from uyomi.platform_ui import key_label
     from uyomi.source import make_source
     QApplication.instance() or QApplication([])
-    s = Settings()                     # default settings: English, simple hover, built-in dictionary
-    set_language(s.language)
+    s = Settings(language="en")        # default settings, in English (the README's language): simple hover,
+    set_language(s.language)           # built-in dictionary
     engine, _ = open_engine()
     page = ocr_image(image, engine)
     ov = Overlay(exclude_capture=False)
@@ -153,7 +184,13 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
 
 def save_gif(path: Path, shots: list[tuple[Image.Image, int]], width: int = 960) -> None:
     images = [im.resize((width, round(im.height * width / im.width)), Image.LANCZOS) for im, _ in shots]
-    palette = images[-1].quantize(colors=200, method=Image.Quantize.MEDIANCUT)
+    # one palette for every frame, from a strip of the first frame and every card (the highlight's amber and the
+    # card's colors must not lose their place to the background's many pinks)
+    picks = [images[0]] + [im for im, (_, ms) in zip(images, shots) if ms == CARD_MS]
+    strip = Image.new("RGB", (width, sum(im.height for im in picks)))
+    for i, im in enumerate(picks):
+        strip.paste(im, (0, sum(p.height for p in picks[:i])))
+    palette = strip.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
     frames_ = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in images]
     frames_[0].save(path, save_all=True, append_images=frames_[1:], duration=[d for _, d in shots], loop=0,
                     optimize=True)

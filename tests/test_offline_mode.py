@@ -1,5 +1,5 @@
 """Offline mode wired into Uyomi: "Dictionary source" setting, choice of the source, Anki with the
-built-in dictionary, installation check, Dictionary tab of the settings."""
+built-in dictionary, installation check, Dictionaries tab of the settings."""
 from __future__ import annotations
 
 import sys

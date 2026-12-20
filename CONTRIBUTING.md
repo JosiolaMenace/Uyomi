@@ -32,6 +32,9 @@ python3 -m venv .venv
 .venv/bin/python -m uyomi run
 ```
 
+`sh packaging/install_mac.sh` does the same in one go (and makes the app below), checking the Mac first; it is
+what the README gives to Intel Mac users, and running it again after `git pull` updates.
+
 On a Mac, macOS asks once for **Screen Recording** (to read the screen) and may ask for **Input Monitoring**
 (to know which keys are held), for the app that starts Uyomi. `sh packaging/make_mac_launcher.sh` makes
 **Uyomi.app** in `~/Applications`: a small compiled program (`packaging/mac_launcher.c`) that runs this
@@ -73,9 +76,10 @@ Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyri
 | `dictionary/`, `dictionary_ui.py`, `source.py` | built-in dictionary (offline mode): Yomitan .zip import, deinflection, lookup; import window; choice between Yomitan and the built-in dictionary (see `docs/offline.md`) |
 | `anki.py`, `anki_model.py` | AnkiConnect client, card fields, sentence, words already known; the note type |
 | `audio.py` | word pronunciation from JapanesePod101: ▶ on the card, Audio field of Anki cards |
-| `config.py`, `settings_ui.py`, `setup_check.py` | settings, settings window, setup check |
-| `i18n.py`, `locale/` | interface translations |
-| `icon.py`, `runtime.py`, `diagnose.py` | icon, source vs. installed app, diagnostic |
+| `config.py`, `settings_ui.py` | settings (`Settings`, saved as JSON), settings window (six tabs) |
+| `welcome.py`, `setup_check.py` | first start (base dictionaries installed in the background, one question); setup check (✓ / ! / ✗ and a fix button per piece) |
+| `i18n.py`, `locale/`, `platform_ui.py` | interface translations; key names and texts that differ on a Mac |
+| `icon.py`, `runtime.py`, `diagnose.py`, `web.py` | icon, source vs. installed app, diagnostic, HTTPS with the system's certificates |
 | `native/` | everything tied to the operating system, see below |
 
 ### Code tied to the operating system
@@ -93,6 +97,16 @@ mouse with a Quartz event tap (Accessibility permission, off by default). On a M
 folder.
 
 Code, comments, log messages and the command line are in English; only the interface is translated (see below).
+
+### Adding a setting
+
+1. `config.py`: a field of `Settings` with its default and a comment; if only some values are valid, check it in
+   `Settings.load()` (a hand-edited or old file must never crash Uyomi).
+2. `settings_ui.py`: its widget in the tab where a newcomer would look for it, a tooltip saying what it does, its
+   name in `SettingsDialog.FIELDS`, and its value read back in `_collect()`. "Restore defaults" then handles it.
+3. `app.py`: use it, and in `_apply_settings()` if it must take effect without a restart.
+4. New texts: `tools/update_po.py`, then the French in `uyomi/locale/fr.po`.
+5. A test, and the README's [Settings](README.md#settings) table if a newcomer needs to know it.
 
 ## Translations
 
@@ -128,6 +142,17 @@ everything bundled are gathered at build time by `packaging/bundle_licenses.py` 
 
 On a version tag (`v1.0.0`…), `.github/workflows/release.yml` runs the tests, builds the installer and the
 portable `.zip` on GitHub's Windows runner and attaches them to a draft release, to check and publish by hand.
+
+**Releasing a version**, step by step:
+
+1. The version in `pyproject.toml`, `uyomi/__init__.py` and `packaging/version_info.txt`; the date in
+   `CHANGELOG.md` (its *Unreleased* section becomes the version).
+2. Tests green on GitHub (Windows and macOS) for that commit on `main`.
+3. `git tag v1.2.0 && git push origin v1.2.0`: the draft release gets the installer, the portable `.zip` and the
+   `.dmg`.
+4. Try them (Windows Sandbox below; on a Mac, a fresh user account), paste the CHANGELOG lines in the draft,
+   publish.
+5. winget: update the version, URL and installer hash in `packaging/winget/` and submit them (see its README).
 
 To try a build as on a new PC, `powershell -ExecutionPolicy Bypass -File packaging\sandbox.ps1` opens Windows
 Sandbox (Windows Pro, feature to turn on once) with `dist\` on its desktop, read-only. The sandbox has no Snipping
