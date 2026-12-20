@@ -1,6 +1,6 @@
 ﻿; Uyomi's installer (Inno Setup 6): from the dist\app\Uyomi folder built by PyInstaller.
 ;
-;     ISCC.exe /DAppVersion=1.1.0 packaging\uyomi.iss      (packaging\build.ps1 does it)
+;     ISCC.exe /DAppVersion=1.2.0 packaging\uyomi.iss      (packaging\build.ps1 does it)
 ;
 ; Installs for the current user only (no administrator rights) in %LOCALAPPDATA%\Programs\Uyomi;
 ; Start menu shortcut carrying Uyomi's notification identity; desktop shortcut and start with Windows
@@ -8,7 +8,7 @@
 ; the imported dictionaries (AppData\Local\Uyomi).
 
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 #define Root ".."
 

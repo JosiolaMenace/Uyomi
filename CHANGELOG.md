@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-21)
 
 - **First start in one window.** The basic dictionaries download and install by themselves, without a question:
   English meanings (Jitendex), how common each word is (BCCWJ) and the kanji (KANJIDIC). A welcome window asks
