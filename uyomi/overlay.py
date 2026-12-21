@@ -292,18 +292,27 @@ class CardPopup(QWidget):
         header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
         if header is None or header.columns() != 2 or not header.childFrames():
             return
-        word = header.cellAt(0, 0).firstCursorPosition().block().layout()
-        if word.lineCount() < 2:
+        word = header.cellAt(0, 0).firstCursorPosition().block()
+        if word.layout().lineCount() < 2:
             return
-        buttons = doc.documentLayout().frameBoundingRect(header.childFrames()[0]).height()
-        gap = (word.lineAt(0).height() - buttons) / 2
-        # the lower of the two goes down: the buttons, or the word when its font makes lines lower than a button
-        for column, padding in ((0, max(0.0, -gap)), (1, max(0.0, gap))):
+        inner = header.childFrames()[0]
+        buttons = inner.cellAt(0, inner.columns() - 1).firstCursorPosition().block()
+
+        def top(column: int, padding: float) -> None:
             cell = header.cellAt(0, column)
             fmt = cell.format().toTableCellFormat()
             fmt.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignTop)
             fmt.setTopPadding(padding)
             cell.setFormat(fmt)
+
+        def middle(block) -> float:
+            line = block.layout().lineAt(0)
+            return doc.documentLayout().blockBoundingRect(block).top() + line.y() + line.height() / 2
+        top(0, 0.0)
+        top(1, 0.0)
+        # measured, not worked out from the heights: they depend on the fonts of each system
+        gap = middle(word) - middle(buttons)
+        top(1 if gap > 0 else 0, abs(gap))
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)

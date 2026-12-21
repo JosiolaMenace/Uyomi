@@ -100,11 +100,12 @@ def test_the_buttons_stay_beside_the_first_line_of_a_long_word(monkeypatch):
     assert lines == 1 and abs(word - buttons) <= 1
     word, buttons, lines = middles("東日本大震災復興構想会議", "ひがしにほんだいしんさいふっこうこうそうかいぎ")
     assert lines > 1 and abs(word - buttons) <= 1
-    from uyomi import card                                 # a font whose lines are lower than a button (Windows)
+    from uyomi import card                                 # fonts change the heights from one system to the other
     styled = card.styled_card
-    monkeypatch.setattr(card, "styled_card", lambda *a: styled(*a).replace("font-size: 22px", "font-size: 10px"))
-    word, buttons, lines = middles("東日本大震災復興構想会議" * 4, "ひがしにほん")
-    assert lines > 1 and abs(word - buttons) <= 1
+    for size, other in (("font-size: 22px", "font-size: 10px"), ("font-size:11px", "font-size:26px")):
+        monkeypatch.setattr(card, "styled_card", lambda *a: styled(*a).replace(size, other))
+        word, buttons, lines = middles("東日本大震災復興構想会議" * 4, "ひがしにほん")
+        assert lines > 1 and abs(word - buttons) <= 1, other
 
 
 def test_the_text_size_also_scales_margins_and_columns():
