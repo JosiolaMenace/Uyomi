@@ -296,11 +296,14 @@ class CardPopup(QWidget):
         if word.lineCount() < 2:
             return
         buttons = doc.documentLayout().frameBoundingRect(header.childFrames()[0]).height()
-        cell = header.cellAt(0, 1)
-        fmt = cell.format().toTableCellFormat()
-        fmt.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignTop)
-        fmt.setTopPadding(max(0.0, (word.lineAt(0).height() - buttons) / 2))
-        cell.setFormat(fmt)
+        gap = (word.lineAt(0).height() - buttons) / 2
+        # the lower of the two goes down: the buttons, or the word when its font makes lines lower than a button
+        for column, padding in ((0, max(0.0, -gap)), (1, max(0.0, gap))):
+            cell = header.cellAt(0, column)
+            fmt = cell.format().toTableCellFormat()
+            fmt.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignTop)
+            fmt.setTopPadding(padding)
+            cell.setFormat(fmt)
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
