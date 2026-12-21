@@ -117,8 +117,8 @@ def test_an_area_chosen_in_the_picker_is_read_as_drawn():
 def test_the_frame_of_the_area_has_whole_corners():
     from uyomi.picker import RegionPicker
     QApplication.instance() or QApplication([])
-    picker = RegionPicker(QRect(0, 0, 400, 300), 1.0, (0, 0))
-    picker._a, picker._b = QPoint(100, 100), QPoint(200, 180)
+    picker = RegionPicker(QRect(0, 0, 800, 600), 1.0, (0, 0))
+    picker._a, picker._b = QPoint(400, 350), QPoint(500, 430)      # far from the hint at the top
     area = picker.selection()
     seen = picker.grab().toImage()
     right, bottom = area.left() + area.width(), area.top() + area.height()
