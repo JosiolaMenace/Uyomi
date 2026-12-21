@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import base64
 import html
+import http.client
 import json
 import logging
 import re
-import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -32,6 +32,14 @@ log = logging.getLogger(__name__)
 
 
 class AnkiError(RuntimeError):
+    """Card not added, or Anki not reachable (closed, busy); the message is for the user."""
+
+
+class AnkiRefused(AnkiError):
+    """Anki answered, but refused: unknown note type, unknown deck…"""
+
+
+class DeckNotFound(AnkiRefused):
     pass
 
 
@@ -62,17 +70,17 @@ class AnkiClient:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 reply = json.loads(r.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except OSError as e:
             if busy(e, self.url):
                 raise AnkiError(
                     tr("Anki does not answer in time: a window open in Anki may be blocking it.")) from e
             raise AnkiError(tr("Anki is closed: open Anki (with the AnkiConnect add-on) to add cards.")) from e
-        except ValueError as e:   # truncated answer, or not JSON
+        except (ValueError, http.client.HTTPException) as e:   # truncated answer, or not JSON
             raise AnkiError(tr("Anki: {error}").format(error=e)) from e
         if not isinstance(reply, dict):
             raise AnkiError(tr("Anki: {error}").format(error=reply))
         if reply.get("error"):
-            raise AnkiError(tr("Anki: {error}").format(error=reply["error"]))
+            raise AnkiRefused(tr("Anki: {error}").format(error=reply["error"]))
         return reply.get("result")
 
     def can_add(self, note: dict) -> bool:
@@ -90,9 +98,9 @@ class AnkiClient:
         if not error or "duplicate" in error:
             return False
         if "deck was not found" in error:
-            raise AnkiError(tr("Anki deck not found: {deck} — choose the deck in Settings (the う icon).")
-                            .format(deck=note.get("deckName", "")))
-        raise AnkiError(tr("Anki: {error}").format(error=error))
+            raise DeckNotFound(tr("Anki deck not found: {deck} — choose the deck in Settings (the う icon).")
+                               .format(deck=note.get("deckName", "")))
+        raise AnkiRefused(tr("Anki: {error}").format(error=error))
 
     def add_note(self, note: dict) -> int:
         return int(self.invoke("addNote", note=note))
@@ -310,12 +318,14 @@ class KnownWords:
     def update(self) -> int:
         """Partial read: only the notes added since (findNotes, then notesInfo of the new ones).
         Anki no longer reads the whole collection every time; a full read is still done if the index
-        is missing or older than an hour (notes changed or deleted in the meantime)."""
+        is missing or older than an hour (notes changed in the meantime), or if notes are gone."""
         import time
         if not self.loaded or time.monotonic() - self.last_full > self.FULL_EVERY_S:
             return self.refresh()
         self.last_try = time.monotonic()
         ids = [int(i) for i in self.anki.invoke("findNotes", query=self.query) or []]
+        if not self.seen.issubset(ids):   # notes deleted, or another Anki profile opened: their words go too
+            return self.refresh()
         new = [i for i in ids if i not in self.seen]
         self._read_notes(new, self.words, self.readings, self.word_ids, self.reading_ids)
         self.seen.update(new)
@@ -660,17 +670,9 @@ class AnkiAdder:
         found = self.known_match(term, reading, usually_kana)
         if found:
             return AnkiResult("present", source=found[0], note_ids=found[1])
-        if self.own_model:
-            try:
-                if self.model_name not in self._find_model(cached=True):
-                    return AnkiResult("absent")
-                if self.anki.can_add(self._ocr_note({"Word": term})):
-                    return AnkiResult("absent")
-                return AnkiResult("present", deck=self.target_deck(),
-                                  note_ids=self.find_note_ids(self.model_name, "Word", term))
-            except (AnkiError, YomitanError) as e:
-                return AnkiResult("error", str(e))
         try:
+            if self.own_model:
+                return self._probe_own(term)
             fmt = self.current_format()
             fields = fmt.get("fields") or {}
             first = next(iter(fields.values()), "")
@@ -686,6 +688,23 @@ class AnkiAdder:
         except (AnkiError, YomitanError) as e:
             return AnkiResult("error", str(e))
 
+    def _probe_own(self, term: str) -> AnkiResult:
+        """Duplicate check with the Uyomi note type. No note type or no deck yet: created with the first card."""
+        for retry in (False, True):
+            if self.model_name not in self._find_model(cached=not retry):
+                break
+            try:
+                if self.anki.can_add(self._ocr_note({"Word": term})):
+                    break
+                return AnkiResult("present", deck=self.target_deck(),
+                                  note_ids=self.find_note_ids(self.model_name, "Word", term))
+            except DeckNotFound:
+                break
+            except AnkiRefused:   # note type deleted, or another Anki profile opened: the list kept is out of date
+                if retry:
+                    raise
+        return AnkiResult("absent")
+
     def _first_field_ids(self, note: dict) -> list[int]:
         """Notes that already have the same first field as `note` (the duplicate Anki refused)."""
         name, value = next(iter((note.get("fields") or {}).items()), ("", ""))
@@ -700,39 +719,57 @@ class AnkiAdder:
             found = self.known_match(term, reading, uk)
             if found:
                 return AnkiResult("duplicate", source=found[0], forceable=True, note_ids=found[1])
-        result = (self._add_own(lookup_text, block, offset, length, entries) if self.own_model
-                  else self._add_yomitan(lookup_text, block, offset, length))
+        add = self._add_own if self.own_model else self._add_yomitan
+        try:
+            result = add(lookup_text, block, offset, length, entries, force)
+        except (AnkiError, YomitanError) as e:
+            result = AnkiResult("error", str(e))
         if result.status == "added" and term:
             self.known.add(term, self.model_name if self.own_model else self.format_name, reading,
                            result.note_ids[0] if result.note_ids else None)
         return result
 
-    def _add_yomitan(self, lookup_text: str, block: Block, offset: int, length: int) -> AnkiResult:
-        try:
-            fmt = self.current_format()
-            markers = markers_in(fmt.get("fields") or {})
-            asked = [m for m in markers if m not in SENTENCE_MARKERS]
-            media = any(m == "audio" or m.startswith("dictionary-media") for m in asked)
-            res = self.yomitan.anki_fields(lookup_text, asked, include_media=media) if asked else {"fields": [{}]}
-            values = dict((res.get("fields") or [{}])[0])
-            prefix, body, suffix = sentence_parts(block, offset, length)
-            # text read on screen, escaped as Yomitan does for its own markers
-            values.update({"cloze-prefix": _esc(prefix), "cloze-body": _esc(body), "cloze-suffix": _esc(suffix),
-                           "sentence": _esc(prefix + body + suffix)})
-            for m in (res.get("audioMedia") or []) + (res.get("dictionaryMedia") or []):
-                if m.get("ankiFilename") and m.get("content"):
-                    self.anki.store_media(m["ankiFilename"], m["content"])
-            note = build_note(fmt, values)
-            note["options"] = self.note_options()
-            if not self.anki.can_add(note):
-                return AnkiResult("duplicate", deck=fmt.get("deck", ""), note_ids=self._first_field_ids(note))
-            nid = self.anki.add_note(note)
-            return AnkiResult("added", deck=fmt.get("deck", ""), note_ids=[nid] if nid else [])
-        except (AnkiError, YomitanError) as e:
-            return AnkiResult("error", str(e))
+    def _add_yomitan(self, lookup_text: str, block: Block, offset: int, length: int,
+                     entries: Optional[list[dict]], force: bool) -> AnkiResult:
+        fmt = self.current_format()
+        asked = [m for m in markers_in(fmt.get("fields") or {}) if m not in SENTENCE_MARKERS]
+        values, media = self._yomitan_values(lookup_text, asked, entries) if asked else ({}, [])
+        prefix, body, suffix = sentence_parts(block, offset, length)
+        # text read on screen, escaped as Yomitan does for its own markers
+        values.update({"cloze-prefix": _esc(prefix), "cloze-body": _esc(body), "cloze-suffix": _esc(suffix),
+                       "sentence": _esc(prefix + body + suffix)})
+        note = build_note(fmt, values)
+        note["options"] = {**self.note_options(), "allowDuplicate": force}
+        if not self.anki.can_add(note):
+            return AnkiResult("duplicate", deck=fmt.get("deck", ""), note_ids=self._first_field_ids(note))
+        for m in media:   # only for a card that will really be added
+            self.anki.store_media(m["ankiFilename"], m["content"])
+        nid = self.anki.add_note(note)
+        return AnkiResult("added", deck=fmt.get("deck", ""), note_ids=[nid] if nid else [])
+
+    def _yomitan_values(self, lookup_text: str, markers: list[str],
+                        entries: Optional[list[dict]]) -> tuple[dict[str, str], list[dict]]:
+        """(value of each marker, media files) computed by Yomitan for the word of the card: the first one it finds
+        for this text, unless another one was chosen ("also", 行った: いった or おこなった)."""
+        rank = 0
+        if entries:
+            found = [self.word_of([e])[:2] for e in self.yomitan.term_entries(lookup_text)]
+            chosen = self.word_of(entries)[:2]
+            rank = found.index(chosen) if chosen in found else 0
+        with_media = any(m == "audio" or m.startswith("dictionary-media") for m in markers)
+        res = self.yomitan.anki_fields(lookup_text, markers, max_entries=rank + 1, include_media=with_media)
+        fields = res.get("fields") or [{}]
+        values = dict(fields[min(rank, len(fields) - 1)])
+        media = [m for m in (res.get("audioMedia") or []) + (res.get("dictionaryMedia") or [])
+                 if m.get("ankiFilename") and m.get("content")]
+        if rank:   # leave out the files of the words before it
+            written = "".join(map(str, values.values()))
+            media = [m for m in media if m["ankiFilename"] in written]
+        return values, media
 
     def build_own_fields(self, lookup_text: str, block: Block, offset: int, length: int,
                          entries: Optional[list[dict]] = None) -> dict[str, str]:
+        from .dictionary.furigana import furigana_html
         from .jlpt import default_index
         from .textutil import is_kanji
         entries = entries or self.yomitan.term_entries(lookup_text)
@@ -740,29 +777,41 @@ class AnkiAdder:
             raise AnkiError(tr("The built-in dictionary does not find this word.")
                             if getattr(self.yomitan, "builtin", False) else tr("Yomitan does not find this word."))
         entry = entries[0]
-        res = self.yomitan.anki_fields(lookup_text, ["furigana"])
-        furigana = ((res.get("fields") or [{}])[0]).get("furigana", "")
-        term = ((entry.get("headwords") or [{}])[0]).get("term", "")
+        term, reading, _ = self.word_of(entries)
         kanji = []
         for ch in dict.fromkeys(c for c in term if is_kanji(c)):
             found = self.yomitan.kanji_entries(ch)
             if found:
                 kanji.append(found[0])
-        return ocr_fields(entry, furigana, sentence_parts(block, offset, length), kanji,
+        return ocr_fields(entry, furigana_html(term, reading), sentence_parts(block, offset, length), kanji,
                           default_index().entry_level(entry), self.dictionaries)
 
     def _add_own(self, lookup_text: str, block: Block, offset: int, length: int,
-                 entries: Optional[list[dict]]) -> AnkiResult:
+                 entries: Optional[list[dict]], force: bool) -> AnkiResult:
+        ready = self._model_ready   # note type and deck checked during an earlier addition
+        self.ensure_model()
+        fields = self.build_own_fields(lookup_text, block, offset, length, entries)
         try:
-            self.ensure_model()
-            note = self._ocr_note(self.build_own_fields(lookup_text, block, offset, length, entries))
-            if note["deckName"] not in self._decks_ready:   # "Uyomi" deck of a new user: created
-                self.anki.invoke("createDeck", deck=note["deckName"])   # (no effect if it already exists)
-                self._decks_ready.add(note["deckName"])
-            if not self.anki.can_add(note):
-                return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
-            self.add_word_audio(note["fields"])   # only for a card that will really be added
-            nid = self.anki.add_note(note)
-            return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
-        except (AnkiError, YomitanError) as e:
-            return AnkiResult("error", str(e))
+            note, accepted = self._checked_note(fields, force)
+        except AnkiRefused:
+            if not ready:
+                raise
+            # deck or note type deleted, or another Anki profile opened since then: checked (and created) again
+            self._model_ready = False
+            self._decks_ready.clear()
+            note, accepted = self._checked_note(fields, force)
+        if not accepted:
+            return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
+        self.add_word_audio(note["fields"])   # only for a card that will really be added
+        nid = self.anki.add_note(note)
+        return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
+
+    def _checked_note(self, fields: dict[str, str], force: bool) -> tuple[dict, bool]:
+        """(note ready to be added, whether Anki accepts it: False for a duplicate)."""
+        self.ensure_model()
+        note = self._ocr_note(fields)
+        note["options"]["allowDuplicate"] = force
+        if note["deckName"] not in self._decks_ready:   # "Uyomi" deck of a new user: created
+            self.anki.invoke("createDeck", deck=note["deckName"])   # (no effect if it already exists)
+            self._decks_ready.add(note["deckName"])
+        return note, self.anki.can_add(note)

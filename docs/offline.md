@@ -13,26 +13,26 @@ dictionaries, KANJIDIC…).
 ## The contract: what the rest of Uyomi expects from a source
 
 `LocalDictionary` has the same methods as `YomitanClient` and returns data **of the same shape**, so that the card
-(`card.py`), Anki (`anki.py`), the kanji (`kanji.py`), the JLPT levels (`jlpt.py`) and `app.py` hardly change. Only
+(`card.py`), Anki (`anki.py`), the kanji (`kanji.py`), the JLPT levels (`jlpt.py`) and `App` hardly change. Only
 the fields below are read by Uyomi; the other fields of Yomitan's answers may be missing.
 
 | Method | Called by | Role |
 |---|---|---|
-| `listening() -> bool` | `app.py` (connection state), `setup_check.py` | immediate answer: is the source ready? |
+| `listening() -> bool` | `app_tray.py` (connection state), `setup_check.py` | immediate answer: is the source ready? |
 | `available() -> bool` | – | the same, with a real request |
-| `term_entries(text) -> list[dict]` | `app.py` (hover, list of dictionaries), `anki.py`, `__main__.py lookup` | longest match at the start of `text` |
-| `kanji_entries(char) -> list[dict]` | `app.py` (kanji section), `anki.py` (tiles) | readings and meanings of a kanji |
-| `anki_fields(text, markers, kind, max_entries, include_media) -> dict` | `anki.py` | values of the markers; in built-in mode, only `{furigana}` |
-| `anki_card_formats() -> list[dict]` | `anki.py`, `app.py` (settings) | Yomitan's card formats; in built-in mode: `[]` |
+| `term_entries(text) -> list[dict]` | `app_card.py` (hover), `app.py` (list of dictionaries), `anki.py`, `__main__.py lookup` | longest match at the start of `text` |
+| `kanji_entries(char) -> list[dict]` | `app_card.py` (kanji section), `anki.py` (tiles) | readings and meanings of a kanji |
+| `anki_fields(text, markers, kind, max_entries, include_media) -> dict` | `anki.py` | values of the markers for Yomitan's own card formats; in built-in mode, only `{furigana}` |
+| `anki_card_formats() -> list[dict]` | `anki.py`, `app_dialogs.py` (settings) | Yomitan's card formats; in built-in mode: `[]` |
 
 Errors: `YomitanError` (or a subclass) when the source does not answer, so that the existing `except` clauses of
-`app.py` and `anki.py` stay valid.
+`app_card.py` and `anki.py` stay valid.
 
 ### `term_entries(text)`: a list of entries, the best first
 
 ```python
 {
-  "maxOriginalTextLength": 6,          # app.py: length underlined on the screen; __main__.py
+  "maxOriginalTextLength": 6,          # app_card.py: length underlined on the screen; __main__.py
   "headwords": [{                      # only headwords[0] is read
       "term": "食べる",                 # dictionary form
       "reading": "たべる",
@@ -44,7 +44,7 @@ Errors: `YomitanError` (or a subclass) when the source does not answer, so that 
       "entries": [...],                # the term bank's "glossary" as it is: texts or structured content
       "sequences": [1358280],          # JMdict number (jlpt.py: JLPT level)
   }],
-  "frequencies": [{                    # card.frequency_rank: the smallest rank, headwordIndex 0
+  "frequencies": [{                    # card.frequency_rank: the smallest rank, headwordIndex 0 (always ranks, see below)
       "headwordIndex": 0, "dictionary": "BCCWJ", "dictionaryAlias": "BCCWJ", "frequency": 1234,
   }],
   "inflectionRuleChainCandidates": [{  # the card's "← causative · passive · negative · past" line
@@ -67,11 +67,10 @@ changing them.
 
 ### `anki_fields(text, ["furigana"])`
 
-`{"fields": [{"furigana": "<ruby>食<rt>た</rt></ruby>べる"}]}`: the only marker used by the "Uyomi" note type
-(`anki_model.py`). All the other fields of the note (word, reading, meanings, second language, sentence, example,
-kanji, JLPT, frequency) are already computed by Uyomi from the entry (`anki.ocr_fields`). Yomitan's own card
-formats (`{glossary}`, `{audio}`…) are only for the Yomitan mode: in built-in mode, the list of formats is empty and
-only the Uyomi note type is offered.
+`{"fields": [{"furigana": "<ruby>食<rt>た</rt></ruby>べる"}]}`. All the fields of the "Uyomi" note type
+(`anki_model.py`), furigana included, are computed by Uyomi from the entry shown on the card
+(`AnkiAdder.build_own_fields`), whichever the source. Yomitan's own card formats (`{glossary}`, `{audio}`…) are only
+for the Yomitan mode: in built-in mode, the list of formats is empty and only the Uyomi note type is offered.
 
 ## Importing .zip files (Yomitan's format)
 
@@ -86,6 +85,19 @@ only the Uyomi note type is offered.
 Database: `dictionaries.sqlite` in `native.DATA_DIR` (Windows: `%LOCALAPPDATA%\Uyomi`; Mac:
 `~/Library/Application Support/Uyomi`). A dictionary already imported (same title) is replaced. Dictionaries can
 be removed and reordered (priority, as in Yomitan).
+
+**Frequency dictionaries** give ranks (1: the most common word), numbers of occurrences, or levels. `frequencyMode`
+says which, but many leave it out, BCCWJ to begin with: `frequency.py` then tells them apart by comparing a few very
+common words with uncommon ones. A number of occurrences becomes a rank (its place among all the words of the
+dictionary), and levels are left out, so that `frequencies` holds nothing but ranks. `YomitanClient` does the same
+with what Yomitan answers, except that a number of occurrences is left out too: the rank cannot be known.
+
+Lookups and the settings never wait for an import (`store.py`): each file of the .zip is stored in a short
+transaction of its own, under a number that is not in the `dictionaries` table yet, and the last transaction puts it
+there, in the place of the older edition. Until then the number is in the `unfinished` table: an import that was
+cancelled, failed or was killed leaves nothing on the card, and its rows are deleted later. The same goes for a
+dictionary removed or replaced. The disk space is given back afterwards (`compact`, `tidy`), and a damaged database is
+set aside and started again.
 
 ## Lookup (as in Yomitan)
 

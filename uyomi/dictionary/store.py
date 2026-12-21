@@ -4,13 +4,21 @@ A Yomitan .zip contains index.json and JSON "banks": term_bank_*.json (words), t
 (frequencies), kanji_bank_*.json, tag_bank_*.json. They are stored in a database of the settings folder, with
 indexes on the written form and the reading. The definitions (often bulky "structured content") are
 compressed there.
+
+Nobody waits for an import: each bank is stored in a short transaction of its own, under a number that is not in
+the list of dictionaries yet, so neither listed nor searched. The last transaction puts it in the list, in the place
+of its older edition. `unfinished` keeps the numbers whose rows are to be deleted: an import under way (cancelled,
+failed or killed, it leaves nothing), a dictionary removed or replaced.
 """
 from __future__ import annotations
 
 import json
+import logging
+import os
 import re
 import sqlite3
 import threading
+import time
 import zipfile
 import zlib
 from contextlib import contextmanager
@@ -18,7 +26,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
-SCHEMA_VERSION = 1
+from ..i18n import tr
+
+SCHEMA_VERSION = 2   # 2: table "unfinished" (Uyomi 1.2.0 and earlier can still use the database)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS dictionaries (
     id INTEGER PRIMARY KEY, title TEXT UNIQUE NOT NULL, revision TEXT, priority INTEGER NOT NULL,
@@ -38,15 +48,25 @@ CREATE TABLE IF NOT EXISTS kanji (
 CREATE INDEX IF NOT EXISTS kanji_character ON kanji(character);
 CREATE TABLE IF NOT EXISTS tags (
     dict INTEGER NOT NULL, name TEXT NOT NULL, category TEXT, sort INTEGER, notes TEXT, score INTEGER);
+CREATE TABLE IF NOT EXISTS unfinished (dict INTEGER PRIMARY KEY, seen REAL NOT NULL);
 """
+CONTENT = ("terms", "term_meta", "kanji", "tags")   # tables with the rows of the dictionaries (column "dict")
 BANK = re.compile(r"^(term_bank|term_meta_bank|kanji_bank|tag_bank)_\d+\.json$")
+# half of a character written on two codes (𠮟 is \\ud842\\udf9f): left by a tool that cut a text, and refused by SQLite
+HALF = re.compile(r"\\u[dD][89abAB][0-9a-fA-F]{2}(?!\\u[dD][c-fC-F][0-9a-fA-F]{2})"
+                  r"|(?<!\\u[dD][89abAB][0-9a-fA-F]{2})\\u[dD][c-fC-F][0-9a-fA-F]{2}")
 DATED = re.compile(r"\s*\[v?\d[\d.\-/_]*\]\s*$")   # date or version at the end of a title
-BATCH = 5000
+PURGE_ROWS = 60_000                  # rows deleted per transaction (0.2 s)
 MAX_BANK_BYTES = 256 * 1024 * 1024   # largest uncompressed size of a file of the .zip (Jitendex: a few MB)
+STALE_S = 600.0          # an import that has stored nothing for this long was killed: its rows can be deleted
+MIN_FREE_BYTES, MIN_FREE_SHARE = 1_000_000, 0.1   # unused space of the file from which it is worth rewriting it
+
+log = logging.getLogger(__name__)
 
 
 class DictionaryImportError(ValueError):
-    """The file is not a readable Yomitan dictionary (message in English, translated by the caller)."""
+    """The file is not a readable Yomitan dictionary; the message, for the user, says why ("words.zip: not imported
+    (…)")."""
 
 
 @dataclass
@@ -86,17 +106,33 @@ class Store:
         self.path = Path(path)
         self._local = threading.local()
         self._write_lock = threading.Lock()
+        self._opening = threading.Lock()
 
     def connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)   # explicit transactions
-            conn.execute("PRAGMA journal_mode = WAL")   # lookups go on during an import
-            conn.executescript(SCHEMA)
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            with self._opening:   # new database: one thread creates the tables, the others find them
+                conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)   # explicit transactions
+                try:
+                    conn.execute("PRAGMA journal_mode = WAL")   # lookups go on during an import
+                    conn.execute("PRAGMA synchronous = NORMAL")
+                    # only when needed: writing waits for the import another program may be doing
+                    if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+                        conn.executescript(SCHEMA)
+                        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                except BaseException:
+                    conn.close()
+                    raise
             self._local.conn = conn
         return conn
+
+    def _write_a_lot(self) -> None:
+        """This thread is about to store or delete a whole dictionary: more memory, and the log copied into the
+        database less often (importing over an older edition takes 40 % less time)."""
+        conn = self.connect()
+        conn.execute("PRAGMA cache_size = -65536")          # 64 MB, given back when the connection closes
+        conn.execute("PRAGMA wal_autocheckpoint = 16000")   # pages: 64 MB, see compact()
 
     def exists(self) -> bool:
         return self.path.is_file()
@@ -121,23 +157,29 @@ class Store:
     def _transaction(self):
         with self._write_lock:
             conn = self.connect()
-            conn.execute("BEGIN")
+            conn.execute("BEGIN IMMEDIATE")   # the right to write asked at once, not in the middle
             try:
                 yield conn
+                conn.execute("COMMIT")
             except BaseException:
-                conn.execute("ROLLBACK")
+                if conn.in_transaction:   # (full disk: SQLite has already undone it)
+                    conn.execute("ROLLBACK")
                 raise
-            conn.execute("COMMIT")
 
     def remove(self, title: str) -> bool:
+        """Takes a dictionary out of the list, then gives its disk space back: a few seconds for a large one, not
+        for the interface's thread (see dictionary_ui.remove_dialog)."""
         if not self.exists():
             return False
         with self._transaction() as conn:
-            found = conn.execute("SELECT 1 FROM dictionaries WHERE title = ?", (title,)).fetchone()
-            _delete(conn, title)
-        if found:
-            self.connect().execute("VACUUM")   # gives the disk space back
-        return bool(found)
+            row = conn.execute("SELECT id FROM dictionaries WHERE title = ?", (title,)).fetchone()
+            if row:
+                _unlist(conn, row[0])
+        if row:
+            self._write_a_lot()
+            self._purge(row[0])
+            self.compact()
+        return bool(row)
 
     def set_enabled(self, title: str, enabled: bool) -> None:
         with self._transaction() as conn:
@@ -150,6 +192,49 @@ class Store:
             for i, title in enumerate(titles):
                 conn.execute("UPDATE dictionaries SET priority = ? WHERE title = ?", (i, title))
 
+    # ------------------------------------------------------------ disk space
+    def _purge(self, did: int) -> None:
+        """Deletes the rows of a dictionary that is not in the list (any more), a few at a time: whoever wants to
+        write meanwhile (a box checked in the settings) waits for a moment, not for the whole deletion."""
+        for table in CONTENT:
+            low, high = self.connect().execute(
+                f"SELECT MIN(rowid), MAX(rowid) FROM {table} WHERE dict = ?", (did,)).fetchone()
+            while low is not None and low <= high:
+                with self._transaction() as conn:
+                    conn.execute(f"DELETE FROM {table} WHERE rowid BETWEEN ? AND ? AND dict = ?",
+                                 (low, low + PURGE_ROWS - 1, did))
+                low += PURGE_ROWS
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM unfinished WHERE dict = ?", (did,))
+
+    def _purge_stale(self) -> None:
+        """Rows left by a program that was killed during an import or a removal."""
+        for (did,) in self.connect().execute("SELECT dict FROM unfinished WHERE seen < ?",
+                                             (time.time() - STALE_S,)).fetchall():
+            log.info("dictionaries: rows of an unfinished import deleted")
+            self._purge(did)
+
+    def compact(self) -> None:
+        """Gives the disk space back: that of the deleted rows, when there are enough of them, and the write-ahead
+        log, which SQLite otherwise leaves as large as the largest import."""
+        with self._write_lock:
+            conn = self.connect()
+            free, pages, size = (conn.execute(f"PRAGMA {name}").fetchone()[0]
+                                 for name in ("freelist_count", "page_count", "page_size"))
+            if free * size >= MIN_FREE_BYTES and free >= pages * MIN_FREE_SHARE:
+                conn.execute("VACUUM")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+
+    def tidy(self) -> None:
+        """At startup, in the background (never an error: it is only about disk space)."""
+        if not self.exists():
+            return
+        try:
+            self._purge_stale()
+            self.compact()
+        except (OSError, sqlite3.Error) as e:
+            log.warning("dictionaries: disk space not given back: %s", e)
+
     # ------------------------------------------------------------ import
     def import_zip(self, path: Path, progress: Optional[Callable[[int, int], None]] = None) -> DictionaryInfo:
         """Imports a Yomitan .zip; an already imported dictionary with the same title, the date aside
@@ -157,47 +242,91 @@ class Store:
         `progress(done, total)`: progress, in files of the .zip."""
         try:
             zf = zipfile.ZipFile(path)
-        except (OSError, zipfile.BadZipFile) as e:
-            raise DictionaryImportError(f"Not a zip file: {e}") from e
+        except zipfile.BadZipFile as e:
+            raise DictionaryImportError(tr("this is not a .zip file, or it is incomplete")) from e
+        except OSError as e:
+            raise DictionaryImportError(tr("the file cannot be opened: {error}").format(error=e.strerror or e)) from e
         with zf:
             index = _read_index(zf)
             title = str(index.get("title") or "").strip()
             if not title:
-                raise DictionaryImportError("index.json has no title")
+                raise DictionaryImportError(tr("this dictionary has no title"))
             banks = sorted((n for n in zf.namelist() if BANK.match(n.rsplit("/", 1)[-1])), key=_bank_order)
             if not banks:
-                raise DictionaryImportError("No term, frequency or kanji data in this zip file")
+                raise DictionaryImportError(tr("it contains no words, frequencies or kanji"))
             too_big = next((n for n in banks if zf.getinfo(n).file_size > MAX_BANK_BYTES), None)
             if too_big:   # a Yomitan bank is a few MB: beyond that, a booby-trapped or damaged file (memory)
-                raise DictionaryImportError(f"{too_big}: too large for a dictionary file")
-            with self._transaction() as conn:
-                old = [(t, p) for t, p in conn.execute("SELECT title, priority FROM dictionaries").fetchall()
-                       if undated(t) == undated(title)]
-                for old_title, _ in old:
-                    _delete(conn, old_title)
-                priority = min(p for _, p in old) if old else (conn.execute(
-                    "SELECT COALESCE(MAX(priority) + 1, 0) FROM dictionaries").fetchone()[0])
-                did = conn.execute(
-                    "INSERT INTO dictionaries (title, revision, priority, frequency_mode) VALUES (?, ?, ?, ?)",
-                    (title, str(index.get("revision") or ""), priority,
-                     str(index.get("frequencyMode") or ""))).lastrowid
-                counts = {"terms": 0, "meta": 0, "kanji": 0}
-                for i, name in enumerate(banks):
-                    try:
-                        rows = json.loads(zf.read(name).decode("utf-8-sig"))
-                    except (ValueError, UnicodeDecodeError) as e:
-                        raise DictionaryImportError(f"{name}: {e}") from e
-                    if not isinstance(rows, list):
-                        raise DictionaryImportError(f"{name}: not a list")
-                    kind = BANK.match(name.rsplit("/", 1)[-1]).group(1)
-                    counts_key, n = _insert(conn, did, kind, rows)
-                    if counts_key:
-                        counts[counts_key] += n
-                    if progress:
-                        progress(i + 1, len(banks))
-                conn.execute("UPDATE dictionaries SET terms = ?, meta = ?, kanji = ? WHERE id = ?",
-                             (counts["terms"], counts["meta"], counts["kanji"], did))
+                raise DictionaryImportError(tr("{file} is too large for a dictionary").format(file=too_big))
+            self._set_aside_if_damaged()
+            self._write_a_lot()
+            self._purge_stale()
+            did = self._reserve()
+            try:
+                counts = self._store_banks(zf, banks, did, progress)
+                replaced = self._list(did, title, index, counts)
+            except BaseException:   # damaged file, full disk, Cancel…
+                self._purge(did)
+                raise
+        for old in replaced:
+            self._purge(old)
+        self.compact()
         return next(d for d in self.dictionaries() if d.title == title)
+
+    def _set_aside_if_damaged(self) -> None:
+        """A file that is no longer a database (power cut, disk error) is renamed, and a new one takes its place:
+        otherwise nothing could ever be imported again."""
+        try:
+            self.dictionaries()
+        except sqlite3.OperationalError:   # locked, read-only…: not damaged
+            raise
+        except sqlite3.DatabaseError as e:
+            aside = self.path.with_name(self.path.name + ".damaged")
+            log.warning("dictionaries: %s: set aside as %s, new database", e, aside.name)
+            self.close()
+            os.replace(self.path, aside)
+            for suffix in ("-wal", "-shm"):
+                self.path.with_name(self.path.name + suffix).unlink(missing_ok=True)
+
+    def _reserve(self) -> int:
+        """Number of the dictionary about to be imported (see `unfinished` at the top)."""
+        with self._transaction() as conn:
+            did = conn.execute("SELECT MAX(id) + 1 FROM (SELECT 0 AS id UNION ALL SELECT id FROM dictionaries "
+                               "UNION ALL SELECT dict FROM unfinished)").fetchone()[0]
+            conn.execute("INSERT INTO unfinished (dict, seen) VALUES (?, ?)", (did, time.time()))
+        return did
+
+    def _store_banks(self, zf: zipfile.ZipFile, banks: list[str], did: int, progress) -> dict[str, int]:
+        counts = {"term_bank": 0, "term_meta_bank": 0, "kanji_bank": 0, "tag_bank": 0}
+        for i, name in enumerate(banks):
+            rows = _read_json(zf, name)
+            if not isinstance(rows, list):
+                raise DictionaryImportError(tr("{file} is not in Yomitan's format").format(file=name))
+            kind = BANK.match(name.rsplit("/", 1)[-1]).group(1)
+            sql, data = _prepare(did, kind, rows)   # the long part, outside the transaction
+            with self._transaction() as conn:
+                conn.executemany(sql, data)
+                conn.execute("UPDATE unfinished SET seen = ? WHERE dict = ?", (time.time(), did))
+            counts[kind] += len(data)
+            if progress:
+                progress(i + 1, len(banks))
+        return counts
+
+    def _list(self, did: int, title: str, index: dict, counts: dict[str, int]) -> list[int]:
+        """The dictionary is complete: in the list from now on. Returns the numbers of its older editions, which
+        are no longer there."""
+        with self._transaction() as conn:
+            all_ = conn.execute("SELECT id, title, priority FROM dictionaries").fetchall()
+            old = [(i, p) for i, t, p in all_ if undated(t) == undated(title)]
+            for i, _ in old:
+                _unlist(conn, i)
+            priority = min(p for _, p in old) if old else max((p for _, _, p in all_), default=-1) + 1
+            conn.execute("INSERT INTO dictionaries (id, title, revision, priority, frequency_mode, terms, meta, "
+                         "kanji) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (did, title, str(index.get("revision") or ""), priority,
+                          str(index.get("frequencyMode") or ""), counts["term_bank"], counts["term_meta_bank"],
+                          counts["kanji_bank"]))
+            conn.execute("DELETE FROM unfinished WHERE dict = ?", (did,))
+        return [i for i, _ in old]
 
     # ------------------------------------------------------------ lookup
     def find_terms(self, texts: Iterable[str]) -> list[tuple]:
@@ -230,6 +359,11 @@ class Store:
             "SELECT m.dict, m.expression, m.mode, m.data FROM term_meta m JOIN dictionaries d ON d.id = m.dict "
             f"WHERE d.enabled = 1 AND m.expression IN ({marks}) ORDER BY d.priority, d.id", exprs).fetchall()
 
+    def frequencies(self, did: int) -> Iterable[str]:
+        """The data of all the frequency rows of a dictionary (JSON)."""
+        return (data for (data,) in self.connect().execute(
+            "SELECT data FROM term_meta WHERE dict = ? AND mode = 'freq'", (did,)))
+
     def find_kanji(self, character: str) -> list[tuple]:
         if not self.exists():
             return []
@@ -239,21 +373,29 @@ class Store:
             "ORDER BY d.priority, d.id", (character,)).fetchall()
 
 
+def _read_json(zf: zipfile.ZipFile, name: str):
+    try:
+        text = zf.read(name).decode("utf-8-sig")
+        if "\\ud" in text or "\\uD" in text:
+            text = HALF.sub(r"\\ufffd", text)
+        return json.loads(text)
+    # not JSON; damaged or cut short; protected by a password, compressed in a way Python cannot read
+    except (ValueError, zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as e:
+        raise DictionaryImportError(tr("{file} cannot be read: {error}").format(file=name, error=e)) from e
+
+
 def _read_index(zf: zipfile.ZipFile) -> dict:
     name = next((n for n in zf.namelist() if n.rsplit("/", 1)[-1] == "index.json"), None)
     if name is None:
-        raise DictionaryImportError("index.json is missing: this is not a Yomitan dictionary")
+        raise DictionaryImportError(tr("this is not a Yomitan dictionary (no index.json)"))
     if zf.getinfo(name).file_size > MAX_BANK_BYTES:
-        raise DictionaryImportError("index.json: too large")
-    try:
-        index = json.loads(zf.read(name).decode("utf-8-sig"))
-    except (ValueError, UnicodeDecodeError) as e:
-        raise DictionaryImportError(f"index.json: {e}") from e
+        raise DictionaryImportError(tr("{file} is too large for a dictionary").format(file=name))
+    index = _read_json(zf, name)
     if not isinstance(index, dict):
-        raise DictionaryImportError("index.json: not an object")
+        raise DictionaryImportError(tr("{file} is not in Yomitan's format").format(file=name))
     version = index.get("format") or index.get("version") or 0
     if version not in (1, 2, 3, "1", "2", "3"):
-        raise DictionaryImportError("Unsupported dictionary format")
+        raise DictionaryImportError(tr("this version of Yomitan's format is not supported"))
     return index
 
 
@@ -269,20 +411,18 @@ def _bank_order(name: str) -> tuple[str, int]:
     return kind, int(num) if num.isdigit() else 0
 
 
-def _delete(conn: sqlite3.Connection, title: str) -> None:
-    row = conn.execute("SELECT id FROM dictionaries WHERE title = ?", (title,)).fetchone()
-    if row:
-        for table in ("terms", "term_meta", "kanji", "tags"):
-            conn.execute(f"DELETE FROM {table} WHERE dict = ?", (row[0],))
-        conn.execute("DELETE FROM dictionaries WHERE id = ?", (row[0],))
+def _unlist(conn: sqlite3.Connection, did: int) -> None:
+    """Out of the list; its rows are still to be deleted (at any time: 0)."""
+    conn.execute("DELETE FROM dictionaries WHERE id = ?", (did,))
+    conn.execute("INSERT OR REPLACE INTO unfinished (dict, seen) VALUES (?, 0)", (did,))
 
 
 def _text(value) -> str:
     return value if isinstance(value, str) else ("" if value is None else str(value))
 
 
-def _insert(conn: sqlite3.Connection, did: int, kind: str, rows: list) -> tuple[str, int]:
-    """Stores a bank; returns (counter to increase, number of rows)."""
+def _prepare(did: int, kind: str, rows: list) -> tuple[str, list[tuple]]:
+    """Rows of a bank, ready to be stored: (INSERT statement, values)."""
     if kind == "term_bank":
         data = []
         for r in rows:
@@ -293,17 +433,15 @@ def _insert(conn: sqlite3.Connection, did: int, kind: str, rows: list) -> tuple[
             else:               # format 1: [written form, reading, tags, rules, score, meanings…]
                 expr, reading, dtags, rules, score, gloss, seq, ttags = r[0], r[1], r[2], r[3], r[4], r[5:], None, ""
             expr = _text(expr)
-            data.append((did, expr, _text(reading) or expr, _text(dtags), _text(rules),
-                         int(score) if isinstance(score, (int, float)) else 0, pack(gloss if isinstance(gloss, list) else [gloss]),
-                         int(seq) if isinstance(seq, (int, float)) else None, _text(ttags)))
-        _many(conn, "INSERT INTO terms (dict, expression, reading, definition_tags, rules, score, glossary, sequence, "
-                    "term_tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", data)
-        return "terms", len(data)
+            data.append((did, expr, _text(reading) or expr, _text(dtags), _text(rules), _whole(score),
+                         pack(gloss if isinstance(gloss, list) else [gloss]),
+                         _whole(seq, None), _text(ttags)))
+        return ("INSERT INTO terms (dict, expression, reading, definition_tags, rules, score, glossary, sequence, "
+                "term_tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"), data
     if kind == "term_meta_bank":
-        data = [(did, _text(r[0]), _text(r[1]), json.dumps(r[2], ensure_ascii=False))
-                for r in rows if isinstance(r, list) and len(r) >= 3]
-        _many(conn, "INSERT INTO term_meta (dict, expression, mode, data) VALUES (?, ?, ?, ?)", data)
-        return "meta", len(data)
+        return ("INSERT INTO term_meta (dict, expression, mode, data) VALUES (?, ?, ?, ?)",
+                [(did, _text(r[0]), _text(r[1]), json.dumps(r[2], ensure_ascii=False))
+                 for r in rows if isinstance(r, list) and len(r) >= 3])
     if kind == "kanji_bank":
         data = []
         for r in rows:
@@ -314,15 +452,17 @@ def _insert(conn: sqlite3.Connection, did: int, kind: str, rows: list) -> tuple[
             data.append((did, _text(r[0]), _text(r[1]), _text(r[2]), _text(r[3]),
                          json.dumps([_text(m) for m in meanings], ensure_ascii=False),
                          json.dumps(stats, ensure_ascii=False)))
-        _many(conn, "INSERT INTO kanji (dict, character, onyomi, kunyomi, tags, meanings, stats) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)", data)
-        return "kanji", len(data)
-    data = [(did, _text(r[0]), _text(r[1]), int(r[2]) if isinstance(r[2], (int, float)) else 0, _text(r[3]),
-             int(r[4]) if isinstance(r[4], (int, float)) else 0) for r in rows if isinstance(r, list) and len(r) >= 5]
-    _many(conn, "INSERT INTO tags (dict, name, category, sort, notes, score) VALUES (?, ?, ?, ?, ?, ?)", data)
-    return "", len(data)
+        return ("INSERT INTO kanji (dict, character, onyomi, kunyomi, tags, meanings, stats) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)"), data
+    return ("INSERT INTO tags (dict, name, category, sort, notes, score) VALUES (?, ?, ?, ?, ?, ?)",
+            [(did, _text(r[0]), _text(r[1]), _whole(r[2]), _text(r[3]), _whole(r[4]))
+             for r in rows if isinstance(r, list) and len(r) >= 5])
 
 
-def _many(conn: sqlite3.Connection, sql: str, data: list) -> None:
-    for k in range(0, len(data), BATCH):
-        conn.executemany(sql, data[k:k + BATCH])
+def _whole(value, default: Optional[int] = 0) -> Optional[int]:
+    """A number of the file as an integer SQLite can hold (JSON also allows NaN, Infinity, huge numbers)."""
+    try:
+        n = int(value) if isinstance(value, (int, float)) else default
+    except (ValueError, OverflowError):
+        return default
+    return n if n is None or abs(n) < 2 ** 63 else default

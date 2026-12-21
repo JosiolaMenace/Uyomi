@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -128,7 +128,7 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QImage, QPainter
     from PySide6.QtWidgets import QApplication
-    from uyomi.app import apply_lookup
+    from uyomi.app_card import apply_lookup
     from uyomi.config import Settings
     from uyomi.engines import open_engine
     from uyomi.i18n import set_language, tr

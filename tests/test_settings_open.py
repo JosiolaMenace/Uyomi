@@ -68,12 +68,16 @@ class Hotkeys:
 
 def make_app(up=True):
     from uyomi.app import App
+    from uyomi.app_base import Bridge
     anki, yomitan = Service(up), Service(up)
     app = App.__new__(App)
     app.s, app.seen_dictionaries = Settings(), ["Jitendex"]
     app.yomitan, app.adder = yomitan, Adder(anki, yomitan)
     app.close_overlay = lambda: None
     app.hotkeys, app.anki_known = Hotkeys(), {}
+    app.bridge = Bridge()
+    app.bridge.settings_lists.connect(app._on_settings_lists)
+    app.links_pool = type("Pool", (), {"submit": staticmethod(lambda task: task())})()   # answers at once
     app._refresh_menu = app.notify = lambda *a, **k: None
     styles = []
     popup = type("Popup", (), {"set_style": lambda self, scale, theme, width=1.0, opacity=1.0:
@@ -96,11 +100,11 @@ def test_settings_lists_without_asking_closed_programs(up):
 
 def test_settings_window_does_not_block_uyomi_and_keeps_what_changed_meanwhile(monkeypatch):
     from PySide6.QtWidgets import QApplication
-    from uyomi import app as app_module
-    from uyomi.app import HK_READ, HK_REGION
+    from uyomi import app_dialogs
+    from uyomi.app_base import HK_READ, HK_REGION
     QApplication.instance() or QApplication([])
-    monkeypatch.setattr(app_module, "autostart_enabled", lambda: False)
-    monkeypatch.setattr(app_module, "set_autostart", lambda on: None)
+    monkeypatch.setattr(app_dialogs, "autostart_enabled", lambda: False)
+    monkeypatch.setattr(app_dialogs, "set_autostart", lambda on: None)
     monkeypatch.setattr(Settings, "save", lambda self, path=None: None)
     app, _, _ = make_app()
     app.open_settings()
@@ -136,10 +140,10 @@ def test_settings_window_fields_list_matches_what_it_saves():
 def test_apply_uses_the_settings_and_keeps_the_window_open(monkeypatch):
     """"Apply": try the settings (a read, a card…) and come back to the same window."""
     from PySide6.QtWidgets import QApplication
-    from uyomi import app as app_module
+    from uyomi import app_dialogs
     QApplication.instance() or QApplication([])
-    monkeypatch.setattr(app_module, "autostart_enabled", lambda: False)
-    monkeypatch.setattr(app_module, "set_autostart", lambda on: None)
+    monkeypatch.setattr(app_dialogs, "autostart_enabled", lambda: False)
+    monkeypatch.setattr(app_dialogs, "set_autostart", lambda on: None)
     monkeypatch.setattr(Settings, "save", lambda self, path=None: None)
     app, _, _ = make_app()
     app.open_settings()

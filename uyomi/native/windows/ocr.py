@@ -12,7 +12,6 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
 
 from PIL import Image
 
@@ -45,7 +44,7 @@ def ensure_oneocr_files() -> None:
         out = subprocess.run(
             [POWERSHELL, "-NoProfile", "-Command",
              "(Get-AppxPackage Microsoft.ScreenSketch).InstallLocation"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, text=True, check=True, timeout=30,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
     except Exception as e:  # noqa: BLE001
         raise OcrError(tr("Snipping Tool not found ({error})").format(error=e)) from e
@@ -58,8 +57,9 @@ def ensure_oneocr_files() -> None:
                           "Store (Library › Get updates), then restart Uyomi."))
     try:
         ONEOCR_DIR.mkdir(parents=True, exist_ok=True)
-        for f in ONEOCR_FILES:
-            shutil.copy2(src / f, ONEOCR_DIR / f)
+        for f in ONEOCR_FILES:      # a copy cut short (full disk, PC turned off) must not pass for the file
+            shutil.copy2(src / f, ONEOCR_DIR / (f + ".tmp"))
+            os.replace(ONEOCR_DIR / (f + ".tmp"), ONEOCR_DIR / f)
     except OSError as e:
         raise OcrError(tr("The files of Snipping Tool could not be copied: {error}").format(error=e)) from e
 
@@ -88,7 +88,8 @@ class OneOcrEngine:
         img = image.convert("RGB") if image.mode != "RGB" else image
         if img.width < self.MIN_SIDE or img.height < self.MIN_SIDE:
             # the canvas is enlarged without resizing: coordinates stay valid
-            canvas = Image.new("RGB", (max(img.width, self.MIN_SIDE), max(img.height, self.MIN_SIDE)), img.getpixel((0, 0)))
+            canvas = Image.new("RGB", (max(img.width, self.MIN_SIDE), max(img.height, self.MIN_SIDE)),
+                               img.getpixel((0, 0)))
             canvas.paste(img, (0, 0))
             img = canvas
         res = self._engine.recognize_pil(img)

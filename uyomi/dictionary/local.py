@@ -6,16 +6,20 @@ with the same word and reading are grouped, one "definition" per dictionary entr
 """
 from __future__ import annotations
 
+import bisect
 import errno
 import json
 import logging
+import math
 import os
+import re
 import shutil
 import sqlite3
 import unicodedata
 from pathlib import Path
 from typing import Optional
 
+from ..frequency import COMMON, COUNTS, LEVELS, UNCOMMON, guess_mode
 from ..i18n import tr
 from ..textutil import to_hiragana, to_katakana
 from ..yomitan import YomitanError
@@ -25,12 +29,13 @@ from .store import Store, unpack
 
 DB_NAME = "dictionaries.sqlite"
 MAX_RESULTS = 32          # as in Yomitan ("Maximum number of results")
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")   # the first one of a frequency given as a text: "1,234", "3.5", "N5"
 
 log = logging.getLogger(__name__)
 
 
 class LocalDictionaryError(YomitanError):
-    """Error of the built-in dictionary (same base class: app.py and anki.py show it the same way)."""
+    """Error of the built-in dictionary (same base class: app_card.py and anki.py show it the same way)."""
 
 
 def default_path() -> Path:
@@ -101,11 +106,15 @@ def _split(value: str) -> list[str]:
 
 class LocalDictionary:
     """Offline source of words. `path`: SQLite database (by default in the settings folder)."""
-    builtin = True   # to tell the two sources apart (see source.builtin)
+    builtin = True       # to tell the two sources apart (see source.builtin)
+    installing = False   # dictionaries are being installed in the background (see welcome.Installer)
 
     def __init__(self, path: Optional[Path] = None, deinflector: Optional[Deinflector] = None) -> None:
         self.store = Store(path or default_path())
         self.deinflector = deinflector or default_deinflector()
+        # frequency dictionaries already seen: (id, title, revision) -> what their numbers are, and, for numbers of
+        # occurrences, all of them in order (see _rank)
+        self._numbers: dict[tuple, tuple[str, list[float]]] = {}
 
     # ------------------------------------------------------------ state
     def dictionaries(self, enabled_only: bool = False):
@@ -123,8 +132,13 @@ class LocalDictionary:
 
     def _check(self) -> None:
         if not self.listening():
-            raise LocalDictionaryError(tr("No dictionary is imported yet: import one in the settings "
-                                          "(a Yomitan .zip file, such as Jitendex)."))
+            raise self._nothing_yet()
+
+    def _nothing_yet(self) -> LocalDictionaryError:
+        if self.installing:
+            return LocalDictionaryError(tr("The dictionaries are still being installed. Try again in a moment."))
+        return LocalDictionaryError(tr("No dictionary is imported yet: import one in the settings "
+                                       "(a Yomitan .zip file, such as Jitendex)."))
 
     # ------------------------------------------------------------ words
     def term_entries(self, text: str) -> list[dict]:
@@ -206,11 +220,12 @@ class LocalDictionary:
             if value is None or (value["reading"] and value["reading"] != reading):
                 continue   # frequency given for another reading of the same word
             info = dicts.get(f_dict)
-            if info is None:
+            rank = self._rank(info, value["frequency"]) if info is not None else None
+            if rank is None:
                 continue
             frequencies.append({"index": len(frequencies), "headwordIndex": 0, "dictionary": info.title,
                                 "dictionaryIndex": order.get(f_dict, 0), "dictionaryAlias": info.title,
-                                "hasReading": bool(value["reading"]), "frequency": value["frequency"],
+                                "hasReading": bool(value["reading"]), "frequency": rank,
                                 "displayValue": display, "displayValueParsed": display is None})
         # Yomitan's order (default settings: no sorting by frequency, which is only shown): longest text
         # found, fewer conversions, fewer transformations, word written as is, order of the
@@ -248,6 +263,32 @@ class LocalDictionary:
             out.setdefault(expr, []).append((f_dict, value, display))
         return out
 
+    def _rank(self, info, number: float) -> Optional[int]:
+        """Rank of a word from the number a frequency dictionary gives it: that very number, or, when the dictionary
+        counts occurrences, its place among all its words. None for a dictionary of levels (JLPT, stars…)."""
+        key = (info.id, info.title, info.revision)
+        if key not in self._numbers:
+            guess = self._guess_mode(info.id)
+            mode = LEVELS if guess == LEVELS else info.frequency_mode or guess
+            self._numbers[key] = (mode, self._counts(info.id) if mode == COUNTS else [])
+        mode, counts = self._numbers[key]
+        if mode == COUNTS:
+            return 1 + len(counts) - bisect.bisect_right(counts, number)
+        return None if mode == LEVELS else int(number)
+
+    def _guess_mode(self, did: int) -> str:
+        numbers: dict[str, list[float]] = {}
+        for f_dict, expr, mode, data in self.store.find_meta(COMMON + UNCOMMON):
+            value = _frequency(json.loads(data))[0] if f_dict == did and mode == "freq" else None
+            if value is not None:
+                numbers.setdefault(expr, []).append(value["frequency"])
+        return guess_mode(numbers)
+
+    def _counts(self, did: int) -> list[float]:
+        """All the numbers of a dictionary, from the smallest (half a second for 300,000 words, once)."""
+        values = (_frequency(json.loads(data))[0] for data in self.store.frequencies(did))
+        return sorted(v["frequency"] for v in values if v is not None)
+
     # ------------------------------------------------------------ kanji
     def kanji_entries(self, character: str) -> list[dict]:
         self._check_kanji()
@@ -261,8 +302,7 @@ class LocalDictionary:
 
     def _check_kanji(self) -> None:
         if not self.store.exists():
-            raise LocalDictionaryError(tr("No dictionary is imported yet: import one in the settings "
-                                          "(a Yomitan .zip file, such as Jitendex)."))
+            raise self._nothing_yet()
 
     # ------------------------------------------------------------ Anki
     def anki_card_formats(self) -> list[dict]:
@@ -295,8 +335,8 @@ def _frequency(data) -> tuple[Optional[dict], Optional[str]]:
         data = data.get("value")
     if isinstance(data, str):
         display = display or data
-        digits = "".join(c for c in data.split()[0] if c.isdigit()) if data.split() else ""
-        data = int(digits) if digits else None
-    if not isinstance(data, (int, float)):
+        found = NUMBER.search(data)
+        data = float(found.group().replace(",", "")) if found else None
+    if isinstance(data, bool) or not isinstance(data, (int, float)) or not math.isfinite(data):
         return None, display
-    return {"frequency": int(data), "reading": reading}, display
+    return {"frequency": int(data) if data == int(data) else data, "reading": reading}, display

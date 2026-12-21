@@ -35,7 +35,7 @@ Issues = "https://github.com/JosiolaMenace/Uyomi/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# Building Uyomi.exe / Uyomi.app (packaging/build.ps1, packaging/build_mac.sh)
+# Building Uyomi.exe / Uyomi.app (packaging/build.ps1, packaging/make_mac_app.sh)
 build = ["pyinstaller>=6"]
 # Other OCR engines through owocr, to compare them from the command line
 # (python -m uyomi ocr IMAGE --engine screenai): several GB (PyTorch…). pip install -e ".[owocr]"

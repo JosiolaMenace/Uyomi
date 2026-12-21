@@ -130,6 +130,60 @@ def test_import_rejects_files_that_are_not_dictionaries(tmp_path):
     assert d.dictionaries() == []
 
 
+def test_the_reason_a_file_is_refused_is_in_the_language_of_the_interface(tmp_path):
+    from uyomi.dictionary_ui import run_imports
+    d = LocalDictionary(tmp_path / "dict.sqlite")
+
+    def report(name: str, files: dict) -> str:
+        with zipfile.ZipFile(tmp_path / name, "w") as z:
+            for file, content in files.items():
+                z.writestr(file, content if isinstance(content, str) else json.dumps(content))
+        return run_imports(d, [str(tmp_path / name)], lambda *a: None)[0]
+    index, bank = {"title": "A", "format": 3}, "term_bank_1.json"
+    (tmp_path / "text.zip").write_text("not a zip")
+    assert run_imports(d, [str(tmp_path / "text.zip")], lambda *a: None) == [
+        "text.zip : pas importé (ce n'est pas un fichier .zip, ou il est incomplet)"]
+    assert "impossible d'ouvrir le fichier" in run_imports(d, [str(tmp_path / "gone.zip")], lambda *a: None)[0]
+    assert "pas un dictionnaire Yomitan" in report("other.zip", {"readme.txt": "hello"})
+    assert "pas de titre" in report("untitled.zip", {"index.json": {"format": 3}, bank: []})
+    assert "ni mots, ni fréquences, ni kanji" in report("bare.zip", {"index.json": index})
+    assert "pas prise en charge" in report("future.zip", {"index.json": {"title": "A", "format": 9}, bank: []})
+    assert "term_bank_1.json est illisible" in report("cut.zip", {"index.json": index, bank: "[[1, 2"})
+    assert "term_bank_1.json n'est pas au format" in report("odd.zip", {"index.json": index, bank: {"a": 1}})
+    assert d.dictionaries() == []
+    d.store.close()
+
+
+def test_half_a_character_does_not_refuse_a_dictionary(tmp_path):
+    """Left by a tool that cut a text in the middle of 𠮟 (written on two codes): SQLite does not take it."""
+    path = tmp_path / "half.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("index.json", json.dumps({"title": "Half", "format": 3}))
+        z.writestr("term_bank_1.json", r'''[["\u98df\u3079\u308b", "\u305f\u3079\u308b", "", "v1", 0, ["cut \ud842"], 1, ""],
+            ["\ud842\udf9f\u308b", "\u3057\u304b\u308b", "", "v5", 0, ["whole \uD842\uDF9F", "\udf9f\ud842\ud842\udf9f"], 2, ""]]''')
+    d = LocalDictionary(tmp_path / "dict.sqlite")
+    d.store.import_zip(path)
+    assert d.term_entries("食べる")[0]["definitions"][0]["entries"] == ["cut \ufffd"]
+    assert d.term_entries("𠮟る")[0]["definitions"][0]["entries"] == ["whole 𠮟", "\ufffd\ufffd𠮟"]
+    d.store.close()
+
+
+def test_a_damaged_part_of_the_zip_is_a_refusal_too(tmp_path):
+    """The file opens, but the content of one of its parts does not match its checksum (bad download)."""
+    path = make_zip(tmp_path / "a.zip", "A", TERMS)
+    raw = bytearray(path.read_bytes())
+    with zipfile.ZipFile(path) as z:
+        info = z.getinfo("term_bank_1.json")
+    start = info.header_offset + 30 + len(info.filename)
+    raw[start + info.compress_size // 2] ^= 0xFF
+    path.write_bytes(raw)
+    d = LocalDictionary(tmp_path / "dict.sqlite")
+    with pytest.raises(DictionaryImportError, match="term_bank_1.json est illisible"):
+        d.store.import_zip(path)
+    assert d.dictionaries() == [] and not d.store.connect().execute("SELECT COUNT(*) FROM terms").fetchone()[0]
+    d.store.close()
+
+
 def test_import_reports_progress(tmp_path):
     d = LocalDictionary(tmp_path / "dict.sqlite")
     seen = []
@@ -267,7 +321,7 @@ def test_import_refuses_oversized_files_and_keeps_going_after_a_bad_one(tmp_path
     d = LocalDictionary(tmp_path / "dict.sqlite")
     big = make_zip(tmp_path / "big.zip", "Big", TERMS)
     monkeypatch.setattr(store_mod, "MAX_BANK_BYTES", 10)
-    with pytest.raises(DictionaryImportError, match="too large"):
+    with pytest.raises(DictionaryImportError, match="trop gros"):
         d.store.import_zip(big)
     monkeypatch.undo()
     odd = make_zip(tmp_path / "odd.zip", "Odd", TERMS, index_extra={"format": "3"})   # format number as text

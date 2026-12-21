@@ -221,8 +221,8 @@ def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
 
 
 def test_pointer_position_replaces_the_real_mouse_while_on_the_layer(app, monkeypatch):
-    import uyomi.app as appmod
-    monkeypatch.setattr(appmod, "cursor_pos", lambda: (1, 1))
+    from uyomi import app_mouse
+    monkeypatch.setattr(app_mouse, "cursor_pos", lambda: (1, 1))
     assert app._pointer_pos() == (300, 200)
     app.layer.active = False
     assert app._pointer_pos() == (1, 1)

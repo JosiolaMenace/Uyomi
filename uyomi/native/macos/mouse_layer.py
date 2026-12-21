@@ -133,7 +133,7 @@ class MouseLayer(threading.Thread):
         self._last_scroll = 0.0
         self._last_where = (0.0, 0.0)
         self.denied = False            # macOS refused the tap: no Accessibility permission
-        self.denied_reason = ""        # why, for the log (in French, like the log)
+        self.denied_reason = ""        # why, for the log
         self._lock = threading.Lock()
         self._ready = threading.Event()
         self._loop = None

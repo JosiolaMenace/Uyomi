@@ -16,7 +16,7 @@ from typing import Optional
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QCursor, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
-                           QPainterPath, QPalette, QPen, QPolygonF, QRegion, QTextDocument)
+                           QPainterPath, QPalette, QPen, QPolygonF, QRegion, QTextCharFormat, QTextDocument, QTextTable)
 from PySide6.QtWidgets import QApplication, QFrame, QTextBrowser, QWidget
 
 from .model import Box, Char, Page
@@ -24,7 +24,9 @@ from .native import exclude_from_capture, keep_passive
 
 POPUP_WIDTH = 420
 POPUP_PAD = 10
-POPUP_GAP = 8
+POPUP_GAP = 8    # between the card and the word
+POPUP_EDGE_GAP = 4   # between the card and the edge of the screen
+SMALLEST_TEXT = 0.6  # a card taller than the screen: its text is reduced, down to this size
 # room to keep below the word for the unfolded card (kanji section): measured height × ROOM_FACTOR
 # + ROOM_EXTRA pixels (× text size), for kanji with longer readings or meanings than expected
 ROOM_FACTOR, ROOM_EXTRA = 1.15, 40
@@ -52,8 +54,18 @@ ICON_MARKS = {("done", "dark"): QColor(0x7F, 0xD3, 0x8A), ("done", "light"): QCo
               ("busy", "dark"): QColor(0x9A, 0x9A, 0x9A), ("busy", "light"): QColor(0x66, 0x66, 0x66)}
 
 
-def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False, wrap: bool = False) -> None:
-    """Message in a rounded pill (overlay banner: one line; Mac messages: `wrap`)."""
+PILL_TEXT = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+
+
+def pill_size(metrics: QFontMetrics, text: str, widest: int) -> QSizeF:
+    """Size of the pill of a message: one line, or several if it is wider than `widest`."""
+    lines = metrics.boundingRect(0, 0, widest - 28, 10_000, int(PILL_TEXT), text)
+    several = lines.height() > 1.5 * metrics.height()
+    return QSizeF(min(lines.width() + 30, widest), lines.height() + 14 if several else 30)   # +2: never cut
+
+
+def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False) -> None:
+    """Message in a rounded pill (overlay banner, Mac messages); `rect`: see pill_size."""
     path = QPainterPath()
     radius = min(15.0, rect.height() / 2)
     path.addRoundedRect(rect, radius, radius)
@@ -62,8 +74,7 @@ def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False, wrap: bo
         p.setPen(QPen(BANNER_WARN, 1.5))
         p.drawPath(path)
     p.setPen(BANNER_TEXT)
-    flags = Qt.AlignmentFlag.AlignCenter | (Qt.TextFlag.TextWordWrap if wrap else Qt.TextFlag.TextSingleLine)
-    p.drawText(rect.adjusted(14, 0, -14, 0), flags, text)
+    p.drawText(rect.adjusted(14, 0, -14, 0), PILL_TEXT, text)
 
 
 @functools.lru_cache(maxsize=32)
@@ -92,7 +103,7 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
         p.setBrush(color)
         for x in (6.5, 11.0, 15.5):
             p.drawEllipse(QPointF(x, 11.0), 1.4, 1.4)
-    elif name == "play":    # ▶: slightly right of the middle, halfway to the center of gravity (otherwise it looks shifted left)
+    elif name == "play":    # ▶: slightly right of the middle (halfway to its center of gravity), where it looks centered
         h = 10.0
         w = h * 0.9
         left = 11 - w / 2 + w / 12
@@ -116,24 +127,42 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
     return img
 
 
-def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room: float = 0.0) -> QPointF:
-    """Position of the card: below the word (horizontal text) or beside it (vertical text), without leaving the screen.
-    `room`: height to keep below the word (card with the kanji section unfolded). If it does not fit, the
-    card goes above the word right away: a click on a kanji makes it grow upwards, without it jumping
-    onto the word (the mouse would leave it and the card would close)."""
+def popup_side(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room: float = 0.0,
+               current: Optional[str] = None) -> str:
+    """Side of the word where the card goes: below or above it (horizontal text), left or right of it (vertical
+    text), the other sides when it fits in neither: covering the word is the last resort (the mouse would be on the
+    card, and the word could no longer be left for the next one).
+    `room`: height the card will take once its kanji section is unfolded. If it does not fit below, the card goes above
+    the word right away, and grows upwards. `current`: side of the card already shown for this word, kept as long as
+    it fits: a click on a kanji, or the word added to Anki, must not make the card jump away from the mouse."""
+    left, right = area.left() + POPUP_EDGE_GAP, area.right() - POPUP_EDGE_GAP
+    top, bottom = area.top() + POPUP_EDGE_GAP, area.bottom() - POPUP_EDGE_GAP
+    free = {"below": bottom - anchor.bottom() - POPUP_GAP, "above": anchor.top() - POPUP_GAP - top,
+            "left": anchor.left() - POPUP_GAP - left, "right": right - anchor.right() - POPUP_GAP}
+    need = {"below": size.height(), "above": size.height(), "left": size.width(), "right": size.width()}
+    if current and need[current] <= free[current]:
+        return current
+    sides, others = (("left", "right"), ("below", "above")) if vertical else (("below", "above"), ("right", "left"))
+    for side in sides:
+        if (need[side] if vertical else max(need[side], room)) <= free[side]:
+            return side
+    roomier = max(sides, key=lambda s: free[s])
+    if need[roomier] <= free[roomier]:
+        return roomier
+    return next((s for s in others if need[s] <= free[s]), roomier)
+
+
+def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room: float = 0.0,
+                side: Optional[str] = None) -> QPointF:
+    """Position of the card on its side of the word (see popup_side), without leaving the screen."""
     w, h = size.width(), size.height()
-    if vertical:
-        x = anchor.left() - POPUP_GAP - w
-        if x < area.left():
-            x = anchor.right() + POPUP_GAP
-        y = anchor.top()
-    else:
-        x = anchor.left()
-        y = anchor.bottom() + POPUP_GAP
-        if y + max(h, room) > area.bottom() - 4:
-            y = anchor.top() - POPUP_GAP - h
-    x = min(max(x, area.left() + 4), area.right() - w - 4)
-    y = min(max(y, area.top() + 4), area.bottom() - h - 4)
+    x, y = {"below": (anchor.left(), anchor.bottom() + POPUP_GAP),
+            "above": (anchor.left(), anchor.top() - POPUP_GAP - h),
+            "left": (anchor.left() - POPUP_GAP - w, anchor.top()),
+            "right": (anchor.right() + POPUP_GAP, anchor.top()),
+            }[side or popup_side(anchor, size, area, vertical, room)]
+    x = max(min(x, area.right() - w - POPUP_EDGE_GAP), area.left() + POPUP_EDGE_GAP)
+    y = max(min(y, area.bottom() - h - POPUP_EDGE_GAP), area.top() + POPUP_EDGE_GAP)
     return QPointF(x, y)
 
 
@@ -192,14 +221,15 @@ class CardPopup(QWidget):
         v.anchorClicked.connect(lambda url: self.link_clicked.emit(url.toString()))
         self.scale, self.theme = 1.0, "dark"
         self.width_ratio, self.opacity = 1.0, 1.0
-        self.max_width: Optional[int] = None      # widest card that fits on the screen (Overlay.cover)
+        self.max_width: Optional[int] = None      # largest card that fits on the screen (Overlay.cover)
+        self.max_height: Optional[int] = None
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
-    def _add_icons(self, doc: QTextDocument) -> None:
+    def _add_icons(self, doc: QTextDocument, scale: float) -> None:
         """Images of the ▶ ＋ ↗ buttons and of the ✓ … marks (card.icon_image), at the text size, at the screen's
         sharpness and in the theme."""
         from .card import ICON_NAMES, ICON_SCHEME, icon_size
-        size, ratio = icon_size(self.scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
+        size, ratio = icon_size(scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
         for name in ICON_NAMES:
             doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(ICON_SCHEME + name),
                             card_icon(name, size, float(ratio), self.theme))
@@ -218,7 +248,6 @@ class CardPopup(QWidget):
     def set_card(self, html: Optional[str], width: Optional[int] = None, unfolded: Optional[str] = None) -> None:
         """`unfolded`: the same card with the kanji section unfolded; its height (`room`) is used to place the
         card where it will still fit once unfolded."""
-        from .card import styled_card
         self.html = html
         self.room = 0
         if not html:
@@ -227,23 +256,51 @@ class CardPopup(QWidget):
         width = width or round(POPUP_WIDTH * self.scale * self.width_ratio)
         if self.max_width:
             width = min(width, self.max_width)
-        inner = width - 2 * POPUP_PAD
+        scale = self.scale
+        height = self._lay_out(self.view.document(), html, width, scale)
+        # taller than the screen (large text, many kanji): wider, then a smaller text, rather than a cut card
+        while self.max_height and height > self.max_height:
+            if width < (self.max_width or width):
+                width = min(round(width * 1.25), self.max_width)
+            elif scale > SMALLEST_TEXT:
+                scale = max(scale * 0.9, SMALLEST_TEXT)
+            else:
+                break
+            height = self._lay_out(self.view.document(), html, width, scale)
         if unfolded:
             doc = QTextDocument()
             doc.setDocumentMargin(0)
-            self._add_icons(doc)
-            doc.setHtml(styled_card(unfolded, self.scale, self.theme))
-            doc.setTextWidth(inner)
             # safety margin: real kanji often have more readings or longer meanings than the
             # dummy readings measured here (one more line per kanji, or "reading of the whole word")
-            measured = math.ceil(doc.size().height()) + 2 + 2 * POPUP_PAD
-            self.room = int(measured * ROOM_FACTOR + ROOM_EXTRA * self.scale)
-        self._add_icons(self.view.document())
-        self.view.setHtml(styled_card(html, self.scale, self.theme))
-        self.view.document().setTextWidth(inner)
-        h = int(math.ceil(self.view.document().size().height())) + 2
-        self.resize(width, h + 2 * POPUP_PAD)
-        self.view.setGeometry(POPUP_PAD, POPUP_PAD, inner, h)
+            self.room = int(self._lay_out(doc, unfolded, width, scale) * ROOM_FACTOR + ROOM_EXTRA * scale)
+        self.resize(width, height)
+        self.view.setGeometry(POPUP_PAD, POPUP_PAD, width - 2 * POPUP_PAD, height - 2 * POPUP_PAD)
+
+    def _lay_out(self, doc: QTextDocument, html: str, width: int, scale: float) -> int:
+        """Puts the card into the document at this width and text size; returns the height of the whole card."""
+        from .card import styled_card
+        self._add_icons(doc, scale)
+        doc.setHtml(styled_card(html, scale, self.theme))
+        doc.setTextWidth(width - 2 * POPUP_PAD)
+        self._raise_buttons(doc)
+        return int(math.ceil(doc.size().height())) + 2 + 2 * POPUP_PAD
+
+    @staticmethod
+    def _raise_buttons(doc: QTextDocument) -> None:
+        """Word too long for one line: its badge and its buttons, centered on a word of one line, stay beside the
+        first of its lines instead of going down to the middle of them all."""
+        header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
+        if header is None or header.columns() != 2 or not header.childFrames():
+            return
+        word = header.cellAt(0, 0).firstCursorPosition().block().layout()
+        if word.lineCount() < 2:
+            return
+        buttons = doc.documentLayout().frameBoundingRect(header.childFrames()[0]).height()
+        cell = header.cellAt(0, 1)
+        fmt = cell.format().toTableCellFormat()
+        fmt.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignTop)
+        fmt.setTopPadding(max(0.0, (word.lineAt(0).height() - buttons) / 2))
+        cell.setFormat(fmt)
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -269,7 +326,7 @@ class CardPopup(QWidget):
         QApplication.sendEvent(vp, event)
 
     def selected_text(self) -> str:
-        text = self.view.textCursor().selectedText().replace(" ", "\n").replace(" ", "\n")
+        text = self.view.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n")
         return text.replace("\ufffc", "")   # buttons (images): nothing to copy
 
     def paintEvent(self, event) -> None:  # noqa: N802
@@ -347,6 +404,8 @@ class Overlay(QWidget):
         self.copied = False            # green highlight: the selection has just been copied
         self.selecting = False         # blue highlight: selection in progress
         self.popup = CardPopup(exclude_capture)
+        self._side: Optional[str] = None        # side of the word where the card is (see popup_side)…
+        self._side_of: Optional[Char] = None    # … and first character of that word
         self.pointer = PointerWindow(exclude_capture)
         self._banner: Optional[str] = None
         self._banner_timer = QTimer(self, singleShot=True, timeout=self._end_banner)
@@ -368,7 +427,8 @@ class Overlay(QWidget):
         # which would hide it. In the overlay's frame.
         avail = screen.availableGeometry().intersected(geometry) if screen else geometry
         self._usable = QRectF(avail.translated(-geometry.topLeft())) if not avail.isEmpty() else None
-        self.popup.max_width = (avail if self._usable is not None else geometry).width() - 16
+        room = avail if self._usable is not None else geometry
+        self.popup.max_width, self.popup.max_height = room.width() - 16, room.height() - 2 * POPUP_EDGE_GAP
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -423,6 +483,7 @@ class Overlay(QWidget):
 
     def clear_hover(self) -> None:
         self.hover, self.span, self.copied, self.selecting = None, [], False, False
+        self._side_of = None
         self.popup.set_card(None)
         self.update()
 
@@ -509,8 +570,12 @@ class Overlay(QWidget):
         usable = getattr(self, "_usable", None)
         if usable is not None and usable.width() >= size.width() + 8 and usable.height() >= size.height() + 8:
             area = usable
-        pos = place_popup(self._rect(anchor_chars), size, area, self.vertical, self.popup.room)
-        return QRectF(pos, size)
+        anchor = self._rect(anchor_chars)
+        # the same word (same first character, even lengthened or shortened): the card stays on its side
+        current = self._side if self._side_of is anchor_chars[0] else None
+        self._side = popup_side(anchor, size, area, self.vertical, self.popup.room, current)
+        self._side_of = anchor_chars[0]
+        return QRectF(place_popup(anchor, size, area, self.vertical, side=self._side), size)
 
     def render_all(self, painter: QPainter) -> None:
         """Rendering of the overlay and the card on a QPainter (demo mode, tests)."""
@@ -546,8 +611,8 @@ class Overlay(QWidget):
             f = p.font()
             f.setPointSizeF(11)
             p.setFont(f)
-            tw = p.fontMetrics().horizontalAdvance(self._banner)
-            draw_pill(p, QRectF((self.width() - tw) / 2 - 15, BANNER_TOP + self._top_inset, tw + 30, 30),
+            size = pill_size(p.fontMetrics(), self._banner, self.width() - 40)
+            draw_pill(p, QRectF(QPointF((self.width() - size.width()) / 2, BANNER_TOP + self._top_inset), size),
                       self._banner)
         p.end()
 
@@ -574,10 +639,8 @@ class NoticeWindow(QWidget):
 
     def show_text(self, text: str, warn: bool = False, ms: int = 3500) -> None:
         self.text, self.warn = text, warn
-        fm = QFontMetrics(self.font())
-        lines = fm.boundingRect(0, 0, self.MAX_WIDTH - 28, 10_000,
-                                int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), text)
-        w, h = min(lines.width() + 30, self.MAX_WIDTH), max(lines.height() + 14, 30)   # +2: never cut
+        size = pill_size(QFontMetrics(self.font()), text, self.MAX_WIDTH).toSize()
+        w, h = size.width(), size.height()
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         area = screen.availableGeometry()
         self.setGeometry(area.left() + (area.width() - w) // 2, area.top() + BANNER_TOP, w, h)
@@ -594,7 +657,7 @@ class NoticeWindow(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        draw_pill(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.text, self.warn, wrap=True)
+        draw_pill(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.text, self.warn)
         p.end()
 
 
