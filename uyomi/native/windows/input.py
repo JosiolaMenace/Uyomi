@@ -24,6 +24,7 @@ VK.update({f"f{i}": 0x6F + i for i in range(1, 25)})
 VK.update({c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"})
 MODS = {"alt": MOD_ALT, "ctrl": MOD_CONTROL, "control": MOD_CONTROL, "shift": MOD_SHIFT, "win": MOD_WIN,
         "meta": MOD_WIN}
+NOT_SHORTCUTS = {*MODS, "lbutton", "rbutton", "mbutton"}   # held with the mouse, but not the key of a shortcut
 
 
 def qt_to_spec(text: str) -> Optional[str]:
@@ -50,7 +51,7 @@ def parse_hotkey(spec: str) -> tuple[int, int]:
         if m not in MODS:
             raise ValueError(f"unknown modifier: {m}")
         mask |= MODS[m]
-    if key not in VK:
+    if key not in VK or key in NOT_SHORTCUTS:     # "Ctrl++" is read as Ctrl alone
         raise ValueError(f"unknown key: {key}")
     return mask, VK[key]
 
@@ -65,7 +66,8 @@ if IS_WINDOWS:
     user32.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
     user32.GetMessageW.restype = ctypes.c_int
-    user32.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT]
+    user32.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT,
+                                    wintypes.UINT]
     user32.PostThreadMessageW.argtypes = [wintypes.DWORD, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.SetWindowDisplayAffinity.argtypes = [wintypes.HWND, wintypes.DWORD]
     user32.WindowFromPoint.argtypes = [wintypes.POINT]
@@ -205,6 +207,8 @@ class HotkeyThread(threading.Thread):
                     pass
             elif msg.message == WM_APP_REGISTER:
                 hid, packed = int(msg.wParam), int(msg.lParam)
+                user32.UnregisterHotKey(None, hid)   # Windows would keep the former combination as well
+                self._registered.discard(hid)
                 ok = bool(user32.RegisterHotKey(None, hid, (packed >> 16) | MOD_NOREPEAT, packed & 0xFFFF))
                 if ok:
                     self._registered.add(hid)

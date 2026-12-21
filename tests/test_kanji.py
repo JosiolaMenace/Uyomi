@@ -56,7 +56,7 @@ def test_section_highlights_the_reading_of_the_word():
     html = section_html("食べ物", "たべもの", KANJIDIC)
     assert "<span class='kuse'>た<span class='kok'>べる</span></span>" in html   # the word's reading, in blue
     assert "<span class='kuse'>もの</span>" in html and "eat, food" in html
-    assert "reading of the whole word" in section_html("今年", "ことし", KANJIDIC)
+    assert "lecture du mot entier" in section_html("今年", "ことし", KANJIDIC)
     assert section_html("ありがとう", "ありがとう", KANJIDIC) == ""
 
 
@@ -96,7 +96,9 @@ class SyncPool:
 
 
 def make_app():
-    from uyomi.app import App, Bridge, Shown
+    from uyomi.app import App
+    from uyomi.app_base import Bridge
+    from uyomi.app_card import Shown
     from uyomi.engines import RawLine, RawWord
     from uyomi.layout import build_page
     from uyomi.model import Box

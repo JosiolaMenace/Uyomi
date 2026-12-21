@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased
+
+A review of the whole app, tried with odd screens, odd dictionaries, a network that fails and an Anki collection
+that changes meanwhile. Nothing to redo when updating, with one exception: on a Mac with two screens of different
+sharpness, draw the fixed area again if it was on the second one.
+
+- **Dictionaries no longer make you wait.** Words are looked up and the settings open while a dictionary is
+  imported or removed (they could stop for several seconds). The disk space of a dictionary removed or replaced is
+  given back: it was kept, hundreds of MB after a few updates.
+- A first installation cut short goes on at the next start. A damaged database is set aside for a new one, instead
+  of refusing every import. The reason a file is refused is told in French too, and says what is wrong with it.
+- **How common a word is.** Frequency dictionaries that count occurrences are understood: their numbers passed for
+  ranks, and a word met 13 times for the 13th most common one. Those that give levels (JLPT, stars) are left out.
+- The JLPT level of a common word no longer goes to a rarer one written the same (人気 is N3 read にんき, not ひとけ).
+- **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, and
+  is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, no
+  English is left on a French card, and the other reading of the same spelling is offered (辛い: からい, つらい).
+- The readings of the kanji are always those of the word shown, and are asked again after a failure. One
+  definition written in an unusual way no longer hides the whole card.
+- **Alt+S always answers.** A read given up or failed, or a screen that was locked for a moment, could block the
+  next ones until a restart. Nothing is read under the darkened screen while you draw an area.
+- **Anki.** ✓ and the new card are always for the word you asked for, even if the wheel changes it meanwhile, and
+  in the reading you chose. **＋ again to add anyway** does add it. Deleting the deck, the note type or a note in
+  Anki, or opening another profile, no longer needs a restart of Uyomi. An addition that fails is told even when
+  its card is closed, and a refused card leaves no file in Anki.
+- **Network.** An answer cut short, from Anki, Yomitan or a download, is told as such; half a pronunciation could
+  end up on an Anki card.
+- **Settings.** OK no longer undoes what was chosen meanwhile in the icon's menu or in the welcome window. The
+  settings and the welcome window open at once, and every window fits a small screen. Settings that cannot be
+  saved are told, and a settings file with a typing mistake is kept as `settings.json.damaged` instead of being
+  lost.
+- **Shortcuts.** A letter alone is refused for the shortcuts that work at any time (it could no longer be typed),
+  and an unknown shortcut in the settings file gives the usual one: Uyomi did not start with some of them. With ⌘
+  (Ctrl) held to look up on an AZERTY keyboard, ⌘Q shortens the word: pressed just after the card had closed, it
+  quit the game. It now stays with Uyomi while the overlay is shown.
+- **Two screens on a Mac.** A MacBook and a monitor of another sharpness: the wrong part of the screen could be
+  read, and the highlight was beside the words. When the screen of the fixed area is unplugged, Uyomi says so
+  instead of reading elsewhere.
+- Choosing an area: its size stays visible near the edges, it cannot go past the screen, and what is read is
+  exactly what was drawn, whatever the corner it starts from.
+- Pages full of text show their words sooner.
+- macOS: sliders of a normal size, no cut text in the setup check, and one line that Live Text gives in disorder
+  no longer prevents the whole page from being read.
+- Windows: a shortcut changed in the settings replaces the former one, which kept working too, and `Ctrl++` no
+  longer takes the Ctrl key alone. A copy of the Snipping Tool's recognition cut short is done again. The Yomitan
+  bridge started from the source code works in a folder whose name has an accent.
+- The diagnostic no longer contains rare kanji or full-width letters found in the log: like the rest of what you
+  read, they are masked.
+- For developers: `app.py` is split by subject into `app_*.py`; `CONTRIBUTING.md` has the map.
+
 ## 1.2.0 (2026-12-21)
 
 - **First start in one window.** The basic dictionaries download and install by themselves, without a question:

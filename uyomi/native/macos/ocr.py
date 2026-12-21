@@ -418,8 +418,9 @@ def _in_order(words: list[RawWord]) -> bool:
 @dataclass
 class _Hole:
     """Slots of a line left empty between two characters placed one after the other: glyphs Live Text did not
-    read (or read as one with a neighbour: 「稲作」 read 「集」). `at`: where their characters go in the line's words; `boxes`: their cells; the part of the image to
-    read again (x0, y0, x1, y1), with the `before` and `after` characters placed around them."""
+    read (or read as one with a neighbour: 「稲作」 read 「集」). `at`: where their characters go in the line's words;
+    `boxes`: their cells; the part of the image to read again (x0, y0, x1, y1), with the `before` and `after`
+    characters placed around them."""
     at: int
     boxes: list[Box]
     x0: float
@@ -562,10 +563,10 @@ def _around(image: Image.Image, hole: _Hole) -> Optional[Image.Image]:
     """The part of the image around a hole, to read again: enlarged, with a margin of the page's own background
     (a glyph at the very edge is often not read)."""
     import numpy as np
-    crop = image.crop((int(hole.x0), int(max(hole.y0, 0)), int(round(hole.x1)), int(round(hole.y1))))
-    if not crop.width or not crop.height:
+    left, top, right, bottom = int(hole.x0), int(max(hole.y0, 0)), int(round(hole.x1)), int(round(hole.y1))
+    if right <= left or bottom <= top:              # outside the image
         return None
-    crop = crop.convert("RGB")
+    crop = image.crop((left, top, right, bottom)).convert("RGB")
     bg = tuple(int(v) for v in np.median(np.asarray(crop).reshape(-1, 3), axis=0))
     cell = hole.boxes[0].w
     m = int(cell)
@@ -613,12 +614,12 @@ def _fill(words: list[RawWord], hole: _Hole, read: str) -> list[RawWord]:
 def _body(line: RawLine, gray) -> Optional[tuple[float, float, float, float, float]]:
     """The part of the image holding a horizontal line's characters without their furigana: the rows of one
     character's height with the most ink, a little more on each side. (x0, y0, x1, y1, character size), or None
-    for a line that is not one of single Japanese characters with kanji."""
+    for a line that is not one of single Japanese characters with kanji, one after the other."""
     import numpy as np
     words = line.words
     if gray is None or len(words) < 2 or not has_kanji(line.text) or any(len(w.text) != 1 for w in words) or \
-            any("a" <= c.lower() <= "z" for c in line.text):    # English beside: read worse in a band alone
-        return None
+            not _in_order(words) or any("a" <= c.lower() <= "z" for c in line.text):
+        return None                                         # (English beside: read worse in a band alone)
     lb = line.box.normalized()
     if abs(lb.rot) > 0.02 or lb.h > lb.w:
         return None
@@ -799,16 +800,17 @@ class LiveTextEngine:
                 lines.append(RawLine(text, box, placed[0]))
                 holes.extend((len(lines) - 1, hole) for hole in placed[1])
         bodies = None
+        # what follows only corrects a few characters: whatever goes wrong there, the first reading stands
         try:
             bodies = self._ask_bodies(image, gray, lines)          # read by Live Text while Vision reads the holes
-        except OcrError:
+        except Exception:       # noqa: BLE001
             log.warning("reading the kanji again without furigana failed", exc_info=True)
         holes = sorted(holes[:_MAX_READS], key=lambda x: (x[0], -x[1].at))   # last first: `at` stays true
         reads = self._read_holes(image, [h for _k, h in holes])
         if bodies is not None:
             try:
                 self._swap_bodies(bodies, gray, lines)            # same characters: the holes' places stay true
-            except OcrError:
+            except Exception:   # noqa: BLE001
                 log.warning("reading the kanji again without furigana failed", exc_info=True)
         for (k, hole), read in zip(holes, reads):
             words = _fill(lines[k].words, hole, read)
@@ -829,11 +831,17 @@ class LiveTextEngine:
                 parts.extend((k, i0, i1, body) for i0, i1 in _ruby_windows(line.words, gray, body))
         if not parts:
             return None
-        crops = []
-        for k, i0, i1, (_x0, y0, _x1, y1, p) in parts:
+        crops, kept = [], []
+        for part in parts:
+            k, i0, i1, (_x0, y0, _x1, y1, p) = part
             a, b = lines[k].words[i0].box.normalized(), lines[k].words[i1].box.normalized()
-            crops.append(image.crop((int(max(a.cx - a.w / 2 - 0.3 * p, 0)), int(y0),
-                                     int(round(b.cx + b.w / 2 + 0.3 * p)), int(round(y1)))))
+            left, right = int(max(a.cx - a.w / 2 - 0.3 * p, 0)), int(round(b.cx + b.w / 2 + 0.3 * p))
+            if right > left and round(y1) > int(y0):            # not outside the image
+                crops.append(image.crop((left, int(y0), right, int(round(y1)))))
+                kept.append(part)
+        parts = kept
+        if not parts:
+            return None
         gap = int(max(body[4] for *_i, body in parts))
         page = Image.new("RGB", (max(c.width for c in crops) + 2 * gap, sum(c.height + gap for c in crops) + gap),
                          "white")
@@ -892,6 +900,7 @@ class LiveTextEngine:
             self._reader = reader
         except Exception:       # noqa: BLE001 - no Vision: holes left as they are
             self._reader = False
+
 
 # ---------------------------------------------------------------- Vision
 class VisionEngine:

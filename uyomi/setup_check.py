@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import webbrowser
 from dataclasses import dataclass, field
+from html import escape
 from typing import Callable, Optional
 
 from .i18n import tr
@@ -178,6 +179,8 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
     from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QLabel, QPushButton, QVBoxLayout,
                                    QWidget)
 
+    from .dialogs import ScrollingPage, fit, rich
+
     class Relay(QObject):   # from the checking thread to the window
         rows = Signal(object, int)
         anki_up = Signal()
@@ -197,7 +200,11 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
             self._relay.rows.connect(self._fill)
             self._relay.anki_up.connect(self.refresh)
             self.body = QWidget()
-            self.grid = QGridLayout(self.body)
+            page = QVBoxLayout(self.body)
+            page.setContentsMargins(0, 0, 0, 0)
+            self.grid = QGridLayout()
+            page.addLayout(self.grid)
+            page.addStretch(1)
             self.grid.setColumnStretch(1, 1)
             self.grid.setVerticalSpacing(14)
             intro = QLabel(tr("Uyomi needs these pieces. Each one can be repaired from here."))
@@ -210,11 +217,11 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
             buttons.addButton(tr("Done"), QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self.accept)
             layout = QVBoxLayout(self)
             layout.addWidget(intro)
-            layout.addWidget(self.body)
-            layout.addStretch(1)
+            layout.addWidget(ScrollingPage(self.body), 1)
             layout.addWidget(self.status)
             layout.addWidget(buttons)
             self.message: dict[str, str] = {}
+            fit(self, least=400)   # about what the lines will take: the window does not jump when they arrive
             self.refresh()
             self.poll = QTimer(self)
             self._anki_asking = False
@@ -281,7 +288,7 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
                 icon.setStyleSheet(f"color: {color}; font-size: 20px; font-weight: bold;")
                 icon.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
                 extra = self.message.get(row.key)
-                text = QLabel(f"<b>{row.title}</b><br>{row.detail}" + (f"<br><i>{extra}</i>" if extra else ""))
+                text = QLabel(rich(row.title, row.detail) + (f"<br><i>{escape(extra)}</i>" if extra else ""))
                 text.setWordWrap(True)
                 text.setObjectName(f"row_{row.key}")
                 self.grid.addWidget(icon, i, 0)
@@ -298,6 +305,9 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
                     col.addWidget(b)
                 col.addStretch(1)
                 self.grid.addWidget(box, i, 2)
+                for w in (icon, text, box):
+                    w.show()   # now, not at the next event: their height counts
+            fit(self)
 
         def _run(self, key: str, action) -> None:
             note = action()   # in the interface's thread: a repair may open a window

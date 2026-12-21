@@ -49,7 +49,9 @@ def raw_line(text, y):
 
 
 def make_app(above=""):
-    from uyomi.app import App, Bridge, Shown
+    from uyomi.app import App
+    from uyomi.app_base import Bridge
+    from uyomi.app_card import Shown
     text = "食べ物が好き"
     raws = [raw_line(text, 120)]
     if above:   # line above with 1.5 characters of line spacing: the OCR makes another paragraph of it

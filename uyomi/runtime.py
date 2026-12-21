@@ -1,6 +1,6 @@
 """How Uyomi runs: from its source (the project's Python, .venv folder) or as an installed application
-(Uyomi.exe or, on a Mac, Uyomi.app, built by PyInstaller, see packaging/). Only this module makes the difference: the rest of the code
-asks it where its files are and which command relaunches the application or the Yomitan bridge.
+(Uyomi.exe or, on a Mac, Uyomi.app, built by PyInstaller, see packaging/). Only this module makes the difference:
+the rest of the code asks it where its files are and which command relaunches the application or the Yomitan bridge.
 """
 from __future__ import annotations
 

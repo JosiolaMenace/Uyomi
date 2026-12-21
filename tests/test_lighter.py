@@ -61,9 +61,26 @@ def test_known_words_partial_update_reads_only_new_notes():
     k.update()                                                # no new note: no notesInfo
     assert anki.calls == ["findNotes"]
     k.last_full -= k.FULL_EVERY_S + 1                         # an hour later: full re-read
-    del anki.notes[2]
+    anki.notes[2] = "秋"
     k.update()
-    assert k.match("冬") is None and k.notes == 2
+    assert k.match("冬") is None and k.match("秋") and k.notes == 3
+    del anki.notes[2]                                         # note deleted: known at once
+    k.update()
+    assert k.match("秋") is None and k.notes == 2
+
+
+def test_a_word_deleted_from_anki_can_be_added_again():
+    """The ✓ remembered for a word goes away with its note, at the next look at the collection."""
+    from uyomi.anki import AnkiAdder, AnkiResult
+    from uyomi.app import App
+    app = App.__new__(App)
+    anki = CountingAnki({1: "夏"})
+    app.adder, app.anki_known = AnkiAdder(yomitan=None, anki=anki), {}
+    app._refresh_known()
+    app.anki_known = {("夏", "なつ"): AnkiResult("present", source="Uyomi", note_ids=[1])}
+    anki.notes.clear()
+    app._refresh_known(partial=True)
+    assert app.anki_known == {} and app.adder.known_match("夏", "なつ") is None
 
 
 def test_model_names_are_asked_once_per_five_minutes():

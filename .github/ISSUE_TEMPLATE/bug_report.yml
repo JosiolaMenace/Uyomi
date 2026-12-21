@@ -25,7 +25,7 @@ body:
       label: Diagnostic
       description: >
         Right-click Uyomi's う icon next to the clock (on a Mac: click it in the menu bar) ›
-        Copy the diagnostic, then paste it here.
+        Help › Copy the diagnostic, then paste it here.
         It contains no text you read and no user name.
       render: text
     validations:

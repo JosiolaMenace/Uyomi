@@ -5,10 +5,10 @@ small, focused pull requests are the most welcome.
 
 ## Reporting a bug
 
-Right-click the う icon next to the clock (on a Mac, click it in the menu bar) › **Copy the diagnostic (for a bug
-report)**, and paste it into the issue with the steps that lead to the problem. The diagnostic contains your Windows
-or macOS version, Uyomi's settings, the state of OCR / Yomitan / Anki and the end of the log, without any text you
-read or your user name.
+Right-click the う icon next to the clock (on a Mac, click it in the menu bar) › **Help › Report a problem…**: the
+diagnostic is copied and a new issue opens in the browser. Paste it there, with the steps that lead to the problem.
+The diagnostic contains your Windows or macOS version, Uyomi's settings, the state of OCR / Yomitan / Anki and the
+end of the log, without any text you read or your user name.
 
 ## Running from source
 
@@ -66,18 +66,22 @@ Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyri
 
 | Module | Role |
 |---|---|
-| `app.py` | the application: tray icon, shortcuts, hover lookups, Anki, re-reading |
+| `app.py` | the application (`App`): start, shortcuts, notifications; it is made of the parts below, and `app_base.py` holds what they share (worker threads, signals) |
+| `app_reading.py`, `app_mouse.py`, `app_card.py` | reading the screen and re-reading; hover, selection, wheel, mouse on the overlay; the card: lookup, kanji, audio, Anki |
+| `app_tray.py`, `app_dialogs.py`, `app_demo.py` | the icon and its menus; opening the windows, applying the settings, background installs; the automatic test |
 | `capture.py`, `change.py` | screen capture; detecting that the text on screen changed |
 | `engines.py`, `pipeline.py` | OCR engine protocol, choice and fallback; OCR of a capture |
 | `layout.py`, `model.py` | characters, furigana, blocks, reading order; what is under a point |
 | `overlay.py`, `card.py`, `kanji.py` | the overlay, the dictionary card, the kanji readings |
 | `selection.py`, `picker.py` | selecting text to copy; drawing the fixed area |
 | `yomitan.py`, `bridge.py` | Yomitan API client; Uyomi's own bridge to the browser extension |
+| `frequency.py` | what the numbers of a frequency dictionary are: ranks, numbers of occurrences or levels |
 | `dictionary/`, `dictionary_ui.py`, `source.py` | built-in dictionary (offline mode): Yomitan .zip import, deinflection, lookup; import window; choice between Yomitan and the built-in dictionary (see `docs/offline.md`) |
 | `anki.py`, `anki_model.py` | AnkiConnect client, card fields, sentence, words already known; the note type |
 | `audio.py` | word pronunciation from JapanesePod101: ▶ on the card, Audio field of Anki cards |
 | `config.py`, `settings_ui.py` | settings (`Settings`, saved as JSON), settings window (six tabs) |
 | `welcome.py`, `setup_check.py` | first start (base dictionaries installed in the background, one question); setup check (✓ / ! / ✗ and a fix button per piece) |
+| `dialogs.py` | what these windows share: gray help texts, pages that scroll, windows that fit their content and the screen |
 | `i18n.py`, `locale/`, `platform_ui.py` | interface translations; key names and texts that differ on a Mac |
 | `icon.py`, `runtime.py`, `diagnose.py`, `web.py` | icon, source vs. installed app, diagnostic, HTTPS with the system's certificates |
 | `native/` | everything tied to the operating system, see below |
@@ -104,7 +108,8 @@ Code, comments, log messages and the command line are in English; only the inter
    `Settings.load()` (a hand-edited or old file must never crash Uyomi).
 2. `settings_ui.py`: its widget in the tab where a newcomer would look for it, a tooltip saying what it does, its
    name in `SettingsDialog.FIELDS`, and its value read back in `_collect()`. "Restore defaults" then handles it.
-3. `app.py`: use it, and in `_apply_settings()` if it must take effect without a restart.
+3. The part of `App` concerned (`app_*.py`): use it, and in `_apply_settings()` (`app_dialogs.py`) if it must take
+   effect without a restart.
 4. New texts: `tools/update_po.py`, then the French in `uyomi/locale/fr.po`.
 5. A test, and the README's [Settings](README.md#settings) table if a newcomer needs to know it.
 

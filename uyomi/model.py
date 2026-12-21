@@ -4,6 +4,7 @@ All coordinates are in screen pixels (capture origin already added).
 """
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass, field
 from typing import Optional
@@ -55,12 +56,17 @@ class Box:
         hw, hh = self.w / 2, self.h / 2
         return [self.from_local(dx, dy) for dx, dy in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh))]
 
-    def bounds(self) -> tuple[float, float, float, float]:
-        """Axis-aligned bounding rectangle: (left, top, right, bottom)."""
+    @functools.cached_property
+    def _bounds(self) -> tuple[float, float, float, float]:
         pts = self.corners()
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         return min(xs), min(ys), max(xs), max(ys)
+
+    def bounds(self) -> tuple[float, float, float, float]:
+        """Axis-aligned bounding rectangle: (left, top, right, bottom). Computed once: grouping the lines of a page
+        into blocks asks for it for every pair of lines."""
+        return self._bounds
 
     def contains(self, x: float, y: float, margin: float = 0.0) -> bool:
         lx, ly = self.to_local(x, y)

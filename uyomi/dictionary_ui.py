@@ -2,6 +2,7 @@
 the import (about a minute for Jitendex) runs in a separate thread, the interface stays responsive."""
 from __future__ import annotations
 
+import http.client
 import logging
 import tempfile
 import threading
@@ -62,6 +63,12 @@ def dictionary_url(name: str) -> str:
 def second_language_dictionary(language: str) -> str:
     """The JMdict of a second language of meanings ("french" -> JMdict_french.zip)."""
     return f"JMdict_{language}.zip"
+
+
+def second_language_of(name: str) -> str:
+    """The other way round (JMdict_french.zip -> "french"); "" for another file."""
+    language = name.removeprefix("JMdict_").removesuffix(".zip")
+    return language if language in LANGUAGES.values() and language != "english" else ""
 
 
 def dictionary_label(name: str) -> str:
@@ -197,6 +204,43 @@ def import_dialog(local, parent=None) -> Optional[str]:
     return progress_dialog(local, paths, parent)
 
 
+def remove_dialog(local, title: str, parent) -> str:
+    """Removes a dictionary in a separate thread (giving back the disk space of a large one takes a few seconds),
+    behind a window that says so if it lasts. Returns the report."""
+    from PySide6.QtCore import QEventLoop, QObject, Qt, Signal
+    from PySide6.QtWidgets import QProgressDialog
+
+    class Relay(QObject):   # from the thread to the interface
+        done = Signal()
+
+    relay, loop, result = Relay(), QEventLoop(), []
+    relay.done.connect(loop.quit)
+    box = QProgressDialog(tr("Removing {title}…").format(title=title), "", 0, 0, parent)
+    box.setCancelButton(None)
+    box.setWindowTitle(tr("Remove a dictionary"))
+    box.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+    box.setWindowModality(Qt.WindowModality.ApplicationModal)
+    box.setMinimumWidth(420)
+
+    def work() -> None:
+        try:
+            local.store.remove(title)
+            result.append(tr("{title}: removed").format(title=title))
+        except Exception as e:  # noqa: BLE001 — locked database, full disk…: reported, never a crash
+            log.warning("removal of %s: %r", title, e)
+            result.append(tr("{title}: not removed ({error})").format(title=title, error=e))
+        finally:
+            local.store.close()   # connection of this thread, which ends
+            relay.done.emit()
+
+    box.show()
+    threading.Thread(target=work, name="remove", daemon=True).start()
+    loop.exec()
+    box.close()
+    box.deleteLater()
+    return result[0]
+
+
 def progress_dialog(local, paths, parent, download=()):
     """Imports `paths`, or the recommended dictionaries `download` (file names) once they are all downloaded, with
     a progress window that can be cancelled. Returns the report."""
@@ -262,7 +306,7 @@ def progress_dialog(local, paths, parent, download=()):
                 with tempfile.TemporaryDirectory() as folder:
                     try:
                         files = [download_dictionary(name, folder, report) for name in download]
-                    except OSError as e:   # no internet, GitHub unreachable, full disk…
+                    except (OSError, http.client.HTTPException) as e:   # no internet, cut off, full disk…
                         log.warning("dictionary download: %r", e)
                         result.append(tr("The download failed. Check your Internet connection, or use More options › "
                                          "Download ZIP in browser. ({error})").format(error=e))

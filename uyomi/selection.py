@@ -36,7 +36,6 @@ class Selection:
     anchor: Pos
     end: Pos
     active: bool = False       # the mouse has left the first character: selection visible
-    cancelled: bool = False    # another key was pressed (Alt+Tab, Alt+A…): nothing to copy
 
     def move(self, pos: Optional[Pos]) -> bool:
         """New mouse position (None: between two lines, the selection does not move).

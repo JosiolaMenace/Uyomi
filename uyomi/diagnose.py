@@ -12,7 +12,9 @@ import re
 import sys
 from pathlib import Path
 
-JAPANESE = re.compile(r"[　-ヿ㐀-鿿豈-﫿ｦ-ﾟ]+")
+# kana, kanji (rare ones too: 𠮟), full-width letters and half-width kana
+JAPANESE = re.compile("[\u3000-\u30ff\u31f0-\u31ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef"
+                      "\U00020000-\U0003ffff]+")
 LOG_LINES = 15
 
 

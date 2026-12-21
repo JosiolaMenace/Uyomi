@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import collections
 import hashlib
+import http.client
 import logging
 import re
 import tempfile
 import threading
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -54,14 +54,17 @@ def media_filename(term: str, reading: str) -> str:
 
 
 def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tuple[str, Optional[bytes]]:
-    """(FOUND, MP3), (MISSING, None) if JapanesePod101 does not have this word, or (UNREACHABLE, None) if it does not answer."""
+    """(FOUND, MP3), (MISSING, None) if JapanesePod101 does not have this word, or (UNREACHABLE, None) if it does
+    not answer."""
     if not term:
         return MISSING, None
     req = urllib.request.Request(jpod_url(term, reading), headers={"User-Agent": "Uyomi"})
     try:
         with (opener or web.urlopen)(req, timeout=timeout) as r:
             data = r.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, ValueError) as e:
+            if len(data) <= MAX_BYTES and getattr(r, "length", 0):   # bytes still to come: half a recording
+                raise ConnectionError(f"cut off after {len(data)} bytes")
+    except (OSError, ValueError, http.client.HTTPException) as e:   # no internet, answer cut short…
         log.warning("word audio unavailable (%s): %s", SOURCE_NAME, e)
         return UNREACHABLE, None
     if not data or len(data) > MAX_BYTES or hashlib.md5(data).hexdigest() == JPOD_MISSING_MD5:
