@@ -248,9 +248,9 @@ def app(monkeypatch):
     from uyomi.overlay import Overlay
     saved = []
     monkeypatch.setattr(Settings, "save", lambda self, *a, **k: saved.append(True))
-    import uyomi.app as app_module
-    if app_module.MouseLayer is None:   # Mac: no mouse layer; Windows' quick menu is tested anyway
-        monkeypatch.setattr(app_module, "MouseLayer", object)
+    from uyomi import app_tray
+    if app_tray.MouseLayer is None:   # Mac: no mouse layer; Windows' quick menu is tested anyway
+        monkeypatch.setattr(app_tray, "MouseLayer", object)
     a = App.__new__(App)
     a.s, a.saved = Settings(region=[0, 0, 100, 100], mouse_layer=True), saved   # Mac: disabled by default
     a.overlay = Overlay(exclude_capture=False)

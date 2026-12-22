@@ -10,6 +10,8 @@ def test_report_lists_the_installation_without_personal_data(monkeypatch, tmp_pa
     assert diagnose._short(r"C:\Users\Someone\AppData\Local\Uyomi\logs") == r"%LOCALAPPDATA%\Uyomi\logs"
     line = r"INFO Anki card added: 削除 (Japanese::Vocab) C:\Users\Someone\AppData\Local\x"
     assert diagnose._redact(line) == r"INFO Anki card added: … (Japanese::Vocab) %LOCALAPPDATA%\x"
+    for word in ("𠮟る", "Ｔシャツ", "ｶﾞｽ", "佐々木", "ガス"):      # rare kanji, full-width letter, half-width kana…
+        assert diagnose._redact(f"word audio of {word}: ok") == "word audio of …: ok"
     text = diagnose.report()
     ocr = "OCR: OneOCR" if sys.platform == "win32" else "OCR: Live Text"
     for needed in ("Uyomi ", "Interface language:", ocr, "Yomitan: API", "Anki: AnkiConnect"):

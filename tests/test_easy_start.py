@@ -93,7 +93,7 @@ def test_the_menu_leads_to_settings_help_and_the_version(monkeypatch):
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 
-    from uyomi import __version__, app as app_module
+    from uyomi import __version__, app_tray
     from uyomi.app import App
     qapp = QApplication.instance() or QApplication([])
     app = App.__new__(App)
@@ -111,7 +111,7 @@ def test_the_menu_leads_to_settings_help_and_the_version(monkeypatch):
         version = next(a for a in help_menu.actions() if a.text() == f"Uyomi {__version__}")
         assert not version.isEnabled()                                     # shown, not clickable
         opened, copied = [], []
-        monkeypatch.setattr(app_module.webbrowser, "open", opened.append)
+        monkeypatch.setattr(app_tray.webbrowser, "open", opened.append)
         app.copy_diagnostic = lambda: copied.append(1)
         app.report_problem()
         assert copied == [1] and opened == ["https://github.com/JosiolaMenace/Uyomi/issues/new/choose"]

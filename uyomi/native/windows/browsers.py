@@ -21,8 +21,10 @@ BROWSERS = {
 
 
 def launcher_text(python: Path, arguments: str = "-u -m uyomi bridge") -> str:
-    """.bat file launched by the browser (from source: Uyomi's Python, in bridge mode)."""
-    return f'@echo off\r\n"{python}" {arguments}\r\n'
+    """.bat file launched by the browser (from source: Uyomi's Python, in bridge mode). Windows reads it in the old
+    code page of the PC, where the name of a folder with an accent or Japanese would be wrong: in UTF-8 then."""
+    utf8 = "" if str(python).isascii() else "chcp 65001 >nul\r\n"
+    return f'@echo off\r\n{utf8}"{python}" {arguments}\r\n'
 
 
 def install_bridge(browsers=tuple(BROWSERS), folder: Optional[Path] = None, key_prefix: str = "",

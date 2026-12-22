@@ -1,17 +1,21 @@
 """Minimal client of Yomitan's local API (yomitan-api component, port 19633)."""
 from __future__ import annotations
 
+import http.client
 import json
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from .frequency import COMMON, RANKS, UNCOMMON, guess_mode
 from .i18n import tr
 
 DEFAULT_URL = "http://127.0.0.1:19633"
+MODE_WORDS, MODE_S = 4, 1.0   # words of each list asked to tell ranks from counts, and time allowed for it (s)
 
 
 class YomitanError(RuntimeError):
@@ -51,18 +55,19 @@ class YomitanClient:
     def __init__(self, url: str = DEFAULT_URL, timeout: float = 3.0) -> None:
         self.url = url.rstrip("/")
         self.timeout = timeout
+        self._modes: dict[str, str] = {}   # frequency dictionary -> what its numbers are (see _keep_ranks)
 
     def _post(self, path: str, body: dict | None = None) -> Any:
         data = json.dumps(body or {}, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(f"{self.url}/{path}", data=data, method="POST")
         try:
+            req = urllib.request.Request(f"{self.url}/{path}", data=data, method="POST")
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             raise YomitanError(tr("Yomitan's API answered with an error ({error}).").format(error=e.code)) from e
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except OSError as e:
             raise YomitanError(connection_message(e, self.url)) from e
-        except ValueError as e:   # truncated response or not JSON
+        except (ValueError, http.client.HTTPException) as e:   # truncated response, or not JSON
             raise YomitanError(tr("Yomitan's API sent an unreadable answer: {error}").format(error=e)) from e
 
     def listening(self) -> bool:
@@ -77,8 +82,42 @@ class YomitanClient:
             return False
 
     def term_entries(self, text: str) -> list[dict]:
+        entries = self._term_entries(text)
+        self._keep_ranks(entries)
+        return entries
+
+    def _term_entries(self, text: str) -> list[dict]:
         res = self._post("termEntries", {"term": text})
-        return res.get("dictionaryEntries", []) if isinstance(res, dict) else []
+        return res.get("dictionaryEntries") or [] if isinstance(res, dict) else []
+
+    def _keep_ranks(self, entries: list[dict]) -> None:
+        """Leaves out the numbers that are not ranks (numbers of occurrences, levels), which the card would take for
+        some. Yomitan does not say what they are: each new frequency dictionary is told once, by a few words."""
+        shown = {f.get("dictionary", "") for e in entries for f in e.get("frequencies") or []}
+        if shown - self._modes.keys():
+            numbers = self._mode_numbers()
+            for name in shown - self._modes.keys():
+                self._modes[name] = guess_mode(numbers.get(name, {}))
+        for e in entries:
+            if e.get("frequencies"):
+                e["frequencies"] = [f for f in e["frequencies"] if self._modes[f.get("dictionary", "")] == RANKS]
+
+    def _mode_numbers(self) -> dict[str, dict[str, list[float]]]:
+        """Dictionary -> word -> its numbers, for a few very common and uncommon words (as many as fit in MODE_S)."""
+        out: dict[str, dict[str, list[float]]] = {}
+        end = time.monotonic() + MODE_S
+        for word in (w for pair in zip(COMMON[:MODE_WORDS], UNCOMMON) for w in pair):
+            try:
+                entries = self._term_entries(word) if time.monotonic() < end else []
+            except YomitanError:
+                break
+            for e in entries:
+                heads = e.get("headwords") or []
+                for f in e.get("frequencies") or []:
+                    i, n = f.get("headwordIndex", 0), f.get("frequency")
+                    if i < len(heads) and heads[i].get("term") == word and isinstance(n, (int, float)):
+                        out.setdefault(f.get("dictionary", ""), {}).setdefault(word, []).append(n)
+        return out
 
     def kanji_entries(self, character: str) -> list[dict]:
         """Entries of Yomitan's kanji dictionary (KANJIDIC: meanings, on'yomi, kun'yomi…)."""
@@ -145,6 +184,18 @@ class Sense:
         return "uk" in self.codes
 
 
+def _data(node: Any) -> dict:
+    """What a dictionary says of a part of its definition ({} when it says nothing, or in a form of its own)."""
+    data = node.get("data") if isinstance(node, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
+def _kind(node: Any) -> str:
+    """Role of a part of a definition ("glossary", "example-sentence"…), "" without one."""
+    kind = _data(node).get("content")
+    return kind if isinstance(kind, str) else ""
+
+
 def _example_jp_html(node: Any) -> str:
     """Example sentence in HTML: without furigana, keyword highlighted."""
     import html as _html
@@ -158,7 +209,7 @@ def _example_jp_html(node: Any) -> str:
         if node.get("tag") in ("rt", "rp"):
             return ""
         inner = _example_jp_html(node.get("content"))
-        if (node.get("data") or {}).get("content") == "example-keyword":
+        if _kind(node) == "example-keyword":
             return f"<span class='kw'>{inner}</span>"
         return inner
     return ""
@@ -171,18 +222,17 @@ def _find_examples(node: Any, out: list[Example]) -> None:
         return
     if not isinstance(node, dict):
         return
-    if (node.get("data") or {}).get("content") == "example-sentence":
+    if _kind(node) == "example-sentence":
         jp, en = "", ""
         parts = node.get("content")
         for part in parts if isinstance(parts, list) else [parts]:
-            kind = ((part or {}).get("data") or {}).get("content") if isinstance(part, dict) else None
+            kind = _kind(part)
             if kind == "example-sentence-a":
                 jp = _example_jp_html(part.get("content"))
             elif kind == "example-sentence-b":
                 content = part.get("content")
                 items = content if isinstance(content, list) else [content]
-                en = "".join(flatten(c) for c in items
-                             if not (isinstance(c, dict) and (c.get("data") or {}).get("content") == "attribution-footnote"))
+                en = "".join(flatten(c) for c in items if _kind(c) != "attribution-footnote")
         if jp:
             out.append(Example(jp, en.strip()))
         return
@@ -237,8 +287,7 @@ def _walk(node: Any, ctx: _Ctx) -> None:
     if node.get("type") == "structured-content":
         _walk(node.get("content"), ctx)
         return
-    data = node.get("data") or {}
-    kind = data.get("content")
+    data, kind = _data(node), _kind(node)
     if kind == "glossary":
         (ctx.sense or ctx.new_sense()).glosses.extend(_list_items(node))
         return

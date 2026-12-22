@@ -28,6 +28,13 @@ def around_rect(point: tuple[int, int], fraction: float, monitor: Rect) -> Rect:
     return l, t, w, h
 
 
+def common_part(a: Rect, b: Rect, smallest: tuple[int, int] = (1, 1)) -> Optional[Rect]:
+    """Area common to both, or None if it is smaller than `smallest`."""
+    l, t = max(a[0], b[0]), max(a[1], b[1])
+    r, bottom = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
+    return (l, t, r - l, bottom - t) if r - l >= smallest[0] and bottom - t >= smallest[1] else None
+
+
 def choose_capture_rect(mode: str, monitor: Rect, window: Optional[Rect], region: Optional[Rect],
                         around: Optional[Rect] = None) -> Rect:
     """Area to read for the mode: fixed area, window under the mouse (limited to the screen), area around the
@@ -37,11 +44,7 @@ def choose_capture_rect(mode: str, monitor: Rect, window: Optional[Rect], region
     if mode == "around" and around:
         return around
     if mode == "window" and window:
-        l, t = max(window[0], monitor[0]), max(window[1], monitor[1])
-        r = min(window[0] + window[2], monitor[0] + monitor[2])
-        b = min(window[1] + window[3], monitor[1] + monitor[3])
-        if r - l >= MIN_WINDOW[0] and b - t >= MIN_WINDOW[1]:
-            return l, t, r - l, b - t
+        return common_part(window, monitor, MIN_WINDOW) or monitor
     return monitor
 
 
@@ -64,4 +67,8 @@ def capture_screen(monitor: int = 1, region: Optional[tuple[int, int, int, int]]
             mon = sct.monitors[monitor]
         shot = sct.grab(mon)
     img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
+    asked = (mon["width"], mon["height"])
+    if any(abs(got - size) > max(2, size // 10) for got, size in zip(img.size, asked)):
+        # captured at the sharpness of another screen (Mac): one pixel of the image must stay one pixel of the area
+        img = img.resize(asked, Image.Resampling.LANCZOS)
     return Capture(img, mon["left"], mon["top"])

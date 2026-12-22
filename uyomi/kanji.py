@@ -11,6 +11,7 @@ import html
 from dataclasses import dataclass
 from typing import Optional
 
+from .i18n import tr
 from .textutil import is_kanji, to_hiragana
 
 MAX_ON = 3        # on readings shown per kanji
@@ -222,6 +223,6 @@ def section_html(term: str, reading: str, entries: dict[str, dict]) -> str:
                     + (f"<br><span class='kmean'>{html.escape(meaning)}</span>" if meaning else "")
                     + "</td></tr>")
     whole = "".join(f"<div class='kwhole' style='margin-top:2px;'>{html.escape(t)} → {html.escape(s)}"
-                    " · reading of the whole word</div>" for t, s in split.whole)
-    return (f"<style>{CSS}</style>"
-            "<table cellspacing='0' cellpadding='1' style='margin-top:6px; margin-bottom:3px;'>" + "".join(rows) + "</table>" + whole)
+                    f" · {html.escape(tr('reading of the whole word'))}</div>" for t, s in split.whole)
+    return (f"<style>{CSS}</style><table cellspacing='0' cellpadding='1' style='margin-top:6px; margin-bottom:3px;'>"
+            + "".join(rows) + "</table>" + whole)

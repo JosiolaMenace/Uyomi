@@ -13,6 +13,7 @@ browser). Here: the bridge itself and the shared content of the description file
 """
 from __future__ import annotations
 
+import http.client
 import http.server
 import json
 import logging
@@ -157,7 +158,7 @@ def ask_previous_to_quit(port: int) -> None:
                                          headers={header: "quit"})
             urllib.request.urlopen(req, timeout=1.0).close()
             return
-        except OSError:
+        except (OSError, http.client.HTTPException):
             pass                              # no previous bridge, or another program: wait
 
 

@@ -2,21 +2,25 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
+import urllib.parse
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Optional
 
 from .i18n import N_
-from .native import CONFIG_DIR, DATA_DIR, LEGACY_CONFIG_DIR, LEGACY_DATA_DIR, LOG_DIR, physical_key
+from .native import (CONFIG_DIR, DATA_DIR, LEGACY_CONFIG_DIR, LEGACY_DATA_DIR, LOG_DIR, parse_hotkey,
+                     physical_key)
 from .platform_ui import IS_MAC, modifier_label
 from .yomitan import DEFAULT_URL
 LEGACY_CONFIG_DIRS = (Path.home() / ".config" / "ukiyomi",   # location until 2026-11-18
                       Path.home() / ".config" / "ocr_jpn")    # folder from before the name Ukiyomi
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 OWN_FORMAT, LEGACY_FORMATS = "uyomi", ("ukiyomi", "ocr_jpn")   # value of anki_format for our note type
+log = logging.getLogger(__name__)
 
 
 def move_folder(old: Path, new: Path) -> bool:
@@ -117,6 +121,21 @@ ALL_DECKS = "deck:*"                # already known words: the whole collection
 SHORTER_KEY, LONGER_KEY = physical_key("a"), physical_key("d")
 
 
+def valid_hotkey(spec: object) -> bool:
+    try:
+        parse_hotkey(spec)
+    except (AttributeError, ValueError):
+        return False
+    return True
+
+
+def typing_key(spec: str) -> bool:
+    """Key used for typing, alone or with Shift (S, Shift+S, Space…): as a shortcut that works at any time, it would no
+    longer reach any program. Function keys are fine."""
+    *mods, key = spec.split("+")
+    return set(mods) <= {"shift"} and not re.fullmatch(r"f\d+", key)
+
+
 def follow_lookup_key(spec: Optional[str], old: str, new: str) -> Optional[str]:
     """Card shortcut that follows the lookup key (it is already held while hovering): "shift+q"
     becomes "ctrl+q" when going from Shift to Ctrl, and "q" alone in plain hover (no key
@@ -165,6 +184,25 @@ def query_decks(query: str) -> Optional[list[str]]:
     return decks
 
 
+def _web_address(url: str) -> bool:
+    try:
+        parts = urllib.parse.urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname) and parts.port != 0
+    except ValueError:      # port that is not a number…
+        return False
+
+
+def _set_aside(path: Path, why: object) -> None:
+    """A settings file that cannot be read (a comma forgotten while editing it…) is copied next to it: the next save
+    replaces it with the default settings."""
+    copy = path.with_name(path.name + ".damaged")
+    log.warning("%s cannot be read (%s): default settings; the file is kept as %s", path.name, why, copy.name)
+    try:
+        shutil.copyfile(path, copy)
+    except OSError:
+        pass
+
+
 @dataclass
 class Settings:
     hotkey: str = "alt+s"               # read the screen (and read again if the overlay is already shown)
@@ -198,7 +236,8 @@ class Settings:
     backup_dictionary: str = NO_DICT    # backup line ("none": none; empty: a dictionary in the interface's language)
     close_on_click: bool = True         # a click outside the card closes the overlay
     # Windows, mouse on the overlay: this click also goes to the game, under the pointer; the wheel outside the
-    # highlighted word (or its card) goes to the game and closes the overlay. Unchecked: the click only closes, the wheel does nothing.
+    # highlighted word (or its card) goes to the game and closes the overlay. Unchecked: the click only closes, the
+    # wheel does nothing.
     layer_click_passes: bool = True
     layer_wheel_passes: bool = True
     scroll_closes: bool = True          # Mac: scrolling the page (trackpad, wheel) closes the overlay
@@ -213,6 +252,7 @@ class Settings:
     language: str = ""                  # interface language ("en", "fr"…; empty: the system's, English if
                                         # Uyomi does not speak it)
     setup_shown: bool = False           # setup check already offered at first start
+    pending_dictionaries: list[str] = field(default_factory=list)   # files still to install (Uyomi closed meanwhile)
     startup_notice: bool = True         # "Ready" notification at startup (errors are always reported)
     card_scale: int = 100               # text size of the card (%, see CARD_SCALES)
     card_theme: str = "dark"            # dark or light card (see CARD_THEMES)
@@ -231,17 +271,28 @@ class Settings:
                 migrate_config()
             except OSError:
                 pass
+        why: object = "not a list of settings"
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8-sig"))   # some editors add a mark at the start (BOM)
+        except OSError:
             return s
+        except ValueError as e:
+            data, why = None, e
         if not isinstance(data, dict):   # damaged or hand-edited file: default settings
+            _set_aside(path, why)
             return s
+        # unknown shortcut (file edited by hand, or from another system): the default one, rather than none at all
+        for name in ("hotkey", "region_hotkey", "anki_hotkey", "close_key", "shorter_hotkey", "longer_hotkey"):
+            disabled = name in ("shorter_hotkey", "longer_hotkey") and data.get(name) == ""
+            if name in data and not disabled and not valid_hotkey(data[name]):
+                del data[name]
         names = {f.name for f in fields(cls)}
         for k, v in data.items():
             # value of the wrong type (hand-edited file…): the default value, rather than a crash
             if k in names and (getattr(s, k) is None or type(v) is type(getattr(s, k))):
                 setattr(s, k, v)
+        if not _web_address(s.yomitan_url):
+            s.yomitan_url = DEFAULT_URL
         if s.region is not None and not (isinstance(s.region, list) and len(s.region) == 4
                                          and all(type(n) is int for n in s.region)):
             s.region = None
@@ -255,8 +306,11 @@ class Settings:
             s.text_change = "close"
         if s.click_reread_s not in CLICK_REREADS:
             s.click_reread_s = 0
-        if not isinstance(s.hover_delay_ms, int) or not 0 <= s.hover_delay_ms <= 2000:
+        if not 0 <= s.hover_delay_ms <= 2000:
             s.hover_delay_ms = cls.hover_delay_ms
+        if not 1 <= s.scan_length <= 100:
+            s.scan_length = cls.scan_length
+        s.pending_dictionaries = [name for name in s.pending_dictionaries if isinstance(name, str)]
         if s.lookup_key not in LOOKUP_KEYS:
             s.lookup_key = cls.lookup_key
         for name, key in (("shorter_hotkey", SHORTER_KEY), ("longer_hotkey", LONGER_KEY)):

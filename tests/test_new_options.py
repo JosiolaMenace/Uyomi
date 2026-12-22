@@ -98,7 +98,7 @@ def _app(text_change="reread"):
     app = App.__new__(App)
     app.s = Settings(text_change=text_change)
     app.overlay = FakeOverlay()
-    app.layer, app.active, app.busy, app._reading = None, True, True, True
+    app.layer, app.active, app.busy = None, True, True
     app.lookup_vk, app.sel_vk = None, None
     app._esc_registered = app._anki_registered = True
     app.req, app.cur_key, app.shown, app.sel = 0, None, None, None
@@ -123,7 +123,7 @@ def _page(chars):
 def test_auto_reread_is_quiet_and_stops_after_empty_reads():
     from PySide6.QtWidgets import QApplication
 
-    from uyomi.app import MAX_EMPTY_REREADS
+    from uyomi.app_reading import MAX_EMPTY_REREADS
     from uyomi.capture import Capture
     QApplication.instance() or QApplication([])
     app = _app()
@@ -133,7 +133,7 @@ def test_auto_reread_is_quiet_and_stops_after_empty_reads():
     assert app.overlay.banners == [None] and app.detector is not None    # no message for each line of dialogue
     assert app.watch.interval() == 400
     for i in range(MAX_EMPTY_REREADS):               # no more text: keep watching a little, then close
-        app.busy = app._reading = app._auto_read = True
+        app.busy = app._auto_read = True
         app._on_ocr_done(_page(""), Capture(Image.new("RGB", (800, 240), "white"), 0, 0))
     assert app.closed == [True] and app._empty_reads == MAX_EMPTY_REREADS
 
@@ -142,10 +142,12 @@ def test_text_change_closes_or_rereads():
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
     app = _app("close")
+    app.busy = False
     app.detector, app._selftest, app.cap_rect = object(), False, (0, 0, 800, 240)
     app._on_screen_checked(app.detector, True)
     assert app.closed == [True]
     app = _app("reread")
+    app.busy = False
     app.detector, app._selftest, app.cap_rect = object(), False, (0, 0, 800, 240)
     submitted = []
     app.ocr_pool = type("Pool", (), {"submit": lambda self, *a: submitted.append(a)})()
@@ -160,9 +162,9 @@ def test_text_change_closes_or_rereads():
 
 
 def test_hover_delay_only_in_simple_hover(monkeypatch):
-    from uyomi import app as app_module
+    from uyomi import app_mouse
     now = [100.0]
-    monkeypatch.setattr(app_module.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(app_mouse.time, "monotonic", lambda: now[0])
     app = _app()
     app.s.hover_delay_ms = 200
     assert app._hover_wait("a")                        # the mouse has just arrived

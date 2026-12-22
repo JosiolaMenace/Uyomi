@@ -104,7 +104,7 @@ def cmd_run(args) -> None:
 
 
 def cmd_demo(args) -> None:
-    from .app import render_demo
+    from .app_demo import render_demo
     points = [tuple(float(v) for v in a.split(",")) for a in args.at]
     for out in render_demo(args.image, points, args.out, show_boxes=args.boxes):
         print("Rendered:", out)
@@ -117,13 +117,17 @@ def cmd_bridge(args) -> None:
 
 def cmd_dict(args) -> None:
     """Built-in dictionary (offline mode): list, import, look up a text."""
-    import time
+    from .dictionary import DictionaryImportError
     from .source import local_dictionary
     from .yomitan import YomitanError, inflection_rules, summarize
     d = local_dictionary(args.db)
     for path in args.imports or []:
         t = time.perf_counter()
-        info = d.store.import_zip(path, progress=lambda i, n: print(f"\r  {path}: {i}/{n}", end="", flush=True))
+        try:
+            info = d.store.import_zip(path, progress=lambda i, n: print(f"\r  {path}: {i}/{n}", end="", flush=True))
+        except DictionaryImportError as e:
+            print(f"  {path}: not imported ({e})")
+            continue
         print(f"\r  {info.title}: {info.terms} terms, {info.meta} frequencies, {info.kanji} kanji "
               f"({time.perf_counter() - t:.0f} s)")
     for title in args.remove or []:
