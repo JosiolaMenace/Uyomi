@@ -190,7 +190,7 @@ def test_card_shows_anki_button_and_status():
     present = card_html([entry], anki_status="present", anki_button_shown=True)
     assert "✓" in present and ADD_LINK not in present
     assert "Anki injoignable" in card_html([entry], anki_status="error", anki_message="Anki injoignable")
-    assert "not added again" in card_html([entry], anki_status="duplicate")
+    assert "pas ajouté une seconde fois" in card_html([entry], anki_status="duplicate")
 
 
 def test_browse_opens_the_notes_in_anki_and_selects_the_first_card(fake_ankiconnect):
@@ -212,7 +212,7 @@ class CardOverlay:
 
 
 def test_open_button_only_when_the_word_is_already_in_anki():
-    from uyomi.app import apply_lookup
+    from uyomi.app_card import apply_lookup
     from uyomi.card import OPEN_LINK
     b = block_of("食べる")
     hit = type("Hit", (), {"char": b.chars[0], "block": b, "offset": 0})()
@@ -225,12 +225,12 @@ def test_open_button_only_when_the_word_is_already_in_anki():
         return ov.card
     assert OPEN_LINK in card(AnkiResult("present", source="Genki Decks", note_ids=[7]))
     assert OPEN_LINK in card(AnkiResult("added", note_ids=[8]))
-    assert OPEN_LINK in card(AnkiResult("duplicate", forceable=True, note_ids=[7]))   # ＋ then ↗ below
+    assert OPEN_LINK in card(AnkiResult("duplicate", forceable=True, note_ids=[7]))   # ↗ then ＋
     assert OPEN_LINK not in card(AnkiResult("present"))                               # note not found
     assert OPEN_LINK not in card(AnkiResult("adding", note_ids=[7]))
     assert OPEN_LINK not in card(None)
     shown = card(AnkiResult("present", note_ids=[7]))
-    assert shown.index("✓") < shown.index(OPEN_LINK)                                   # below the ✓
+    assert shown.index(OPEN_LINK) < shown.index("✓")                  # ✓ stays where ＋ was: a double click is harmless
 
 
 class SyncPool:
@@ -251,7 +251,9 @@ class OpenAdder:
 
 def make_app(adder, anki):
     """App reduced to what the ↗ button uses (no shortcuts, icon or capture)."""
-    from uyomi.app import App, Bridge, Shown
+    from uyomi.app import App
+    from uyomi.app_base import Bridge
+    from uyomi.app_card import Shown
     b = block_of("食べる")
     hit = type("Hit", (), {"char": b.chars[0], "block": b, "offset": 0})()
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}], "definitions": []}

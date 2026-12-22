@@ -357,6 +357,37 @@ def test_kanji_with_furigana_are_read_again_with_two_characters_around():
     assert ocr._ruby_windows(words, gray, ocr._body(line, gray)) == [(2, 7)]
 
 
+def test_what_fails_while_reading_again_leaves_the_first_reading():
+    """The kanji under furigana are cut out of the image to be read again: on a line whose characters Live Text does
+    not give in order, that failed, and nothing at all was read on the screen."""
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    from uyomi.engines import RawWord
+    from uyomi.model import Box
+    text = "日本人の主食はお米です"
+    gray, centres = typeset([(text, 36, 40)])
+    gray = gray.copy()
+    gray[148:160, int(centres[4]) - 16:int(centres[5]) + 16] = 0          # しゅしょく below 主食
+    words = [RawWord(ch, Box(c, 128, 40, 60)) for ch, c in zip(text, centres)]
+    asked = []
+
+    class Engine(ocr.LiveTextEngine):
+        def __init__(self, words):
+            self._warm, self._reader, self.words = SimpleNamespace(ident=1, join=lambda: None), None, words
+
+        def _live(self, image):
+            return [("".join(w.text for w in self.words), Box(320, 128, 440, 60), self.words)]
+
+        def _ask(self, image):
+            asked.append(image.size)
+            raise RuntimeError("no answer")
+    image = Image.fromarray(gray).convert("RGB")
+    assert [line.text for line in Engine(words[::-1]).recognize(image)] == [text[::-1]] and not asked
+    assert [line.text for line in Engine(words).recognize(image)] == [text] and len(asked) == 1
+
+
 def test_live_text_line_after_a_smaller_speaker_name():
     """「マイク：」 set smaller than what is said, at another pitch: what is said keeps its own pitch (the name's
     was forced on it)."""
@@ -1113,13 +1144,14 @@ def test_wheel_watching_gives_the_wheel_back_when_the_interface_hangs():
 
 def test_the_wheel_means_the_word_only_after_resting_on_it_or_its_card(monkeypatch):
     """Not on a word merely passed over, nor right after moving: scrolling then closes the overlay."""
-    import uyomi.app as app_module
-    from uyomi.app import WHEEL_DWELL_S, App
+    from uyomi import app_mouse
+    from uyomi.app import App
+    from uyomi.app_mouse import WHEEL_DWELL_S
     from uyomi.config import Settings
     from uyomi.model import Box, Char
     assert Settings().wheel_adjust is False                      # an option on a Mac, off by default
     clock = [100.0]
-    monkeypatch.setattr(app_module.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(app_mouse.time, "monotonic", lambda: clock[0])
     app = App.__new__(App)
     app.s, app.scroll_watch = Settings(wheel_adjust=True), keys.ScrollWatcher(lambda: None)
     word = [Char("読", Box(100, 50, 20, 20)), Char("む", Box(120, 50, 20, 20))]    # 90..130 × 40..60

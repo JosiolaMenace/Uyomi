@@ -8,18 +8,19 @@ import copy
 import webbrowser
 from typing import Optional
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
-                               QGroupBox, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QListWidgetItem, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
+                               QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QScrollArea, QSlider, QTabWidget, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from .config import (AROUND_SIZES, AUTO_DICT, CAPTURE_MODES, CARD_OPACITIES, CARD_SCALES, CARD_SENSES, CARD_THEMES,
                      CARD_WIDTHS, CURSOR_RETURNS, CLICK_REREADS, DICTIONARY_SOURCES, HOVER_DELAYS, LOOKUP_KEYS,
                      NO_DICT, SELECT_KEYS, SHORTER_KEY, TEXT_CHANGES, Settings, decks_query, follow_lookup_key,
-                     query_decks)
+                     query_decks, typing_key)
 from . import HOME_PAGE
+from .dialogs import TITLE_BAR, Hint, ScrollingPage
 from .i18n import AUTO_LANGUAGE, LANGUAGE_NAMES, available_languages, tr
 from .native import MouseLayer, ScrollWatcher, qt_to_spec
 from .platform_ui import IS_MAC, key_label
@@ -105,38 +106,6 @@ PREVIEW_ENTRY = {"headwords": [{"term": "食べる", "reading": "たべる", "so
 PREVIEW_BACKDROP = ("「ねえ、まだ何も食べなかったの？」", "「うん……お腹すいたなあ」")
 
 
-def _hint(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
-    label.setStyleSheet("color: gray;")
-    return label
-
-
-class ScrollingPage(QScrollArea):
-    """A tab taller than small screens: shown whole when there is room, with a scrollbar otherwise."""
-
-    def __init__(self, page: QWidget) -> None:
-        super().__init__()
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setWidget(page)
-        page.setAutoFillBackground(False)
-        self.viewport().setAutoFillBackground(False)
-        self.setMinimumWidth(page.minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width())
-        for w in page.findChildren(QComboBox) + page.findChildren(QSlider):
-            w.installEventFilter(self)
-
-    def sizeHint(self):  # noqa: N802
-        return self.widget().sizeHint()
-
-    def eventFilter(self, obj, event) -> bool:  # noqa: N802
-        if event.type() == QEvent.Type.Wheel and isinstance(obj, (QComboBox, QSlider)):
-            event.ignore()   # the wheel scrolls the page, it does not change a setting on the way
-            return True
-        return super().eventFilter(obj, event)
-
-
 class SettingsDialog(QDialog):
     applied = Signal()   # "Apply": the settings of the window are taken, the window stays open
     # Settings changed by this window: only those are taken when it is confirmed (not the chosen fixed area,
@@ -152,15 +121,17 @@ class SettingsDialog(QDialog):
 
     def __init__(self, settings: Settings, autostart: bool, anki_formats: Optional[list[str]] = None,
                  anki_decks: Optional[list[str]] = None, dictionaries: Optional[list[str]] = None,
-                 parent=None, local=None) -> None:
+                 parent=None, local=None, loading: bool = False) -> None:
         """`local`: the built-in dictionary (LocalDictionary) whose list the Dictionaries tab manages; by
-        default, the one in the settings folder."""
+        default, the one in the settings folder. `loading`: the lists of Anki and Yomitan are still being asked
+        for, see set_lists()."""
         super().__init__(parent)
         self.setWindowTitle(tr("Uyomi — Settings"))
         self.setMinimumWidth(620)
         self._s = copy.deepcopy(settings)
-        self._local = local
+        self._local, self._loading = local, loading
         self._lists = (anki_formats or [], anki_decks or [], dictionaries or [])
+        self._lists_source = settings.dictionary_source   # where the last of these lists comes from
         self.dictionaries_changed = False   # import, removal…: the application re-reads the list and forgets its results
         self.tabs = QTabWidget()
         self._build_tabs(self._s, autostart)
@@ -186,19 +157,20 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.tabs)
         layout.addWidget(buttons)
         screen = QGuiApplication.screenAt(QCursor.pos()) or self.screen()
-        room = screen.availableGeometry().height() - 48   # title bar
+        room = screen.availableGeometry().height() - TITLE_BAR
         self.resize(self.sizeHint().width(), min(self.sizeHint().height(), room))
 
     def _build_tabs(self, settings: Settings, autostart: bool) -> None:
         """The tabs, filled from `settings`: once when the window opens, again on "Restore defaults"."""
         anki_formats, anki_decks, dictionaries = self._lists
         tabs = self.tabs
-        tabs.addTab(self._general_tab(settings, autostart), tr("General"))
-        tabs.addTab(self._reading_tab(settings), tr("Reading"))
-        tabs.addTab(self._card_tab(settings), tr("Card"))
-        tabs.addTab(self._dictionary_tab(settings, dictionaries), tr("Dictionaries"))
-        tabs.addTab(self._controls_tab(settings), tr("Keys and mouse"))
-        tabs.addTab(self._anki_tab(settings, anki_formats, anki_decks), "Anki")
+        for page, title in ((self._general_tab(settings, autostart), tr("General")),
+                            (self._reading_tab(settings), tr("Reading")),
+                            (self._card_tab(settings), tr("Card")),
+                            (self._dictionary_tab(settings, dictionaries), tr("Dictionaries")),
+                            (self._controls_tab(settings), tr("Keys and mouse")),
+                            (self._anki_tab(settings, anki_formats, anki_decks), "Anki")):
+            tabs.addTab(ScrollingPage(page), title)
         self._lookup_prev = settings.lookup_key
         self.lookup.currentIndexChanged.connect(self._on_lookup_changed)
         self.mouse_layer.toggled.connect(self._sync_enabled)   # irrelevant without the mouse layer
@@ -206,6 +178,7 @@ class SettingsDialog(QDialog):
         self.mode.currentIndexChanged.connect(self._sync_enabled)
         self.anki_format.currentIndexChanged.connect(self._sync_enabled)
         self.source.currentIndexChanged.connect(self._sync_enabled)
+        self.source.currentIndexChanged.connect(lambda _i: self._offer_dictionaries(self._source_dictionaries()))
         self._sync_enabled()
 
     def _restore_defaults(self) -> None:
@@ -227,6 +200,51 @@ class SettingsDialog(QDialog):
             page.deleteLater()
         self._build_tabs(fresh, autostart)
         self.tabs.setCurrentIndex(shown)
+
+    def set_lists(self, anki_formats: list[str], anki_decks: list[str], dictionaries: list[str]) -> None:
+        """What Anki and Yomitan answered, once the window is already open: the choices made in it stay."""
+        self._lists, self._loading = (anki_formats, anki_decks, dictionaries), False
+        for n in anki_formats:
+            if n and self.anki_format.findData(n) < 0:
+                self.anki_format.addItem(tr("Yomitan card model “{name}”").format(name=n), n)
+        deck = self.anki_deck.currentText()
+        for d in anki_decks:
+            if self.anki_deck.findData(d) < 0:
+                self.anki_deck.addItem(d, d)
+        self.anki_deck.setEditText(deck)
+        self._anki_open = bool(anki_decks)
+        old = self.known_decks
+        self.known_decks = self._deck_tree(anki_decks, old.checked_decks())
+        self._known_form.replaceWidget(old, self.known_decks)
+        old.deleteLater()
+        self._on_known_changed()
+        self._offer_dictionaries(self._source_dictionaries())
+
+    def dictionaries_installed(self, backup: str) -> None:
+        """A background install ended while the window is open: the list shows it. `backup`: the second language it
+        brought, taken here too, otherwise OK would undo it."""
+        untouched = self.backup_dict.currentData() == self._s.backup_dictionary
+        self._fill_dictionaries()
+        self._refresh_card_dictionaries()
+        if untouched and self.backup_dict.findData(backup) >= 0:
+            self.backup_dict.setCurrentIndex(self.backup_dict.findData(backup))
+            self._s.backup_dictionary = backup
+
+    def show_changes(self, settings: Settings) -> None:
+        """Something was chosen in the icon's menu, or a fixed area drawn, while the window is open: shown here too,
+        otherwise OK would undo it."""
+        s = self._s
+        for name, box in (("capture_mode", self.mode), ("lookup_key", self.lookup),
+                          ("cursor_return", self.cursor_return)):
+            if getattr(settings, name) != getattr(s, name):
+                setattr(s, name, getattr(settings, name))
+                box.setCurrentIndex(box.findData(getattr(s, name)))
+        if settings.mouse_layer != s.mouse_layer:
+            s.mouse_layer = settings.mouse_layer
+            self.mouse_layer.setChecked(s.mouse_layer)
+        if settings.region != s.region:
+            s.region = copy.copy(settings.region)
+            self.region_label.setText(region_text(s.region))
 
     # ------------------------------------------------------------ tabs
     def _reading_tab(self, settings: Settings) -> QWidget:
@@ -251,7 +269,7 @@ class SettingsDialog(QDialog):
         self.select.setToolTip(tr("Hold the key at the start of the text, move the mouse to the end (without "
                                   "clicking), release: the text is copied."))
         self.hover_delay = QComboBox()
-        for ms in HOVER_DELAYS:
+        for ms in sorted({*HOVER_DELAYS, settings.hover_delay_ms}):   # another one, set by hand in the file: kept
             self.hover_delay.addItem(tr("None") if not ms else f"{ms} ms", ms)
         self.hover_delay.setCurrentIndex(max(self.hover_delay.findData(settings.hover_delay_ms), 0))
         self.hover_delay.setToolTip(tr("The card only appears once the mouse stops on the word: it no longer "
@@ -275,7 +293,8 @@ class SettingsDialog(QDialog):
 
         area = QFormLayout()
         area.addRow(tr("Area read by {key}:").format(key=key_label(settings.hotkey)), self.mode)
-        area.addRow(tr("Current fixed area:"), QLabel(region_text(settings.region)))
+        self.region_label = QLabel(region_text(settings.region))
+        area.addRow(tr("Current fixed area:"), self.region_label)
         area.addRow(tr("Size around the mouse:"), self.around)
         look = QFormLayout()
         look.addRow(tr("Key to hold to look up:"), self.lookup)
@@ -335,7 +354,7 @@ class SettingsDialog(QDialog):
                                        "of the word. Unchecked: elsewhere, the wheel does nothing."))
         self.layer_wheel.setChecked(settings.layer_wheel_passes)
         layer = QFormLayout(self.mouse_layer)
-        layer.addRow(_hint(tr("While you read, the game or program underneath no longer sees the mouse move.")))
+        layer.addRow(Hint(tr("While you read, the game or program underneath no longer sees the mouse move.")))
         layer.addRow(tr("After reading, the mouse goes back:"), self.cursor_return)
         if self._layer_passes():
             layer.addRow(self.layer_click)
@@ -344,7 +363,7 @@ class SettingsDialog(QDialog):
         groups = [*keys, self._group(tr("Click and wheel"), click_wheel)]
         if MouseLayer is not None:   # system without mouse layer: neither the option nor what depends on it
             groups.append(self.mouse_layer)
-        return ScrollingPage(self._page(*groups))
+        return self._page(*groups)
 
     def _general_tab(self, settings: Settings, autostart: bool) -> QWidget:
         self.autostart = QCheckBox(tr("Open Uyomi at login") if IS_MAC
@@ -364,7 +383,7 @@ class SettingsDialog(QDialog):
         lang = QFormLayout()
         lang.addRow(tr("Language (at next start):"), self.language)
         tips = QFormLayout()
-        tips.addRow(_hint(tr("Rest the mouse on a setting to see what it does. Help opens the guide; Restore "
+        tips.addRow(Hint(tr("Rest the mouse on a setting to see what it does. Help opens the guide; Restore "
                              "defaults undoes every change. Something does not work? The う icon › Setup check… "
                              "tests each piece and offers a button to fix it.")))
         return self._page(self._group(tr("Startup"), start), self._group(tr("Interface"), lang),
@@ -393,7 +412,7 @@ class SettingsDialog(QDialog):
         self.dict_up.clicked.connect(lambda: self._move_dictionary(-1))
         self.dict_down.clicked.connect(lambda: self._move_dictionary(1))
         self.dict_list.currentRowChanged.connect(lambda _row: self._sync_dict_buttons())
-        self.dict_status = _hint("")
+        self.dict_status = Hint("")
         buttons = QHBoxLayout()
         for b in (self.dict_recommended, self.dict_import, self.dict_remove, self.dict_up, self.dict_down):
             buttons.addWidget(b)
@@ -404,18 +423,18 @@ class SettingsDialog(QDialog):
         box.addWidget(self.dict_list)
         box.addLayout(buttons)
         box.addWidget(self.dict_status)
-        box.addWidget(_hint(tr("Import the .zip files of Yomitan dictionaries: Jitendex or JMdict (meanings), "
+        box.addWidget(Hint(tr("Import the .zip files of Yomitan dictionaries: Jitendex or JMdict (meanings), "
                                "JMdict French (second language), KANJIDIC (kanji readings), a frequency list "
                                "(BCCWJ, JPDB…), or a recommended dictionary in one click. They are stored on this "
                                "computer.")))
         form = QFormLayout()
         form.addRow(tr("Look words up with:"), self.source)
-        form.addRow(_hint(tr("Yomitan: the browser extension, which must stay open. Built-in: the dictionaries "
+        form.addRow(Hint(tr("Yomitan: the browser extension, which must stay open. Built-in: the dictionaries "
                              "imported below, without the browser (offline).")))
         self.source.currentIndexChanged.connect(lambda _i: self._sync_dict_buttons())
         self._fill_dictionaries()
-        return ScrollingPage(self._page(self._group(tr("Source of the words"), form), self.builtin_box,
-                                        self._card_dictionaries_group(settings, dictionaries)))
+        return self._page(self._group(tr("Source of the words"), form), self.builtin_box,
+                          self._card_dictionaries_group(settings, dictionaries))
 
     def _card_dictionaries_group(self, settings: Settings, dictionaries: list[str]) -> QGroupBox:
         """Which dictionary gives the card's meanings, and the optional line in a second language."""
@@ -424,25 +443,46 @@ class SettingsDialog(QDialog):
         self.backup_dict = QComboBox()
         self.backup_dict.addItem(tr("Automatic (a dictionary in the interface language)"), AUTO_DICT)
         self.backup_dict.addItem(tr("No second language line"), NO_DICT)
-        names = list(dictionaries)
-        for chosen in (settings.main_dictionary, settings.backup_dictionary):
-            if chosen not in (AUTO_DICT, NO_DICT) and chosen not in names:
-                names.append(chosen)   # chosen earlier, missing from the list (browser closed…)
-        for n in names:
-            self.main_dict.addItem(n, n)
-            self.backup_dict.addItem(n, n)
-        self.main_dict.setCurrentIndex(max(self.main_dict.findData(settings.main_dictionary), 0))
-        self.backup_dict.setCurrentIndex(max(self.backup_dict.findData(settings.backup_dictionary), 0))
-        missing = ("" if dictionaries else tr("No dictionary imported yet: see above.")
-                   if settings.dictionary_source == "builtin"
-                   else tr("Incomplete list: the browser (Yomitan API) is closed."))
+        self._fixed_choices = {self.main_dict: 1, self.backup_dict: 2}   # those above, before the dictionaries
+        self.card_dict_note = Hint("")
+        self._offer_dictionaries(self._source_dictionaries(), (settings.main_dictionary, settings.backup_dictionary))
         form = QFormLayout()
         form.addRow(tr("Dictionary for the meanings:"), self.main_dict)
         form.addRow(tr("Second language line:"), self.backup_dict)
-        form.addRow(_hint(tr("The card and the Anki cards created by Uyomi use these dictionaries; if the chosen "
-                             "dictionary does not know the word, the automatic choice takes over.") + " "
-                          + missing))
+        form.addRow(self.card_dict_note)
         return self._group(tr("On the card"), form)
+
+    def _source_dictionaries(self) -> list[str]:
+        """Dictionaries of meanings in the source chosen in this window."""
+        from .source import term_dictionary_names
+        source = self.source.currentData()
+        if source == self._lists_source:
+            return self._lists[2]
+        try:   # the other source: Yomitan's dictionaries are only known once it is in use
+            return (term_dictionary_names(self.local()) or []) if source == "builtin" else []
+        except Exception:  # noqa: BLE001 — unreadable database: said above the list
+            return []
+
+    def _offer_dictionaries(self, names: list[str], chosen: Optional[tuple[str, str]] = None,
+                            keep: Optional[set[str]] = None) -> None:
+        """Offers these dictionaries for the meanings and the second language. `chosen`: the choices (by default,
+        those shown); one that is not in the list stays (browser closed, dictionary turned off…), unless `keep` says
+        which ones may."""
+        for i, (combo, fixed) in enumerate(self._fixed_choices.items()):
+            current = chosen[i] if chosen else combo.currentData()
+            while combo.count() > fixed:
+                combo.removeItem(combo.count() - 1)
+            for n in dict.fromkeys(names):
+                combo.addItem(n, n)
+            if combo.findData(current) < 0 and (keep is None or current in keep):
+                combo.addItem(current, current)
+            combo.setCurrentIndex(max(combo.findData(current), 0))
+        missing = ("" if names or self._loading else tr("No dictionary imported yet: see above.")
+                   if self.source.currentData() == "builtin"
+                   else tr("Incomplete list: the browser (Yomitan API) is closed."))
+        self.card_dict_note.setText((tr(
+            "The card and the Anki cards created by Uyomi use these dictionaries; if the chosen dictionary does not "
+            "know the word, the automatic choice takes over.") + " " + missing).strip())
 
     def local(self):
         if self._local is None:
@@ -451,6 +491,9 @@ class SettingsDialog(QDialog):
         return self._local
 
     def _fill_dictionaries(self, select: Optional[str] = None) -> None:
+        nothing = (tr("No dictionary imported yet."), tr("Uyomi is installing dictionaries: they will appear here."))
+        if self.dict_status.text() in nothing:
+            self.dict_status.clear()
         self.dict_list.blockSignals(True)
         self.dict_list.clear()
         try:
@@ -460,9 +503,8 @@ class SettingsDialog(QDialog):
             self.dict_status.setText(tr("The built-in dictionary cannot be read: {error}").format(error=e))
         kinds = {"terms": tr("words"), "frequency": tr("frequency"), "kanji": tr("kanji"), "tags": tr("tags")}
         for info in infos:
-            count = info.terms or info.meta or info.kanji
-            item = QListWidgetItem(f"{info.title}   ({kinds[info.kind]}, {count:,})".replace(f"{count:,}",
-                                                                                         f"{count:,}".replace(",", " ")))
+            count = f"{info.terms or info.meta or info.kanji:,}".replace(",", "\u202f")
+            item = QListWidgetItem(f"{info.title}   ({kinds[info.kind]}, {count})")
             item.setData(Qt.ItemDataRole.UserRole, info.title)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if info.enabled else Qt.CheckState.Unchecked)
@@ -470,8 +512,8 @@ class SettingsDialog(QDialog):
             if info.title == select:
                 self.dict_list.setCurrentItem(item)
         self.dict_list.blockSignals(False)
-        if not infos and not self.dict_status.text():
-            self.dict_status.setText(tr("No dictionary imported yet."))
+        if not self.dict_status.text() and (not infos or self.local().installing):
+            self.dict_status.setText(nothing[self.local().installing])
         self._sync_dict_buttons()
 
     def _sync_dict_buttons(self) -> None:
@@ -504,9 +546,9 @@ class SettingsDialog(QDialog):
                 tr("Remove “{title}” from the built-in dictionary? You can import its .zip file again later.").format(
                     title=title)) != QMessageBox.StandardButton.Yes:
             return
-        self.local().store.remove(title)
+        from .dictionary_ui import remove_dialog
+        self.dict_status.setText(remove_dialog(self.local(), title, self))
         self.dictionaries_changed = True
-        self.dict_status.setText(tr("{title}: removed").format(title=title))
         self._fill_dictionaries()
         self._refresh_card_dictionaries()
 
@@ -516,30 +558,36 @@ class SettingsDialog(QDialog):
         if not 0 <= row + step < len(titles):
             return
         titles[row], titles[row + step] = titles[row + step], titles[row]
-        self.local().store.reorder(titles)
-        self.dictionaries_changed = True
+        self._change_list(lambda: self.local().store.reorder(titles))
         self._fill_dictionaries(select=titles[row + step])
         self._refresh_card_dictionaries()
 
     def _on_dict_checked(self, item: QListWidgetItem) -> None:
-        self.local().store.set_enabled(item.data(Qt.ItemDataRole.UserRole),
-                                       item.checkState() == Qt.CheckState.Checked)
-        self.dictionaries_changed = True
+        title, on = item.data(Qt.ItemDataRole.UserRole), item.checkState() == Qt.CheckState.Checked
+        self._change_list(lambda: self.local().store.set_enabled(title, on))
         self._refresh_card_dictionaries()
 
+    def _change_list(self, change) -> None:
+        """A change of the list, saved at once. Refused (full disk, database used by another program…): said."""
+        try:
+            change()
+        except Exception as e:  # noqa: BLE001
+            self.dict_status.setText(tr("The change could not be saved: {error}").format(error=e))
+            QTimer.singleShot(0, self._fill_dictionaries)   # back to what is really saved
+        self.dictionaries_changed = True
+
     def _refresh_card_dictionaries(self) -> None:
-        """Card tab: the imported dictionaries offered for meanings and the second language."""
+        """The dictionaries offered for the card follow the list above: added, removed, turned off."""
+        from .card import short_dict
         from .source import term_dictionary_names
         try:
             names = term_dictionary_names(self.local()) or []
+            imported = {short_dict(d.title) for d in self.local().dictionaries()}
         except Exception:  # noqa: BLE001
             return
-        for combo in (self.main_dict, self.backup_dict):
-            current = combo.currentData()
-            for n in names:
-                if combo.findData(n) < 0:
-                    combo.addItem(n, n)
-            combo.setCurrentIndex(max(combo.findData(current), 0))
+        if self._lists_source == "builtin":
+            self._lists = (*self._lists[:2], names)   # also for "Restore defaults"
+        self._offer_dictionaries(names, keep=imported)
 
     def _card_tab(self, settings: Settings) -> QWidget:
         self.kanji_always = QCheckBox(tr("Always show the readings of the word's kanji\n"
@@ -567,6 +615,7 @@ class SettingsDialog(QDialog):
         self.card_senses.setCurrentIndex(max(self.card_senses.findData(settings.card_senses), 0))
 
         looks = QFormLayout()
+        looks.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)   # Mac: sliders, not stubs
         looks.addRow(tr("Text size:"), scale_row)
         looks.addRow(tr("Width:"), width_row)
         looks.addRow(tr("Background opacity:"), opacity_row)
@@ -584,7 +633,7 @@ class SettingsDialog(QDialog):
         form.addRow(self.kanji_always)
         form.addRow(self.card_audio)
         form.addRow(self.frequency_details)
-        return ScrollingPage(self._page(self._group(tr("Appearance"), looks), self._group(tr("Content"), form)))
+        return self._page(self._group(tr("Appearance"), looks), self._group(tr("Content"), form))
 
     def _keys_groups(self, settings: Settings) -> list[QGroupBox]:
         """The shortcuts: those that work anywhere, then those taken only while a card is shown."""
@@ -597,14 +646,14 @@ class SettingsDialog(QDialog):
         screen = QFormLayout()
         screen.addRow(tr("Read the screen:"), self.read_key)
         screen.addRow(tr("Choose the fixed area:"), self.region_key)
-        screen.addRow(_hint(tr("To change a shortcut: click in its field, then press the keys you want. The "
+        screen.addRow(Hint(tr("To change a shortcut: click in its field, then press the keys you want. The "
                                "cross empties a field.")))
         form = QFormLayout()
         form.addRow(tr("Add the word to Anki:"), self.anki_key)
         form.addRow(tr("Shorten the word:"), self.shorter_key)
         form.addRow(tr("Lengthen the word:"), self.longer_key)
         keys = dict(shift_k=key_label(f"shift+{K}"), ctrl_k=key_label(f"ctrl+{K}"), ctrl=key_label("ctrl"), k=K)
-        form.addRow(_hint(tr("These keys work only while a card is shown, so they never get in the way. Shorten / "
+        form.addRow(Hint(tr("These keys work only while a card is shown, so they never get in the way. Shorten / "
                              "lengthen follow the key to hold to look up (Reading tab): {k} alone with no key, "
                              "{ctrl_k} if you look up with {ctrl}. Leave them empty if a game needs these "
                              "keys.").format(**keys)))
@@ -622,6 +671,7 @@ class SettingsDialog(QDialog):
         self.anki_format.setCurrentIndex(max(self.anki_format.findData(settings.anki_format), 0))
         self.anki_deck = QComboBox()
         self.anki_deck.setEditable(True)
+        self.anki_deck.setMinimumContentsLength(28)   # "Japanese::Vocab::Genki 1" in full
         self.anki_deck.addItem(tr("(deck of the Yomitan card model)"), "")
         for d in anki_decks:
             self.anki_deck.addItem(d, d)
@@ -632,9 +682,8 @@ class SettingsDialog(QDialog):
         self.anki_deck.setCurrentIndex(i)
         known = query_decks(settings.anki_known_query)
         self._custom_query = settings.anki_known_query if known is None else None   # lookup typed by hand
-        self.known_decks = DeckTree(anki_decks, known or [])
-        self.known_decks.itemChanged.connect(self._on_known_changed)
-        self.known_label = _hint("")
+        self.known_decks = self._deck_tree(anki_decks, known or [])
+        self.known_label = Hint("")
         self._on_known_changed()
         self.anki_dupes = QCheckBox(tr("Show on the card whether the word is already in Anki (all note types)"))
         self.anki_dupes.setChecked(settings.anki_check_duplicates)
@@ -648,12 +697,17 @@ class SettingsDialog(QDialog):
         adding.addRow(tr("Card model:"), self.anki_format)
         adding.addRow(tr("Deck to add to:"), self.anki_deck)
         adding.addRow(self.anki_audio)
-        known = QFormLayout()
+        known = self._known_form = QFormLayout()
         known.addRow(self.anki_dupes)
         known.addRow(QLabel(tr("Words already known: search these decks (subdecks included)")))
         known.addRow(self.known_decks)
         known.addRow(self.known_label)
         return self._page(self._group(tr("Adding words"), adding), self._group(tr("Already in Anki"), known))
+
+    def _deck_tree(self, decks: list[str], checked: list[str]) -> DeckTree:
+        tree = DeckTree(decks, checked)
+        tree.itemChanged.connect(self._on_known_changed)
+        return tree
 
     def _known_query(self) -> str:
         decks = self.known_decks.checked_decks()
@@ -665,7 +719,9 @@ class SettingsDialog(QDialog):
         q = self._known_query()
         text = (tr("No deck checked: the whole collection.") if q == "deck:*"
                 else tr("Anki search: {query}").format(query=q))
-        if self.known_decks.topLevelItemCount() == 0 or not self._anki_open:
+        if self._loading:
+            text += " " + tr("Asking Anki for your decks…")
+        elif self.known_decks.topLevelItemCount() == 0 or not self._anki_open:
             text += " " + tr("Anki is closed: open it to see all your decks.")
         self.known_label.setText(text)
 
@@ -709,8 +765,8 @@ class SettingsDialog(QDialog):
                 font = p.font()
                 font.setPixelSize(18)
                 p.setFont(font)
-                for i, line in enumerate(PREVIEW_BACKDROP * 6):
-                    p.drawText(14, 30 + i * 30, line)
+                for i in range(self.height() // 30 + 1):
+                    p.drawText(14, 30 + i * 30, PREVIEW_BACKDROP[i % len(PREVIEW_BACKDROP)])
                 p.end()
 
         self.preview_area = QScrollArea()
@@ -829,7 +885,8 @@ class SettingsDialog(QDialog):
         # shorten / lengthen may stay empty (disabled); the others are required
         shorter = "" if self.shorter_key.keySequence().isEmpty() else spec(self.shorter_key)
         longer = "" if self.longer_key.keySequence().isEmpty() else spec(self.longer_key)
-        if not all((read, region, anki)) or shorter is None or longer is None:
+        if (not all((read, region, anki)) or shorter is None or longer is None
+                or typing_key(read) or typing_key(region)):
             QMessageBox.warning(self, tr("Invalid shortcut"),
                                 tr("Choose a simple combination, for example {a} or {b}.").format(
                                     a=key_label("alt+s"), b=key_label("ctrl+alt+f1")))
@@ -849,7 +906,7 @@ class SettingsDialog(QDialog):
         s.wheel_adjust = self.wheel_adjust.isChecked()
         s.anki_format = self.anki_format.currentData() or "uyomi"
         deck = self.anki_deck.currentText().strip()
-        s.anki_deck = "" if not deck or deck.startswith("(") else deck
+        s.anki_deck = "" if deck == self.anki_deck.itemText(0) else deck   # the first choice: Yomitan's deck
         s.anki_check_duplicates = self.anki_dupes.isChecked()
         s.anki_audio = self.anki_audio.isChecked()
         s.anki_known_query = self._known_query()

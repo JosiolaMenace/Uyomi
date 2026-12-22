@@ -29,6 +29,7 @@ LANGUAGE_DICTS = {code: re.compile(pattern, re.I) for code, pattern in {
     "fr": r"french|français|francais|\(fr\)", "de": r"german|deutsch|\(de\)", "es": r"spanish|español|espanol|\(es\)",
     "it": r"italian|italiano|\(it\)", "pt": r"portuguese|português|portugues|\(pt\)", "nl": r"dutch|nederlands|\(nl\)",
     "ru": r"russian|русский|\(ru\)", "sv": r"swedish|svenska|\(sv\)", "hu": r"hungarian|magyar|\(hu\)",
+    "sl": r"slovenian|slovene|slovenščina|\(sl\)",
 }.items()}
 
 
@@ -67,6 +68,8 @@ def inflection_text(rules: list[str]) -> str:
 def dictionary_language(name: str) -> str:
     """Language code of a dictionary from its name ("fr"), empty if unknown."""
     return next((code for code, pattern in LANGUAGE_DICTS.items() if pattern.search(name or "")), "")
+
+
 JLPT_COLOR = "#7B4FC9"
 
 CSS = """
@@ -95,10 +98,11 @@ CSS = """
 LIGHT_TEXT = {
     "#FFFFFF": "#1A1A1A", "#ECECEC": "#222222", "#E6E6E6": "#2A2A2A", "#C9C9C9": "#3A3A3A",
     "#9CC7FF": "#1F5FBF", "#6FD1C1": "#13756A", "#A9B6C8": "#44556B", "#A8A8A8": "#5A5A5A",
-    "#9A9A9A": "#666666", "#8A8A8A": "#6B6B6B", "#5E5E5E": "#A3A3A3", "#7FD38A": "#1E7B34",
+    "#9A9A9A": "#666666", "#8A8A8A": "#6B6B6B", "#7A7A7A": "#707070", "#5E5E5E": "#A3A3A3", "#7FD38A": "#1E7B34",
     "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
 }
-_FONT_PX = re.compile(r"(font-size:\s*)([\d.]+)px")
+_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-left):\s*)([\d.]+)px")
+_CELL_WIDTH = re.compile(r"(<td\b[^>]*? width=')(\d+)(')")
 _ICON_TAG = re.compile(r"<img src='icon:[^>]*>")
 _ICON_SIZE = re.compile(r"((?:width|height)=')([\d.]+)'")
 _TEXT_COLOR = re.compile(r"(?<![\w-])(color:\s*)(#[0-9A-Fa-f]{6})")
@@ -108,7 +112,8 @@ def styled_card(card: str, scale: float = 1.0, theme: str = "dark") -> str:
     """Card at the size (`scale`: 1.15 = 115 %) and theme ("dark", "light") chosen in the settings:
     every size in pixels is multiplied, and in the light theme the text colors are replaced."""
     if scale != 1.0:
-        card = _FONT_PX.sub(lambda m: f"{m.group(1)}{float(m.group(2)) * scale:g}px", card)
+        card = _STYLE_PX.sub(lambda m: f"{m.group(1)}{float(m.group(2)) * scale:g}px", card)
+        card = _CELL_WIDTH.sub(lambda m: f"{m.group(1)}{round(int(m.group(2)) * scale)}{m.group(3)}", card)
         card = _ICON_TAG.sub(lambda t: _ICON_SIZE.sub(   # buttons: in whole pixels, drawn sharp at this size
             lambda m: f"{m.group(1)}{icon_size(scale)}'", t.group(0)), card)
     if theme == "light":
@@ -140,11 +145,8 @@ def commonness(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool
 
 
 def rank_color(rank: int) -> str:
-    if rank <= 5000:
-        return "#2E7D32"   # common
-    if rank <= 20000:
-        return "#9A6B00"   # less common
-    return "#5A5A5A"       # rare
+    """The rank itself (advanced setting) in the color of the badge that would sum it up."""
+    return COMMONNESS[commonness(rank)][2]
 
 
 def _badge(text: str, color: str) -> str:
@@ -248,7 +250,7 @@ def headword_html(term: str, links: bool) -> str:
 
 
 def open_button() -> str:
-    """↗ button under ＋ / ✓: opens in Anki the card that already contains the word."""
+    """↗ button left of ＋ / ✓: opens in Anki the card that already contains the word."""
     return icon_button(OPEN_LINK, "open", "↗")
 
 
@@ -267,9 +269,10 @@ def anki_line(status: Optional[str], message: str = "") -> str:
         return f"<div class='err' style='margin-top:6px;'>{html.escape(message)}</div>"
     if status == "duplicate":
         return (f"<div class='ankiwarn' style='margin-top:6px;'>"
-                f"{html.escape(message or 'already in Anki — not added again')}</div>")
+                f"{html.escape(message or tr('already in Anki — not added again'))}</div>")
     if status == "present" and message:
-        return f"<div class='ankiok' style='margin-top:6px;'>in Anki · {html.escape(message)}</div>"
+        where = tr("in Anki · {model}").format(model=message)
+        return f"<div class='ankiok' style='margin-top:6px;'>{html.escape(where)}</div>"
     return ""
 
 
@@ -306,7 +309,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         head += f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>"
     if reading and reading != term and main and main[0].usually_kana:
         # main meaning usually written in kana (JMdict "uk")
-        head += "&nbsp;&nbsp;<span class='uk'>usually kana</span>"
+        head += f"&nbsp;&nbsp;<span class='uk'>{html.escape(tr('usually kana'))}</span>"
     badges = []
     level = (jlpt or default_index()).entry_level(e)
     news = [t for t in word_tags(e) if t.lower().startswith("news")]
@@ -323,15 +326,15 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         if line is not None:
             _limit, label, color = COMMONNESS[line]
             badges.append(_badge(tr(label), color))
-    # right column: ▶ (listen) and ＋ / ✓ side by side, and below them ↗ (open in Anki) if the word is already there
-    side = audio_button() if audio_link else ""
+    # right column: ▶ (listen), ↗ (open in Anki) if the word is already there, and ＋ / ✓. The last one keeps its
+    # place when the word is added: a second click there must not fall on ↗
+    side = [audio_button()] if audio_link else []
     if anki_button_shown:
-        side += ("&nbsp;" if side else "") + anki_button(anki_status, anki_forceable)
-        if anki_open_shown:
-            side += f"<div style='margin-top:3px;'>{open_button()}</div>"
+        side += [open_button()] if anki_open_shown else []
+        side.append(anki_button(anki_status, anki_forceable))
     right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>"
     if side:  # small nested table: the buttons stay next to the badges
-        right += f"<td align='right' valign='top' style='padding-left:4px;'>{side}</td>"
+        right += f"<td align='right' valign='top' style='padding-left:4px;'>{'&nbsp;'.join(side)}</td>"
     parts.append("<table width='100%' cellspacing='0' cellpadding='0'><tr>"
                  f"<td valign='middle'>{head}</td>"
                  "<td align='right' valign='middle'><table cellspacing='0' cellpadding='0'><tr>"
@@ -350,7 +353,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         num = f"<span class='num'>{CIRCLED[i]}</span> " if len(main) > 1 else ""
         rows.append(f"<div class='sense' style='margin-top:3px;'>{num}{_gloss_line(s)}</div>")
     if len(main) > max_senses:
-        rows.append(f"<div class='more'>+ {len(main) - max_senses} more</div>")
+        rows.append(f"<div class='more'>{tr('+ {n} more').format(n=len(main) - max_senses)}</div>")
     parts.append("".join(rows))
 
     # 3. example
@@ -378,14 +381,16 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         ohw = (other.get("headwords") or [{}])[0]
         t, r = ohw.get("term", ""), ohw.get("reading", "")
         label = t if not r or r == t else f"{t} {r}"
-        if t and label not in (a for a, _ in alts) and t != term:
+        # the same spelling with another reading is another word (辛い: からい, つらい)
+        if t and label not in (a for a, _ in alts) and (t, r or t) != (term, reading or term):
             alts.append((label, i))
         if len(alts) >= MAX_ALTERNATIVES:
             break
     if alts:
         items = [(f"<a href='{ALT_LINK}{i}' style='color:#A9B6C8; text-decoration:none;'>{html.escape(label)}</a>"
                   if alt_links else html.escape(label)) for label, i in alts]
-        parts.append(f"<div class='alt' style='margin-top:6px;'>also&nbsp;&nbsp;{' · '.join(items)}</div>")
+        parts.append(f"<div class='alt' style='margin-top:6px;'>{html.escape(tr('also'))}&nbsp;&nbsp;"
+                     f"{' · '.join(items)}</div>")
     parts.append(anki_line(anki_status, anki_message))
     return "".join(parts)
 

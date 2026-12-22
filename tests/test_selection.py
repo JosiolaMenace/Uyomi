@@ -65,15 +65,16 @@ class Overlay:
 def app(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    import uyomi.app as appmod
+    from uyomi import app_mouse
+    from uyomi.app import App
     keys = {"alt": False, "other": False}
     masked = []
-    monkeypatch.setattr(appmod, "key_down", lambda vk: keys["alt"] if vk == appmod.VK["alt"] else False)
-    monkeypatch.setattr(appmod, "other_key_down", lambda: keys["other"])
-    monkeypatch.setattr(appmod, "mask_menu_key", lambda: masked.append(True))
-    a = appmod.App.__new__(appmod.App)
+    monkeypatch.setattr(app_mouse, "key_down", lambda vk: keys["alt"] if vk == app_mouse.VK["alt"] else False)
+    monkeypatch.setattr(app_mouse, "other_key_down", lambda: keys["other"])
+    monkeypatch.setattr(app_mouse, "mask_menu_key", lambda: masked.append(True))
+    a = App.__new__(App)
     a.page, a.overlay, a.active, a.shown, a.cur_key, a.req = make_page(), Overlay(), True, None, None, 0
-    a.sel_vk, a.sel, a._sel_press, a._sel_drawn = appmod.VK["alt"], None, None, None
+    a.sel_vk, a.sel, a._sel_press, a._sel_drawn = app_mouse.VK["alt"], None, None, None
     a._adjust_registered = False
     a.copied = []
     a._set_clipboard = a.copied.append

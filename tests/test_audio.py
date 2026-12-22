@@ -219,8 +219,9 @@ def test_card_shows_the_play_button_only_when_asked():
 def test_play_button_downloads_then_plays_or_says_why(monkeypatch):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    import uyomi.app as appmod
-    from uyomi.app import App, Shown
+    from uyomi import app_card
+    from uyomi.app import App
+    from uyomi.app_card import Shown
     from test_anki_model import ENTRY
 
     class Banner:
@@ -231,7 +232,7 @@ def test_play_button_downloads_then_plays_or_says_why(monkeypatch):
             self.texts.append(text)
 
     played = []
-    monkeypatch.setattr(appmod, "play_audio", lambda path: played.append(path) or True)
+    monkeypatch.setattr(app_card, "play_audio", lambda path: played.append(path) or True)
     a = App.__new__(App)
     a.active, a.overlay = True, Banner()
     a.shown = shown = Shown(None, None, "出来る", [ENTRY])

@@ -131,7 +131,7 @@ def window_rect_at(x: int, y: int) -> Optional[Rect]:
             continue                                   # our overlay or card
         if info.get(Quartz.kCGWindowLayer, 0) != 0:
             return None                                # menu bar, Dock, a floating panel…
-        return round(l * scale), round(t * scale), round(w * scale), round(h * scale)
+        return round(x - (px - l) * scale), round(y - (py - t) * scale), round(w * scale), round(h * scale)
     return None
 
 

@@ -68,6 +68,22 @@ EXAMPLE = {"tag": "div", "data": {"content": "extra-info"}, "content": {
             "You should eat more fruit.", {"tag": "span", "data": {"content": "attribution-footnote"}, "content": "[1]"}]}]}}
 
 
+@pytest.mark.parametrize("data", [None, "x", ["glossary"], 3, {"content": ["glossary"]}, {"content": {"a": 1}}])
+def test_a_definition_written_in_an_odd_way_does_not_lose_the_card(data):
+    """The whole card gave way to an error when one part of one definition was not described as Yomitan expects."""
+    odd = {"type": "structured-content", "content": [
+        {"tag": "div", "data": data, "content": "manger"}, None, 5,
+        {"tag": "span", "title": "noun", "data": data, "content": "nom"},
+        {"tag": "div", "data": {"content": "example-sentence"}, "content": [
+            {"tag": "div", "data": data, "content": "x"},
+            {"tag": "div", "data": {"content": "example-sentence-a"}, "content": {"data": data, "content": "食べる。"}},
+            {"tag": "div", "data": {"content": "example-sentence-b"}, "content": [{"data": data, "content": "I eat."}]}]}]}
+    entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
+             "definitions": [{"dictionary": "A", "entries": [odd]}, {"dictionary": "B", "entries": ["avaler"]}]}
+    html = card_html([entry])
+    assert "食べる" in html and "manger" in html
+
+
 def test_usually_kana_is_shown_when_the_main_sense_says_so():
     uk = {"type": "structured-content", "content": [
         {"tag": "span", "title": "Ichidan verb", "data": {"code": "v1"}, "content": "1-dan"},
@@ -79,9 +95,9 @@ def test_usually_kana_is_shown_when_the_main_sense_says_so():
     def entry(term, reading, content):
         return {"headwords": [{"term": term, "reading": reading}],
                 "definitions": [{"dictionary": "Jitendex.org", "entries": [content]}]}
-    assert "usually kana" in card_html([entry("出来る", "できる", uk)])
-    assert "usually kana" not in card_html([entry("できる", "できる", uk)])        # already written in kana
-    assert "usually kana" not in card_html([entry("食べる", "たべる", JITENDEX_LIKE)])
+    assert "surtout en kana" in card_html([entry("出来る", "できる", uk)])
+    assert "surtout en kana" not in card_html([entry("できる", "できる", uk)])        # already written in kana
+    assert "surtout en kana" not in card_html([entry("食べる", "たべる", JITENDEX_LIKE)])
 
 
 def test_examples_are_extracted_without_furigana():
@@ -221,7 +237,7 @@ def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
 def test_card_popup_measures_unfolded_card():
     from PySide6.QtWidgets import QApplication
 
-    from uyomi.app import KANJI_PLACEHOLDER
+    from uyomi.app_card import KANJI_PLACEHOLDER
     from uyomi.card import card_html
     from uyomi.overlay import CardPopup
     QApplication.instance() or QApplication([])
@@ -258,8 +274,8 @@ def test_popup_stays_out_of_the_taskbar():
     ov.span, ov.vertical = [object()], False
     r = ov.popup_rect()
     assert r.bottom() <= 500                          # above the word, not under the taskbar
-    ov._usable = None
-    assert ov.popup_rect().top() == 538               # whole screen: the card would fit below
+    ov._usable, ov.span = None, [object()]            # another word, whole screen: the card fits below
+    assert ov.popup_rect().top() == 538
 
 
 def test_room_below_is_measured_with_the_real_kanji_readings_when_known():
@@ -269,7 +285,7 @@ def test_room_below_is_measured_with_the_real_kanji_readings_when_known():
 
     from PySide6.QtWidgets import QApplication
 
-    from uyomi.app import apply_lookup
+    from uyomi.app_card import apply_lookup
     QApplication.instance() or QApplication([])
     seen = []
     overlay = SimpleNamespace(set_hover=lambda *a, unfolded=None: seen.append(unfolded))

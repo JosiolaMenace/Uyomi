@@ -64,10 +64,10 @@ def install_bridge(browsers=tuple(BROWSERS), folder: Optional[Path] = None, key_
 
 def refresh_bridge(folder: Optional[Path] = None, python: Optional[Path] = None) -> bool:
     """At launch: if the bridge is installed but its launcher starts another Python or app (project folder moved
-    or cloned elsewhere, .venv rebuilt, Uyomi.app moved or replaced by the sources), point it at this one. Otherwise the browser keeps starting the old
-    folder's bridge, an older version, while the setup check sees Yomitan answer and says all is well. Only the
-    launcher changes: the browsers' description files already point at it. Returns True if it was rewritten
-    (the bridge running now is replaced when the browser restarts)."""
+    or cloned elsewhere, .venv rebuilt, Uyomi.app moved or replaced by the sources), point it at this one.
+    Otherwise the browser keeps starting the old folder's bridge, an older version, while the setup check sees
+    Yomitan answer and says all is well. Only the launcher changes: the browsers' description files already point
+    at it. Returns True if it was rewritten (the bridge running now is replaced when the browser restarts)."""
     from ...runtime import bridge_command
     launcher = (folder or bridge.host_dir()) / LAUNCHER
     try:

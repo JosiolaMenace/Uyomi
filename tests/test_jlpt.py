@@ -30,6 +30,22 @@ def test_entry_level_uses_yomitan_sequences(tmp_path):
     assert idx.entry_level(entry) == 1
 
 
+def test_a_rarer_word_written_the_same_has_no_level(tmp_path):
+    (tmp_path / "n3.csv").write_text(HEADER + "1367010,にんき,人気,popularity\n", encoding="utf-8")
+    (tmp_path / "n1.csv").write_text(HEADER + "1676080,あきま,空間,vacancy\n", encoding="utf-8")
+    idx = JlptIndex(tmp_path)
+
+    def level(term, reading, seq, rank=None, score=0):
+        return idx.entry_level({"headwords": [{"term": term, "reading": reading}], "score": score,
+                                "definitions": [{"sequences": [seq]}],
+                                "frequencies": [{"dictionary": "BCCWJ", "frequency": rank}] if rank else []})
+    assert level("人気", "にんき", 1367010, 1200) == 3
+    assert level("人気", "ひとけ", 1367000, 36000) is None and level("人気", "ひとけ", 1367000) is None
+    # the list gives a wrong reading for this word: the usual one gets the level
+    assert level("空間", "くうかん", 1245450, 1353) == 1 and level("空間", "くうかん", 1245450, score=200) == 1
+    assert level("人気", "", 0) == 3 and level("人気", "人気", 0) == 3   # reading not known
+
+
 def test_badge_on_card_before_frequency(tmp_path):
     idx = make_index(tmp_path)
     entry = {"headwords": [{"term": "食べる", "reading": "たべる", "tags": [{"name": "news13k"}]}],

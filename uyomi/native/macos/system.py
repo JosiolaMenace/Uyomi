@@ -142,20 +142,32 @@ def displays() -> list[tuple[Rect, float]]:
     return out
 
 
+def _in_pixels(screens: Optional[list[tuple[Rect, float]]]) -> list[tuple[Rect, float, Rect]]:
+    """(screen in points, its scale, the same screen in physical pixels) for these displays(), or the current ones.
+
+    The size of a screen is in its own pixels, but every origin is multiplied by the largest scale: with a
+    Retina MacBook and an ordinary monitor beside it, origins multiplied by the scale of each screen would make the
+    two overlap, and the text read would be that of the wrong one."""
+    screens = screens if screens is not None else displays()
+    largest = max((s for _, s in screens), default=1.0)
+    return [((l, t, w, h), s, (round(l * largest), round(t * largest), round(w * s), round(h * s)))
+            for (l, t, w, h), s in screens]
+
+
 def to_physical(x: float, y: float, screens: Optional[list[tuple[Rect, float]]] = None) -> tuple[int, int]:
-    """Quartz point -> physical pixel (scale of the screen that contains it). `screens`: a displays() read
-    beforehand (the mouse hook converts every move, and asking macOS each time made the cursor lag)."""
-    for (l, t, w, h), s in screens if screens is not None else displays():
+    """Quartz point -> physical pixel that contains it. `screens`: a displays() read beforehand (the mouse hook
+    converts every move, and asking macOS each time made the cursor lag)."""
+    for (l, t, w, h), s, (left, top, _w, _h) in _in_pixels(screens):
         if l <= x < l + w and t <= y < t + h:
-            return round(x * s), round(y * s)
+            return left + int((x - l) * s), top + int((y - t) * s)
     return round(x), round(y)
 
 
 def to_points(x: float, y: float, screens: Optional[list[tuple[Rect, float]]] = None) -> tuple[float, float, float]:
     """Physical pixel -> (Quartz point x, y, scale of its screen); `screens` as in to_physical."""
-    for (l, t, w, h), s in screens if screens is not None else displays():
-        if l * s <= x < (l + w) * s and t * s <= y < (t + h) * s:
-            return x / s, y / s, s
+    for (l, t, _w, _h), s, (left, top, width, height) in _in_pixels(screens):
+        if left <= x < left + width and top <= y < top + height:
+            return l + (x - left) / s, t + (y - top) / s, s
     return float(x), float(y), 1.0
 
 
@@ -178,8 +190,7 @@ class ScreenCapture:
 
     @property
     def monitors(self) -> list[dict]:
-        mons = [{"left": round(l * s), "top": round(t * s), "width": round(w * s), "height": round(h * s)}
-                for (l, t, w, h), s in displays()]
+        mons = [{"left": l, "top": t, "width": w, "height": h} for _points, _s, (l, t, w, h) in _in_pixels(None)]
         left, top = min(m["left"] for m in mons), min(m["top"] for m in mons)
         right = max(m["left"] + m["width"] for m in mons)
         bottom = max(m["top"] + m["height"] for m in mons)
