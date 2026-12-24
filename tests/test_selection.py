@@ -67,10 +67,10 @@ def app(monkeypatch):
     QApplication.instance() or QApplication([])
     from uyomi import app_mouse
     from uyomi.app import App
-    keys = {"alt": False, "other": False}
+    keys = {"alt": False, "other": frozenset()}
     masked = []
     monkeypatch.setattr(app_mouse, "key_down", lambda vk: keys["alt"] if vk == app_mouse.VK["alt"] else False)
-    monkeypatch.setattr(app_mouse, "other_key_down", lambda: keys["other"])
+    monkeypatch.setattr(app_mouse, "other_keys_down", lambda: keys["other"])
     monkeypatch.setattr(app_mouse, "mask_menu_key", lambda: masked.append(True))
     a = App.__new__(App)
     a.page, a.overlay, a.active, a.shown, a.cur_key, a.req = make_page(), Overlay(), True, None, None, 0
@@ -82,8 +82,11 @@ def app(monkeypatch):
     return a
 
 
-def step(app, row, i, alt=True, other=False):
-    app.keys.update(alt=alt, other=other)
+TAB, STUCK = 0x30, 0x00   # any two key codes
+
+
+def step(app, row, i, alt=True, other=()):
+    app.keys.update(alt=alt, other=frozenset(other))
     return app._poll_selection(*at(row, i), on_card=False)
 
 
@@ -103,7 +106,7 @@ def test_alt_without_gliding_or_with_another_key_copies_nothing(app):
     assert app.copied == [] and app.masked == []
     step(app, 0, 1)
     step(app, 0, 6)                                         # selection visible…
-    step(app, 0, 6, other=True)                             # … then Tab / A / F4: cancelled
+    step(app, 0, 6, other={TAB})                             # … then Tab / A / F4: cancelled
     step(app, 0, 9)
     step(app, 0, 9, alt=False)
     assert app.copied == [] and app.overlay.span == []
@@ -119,3 +122,26 @@ def test_alt_still_held_from_the_read_shortcut_is_ignored(app):
     step(app, 0, 3)
     step(app, 0, 3, alt=False)
     assert app.copied == ["教室を出"]
+
+
+def test_a_key_the_system_believes_held_does_not_prevent_copying(app):
+    step(app, 0, 4, alt=False, other={STUCK})                 # its release was missed: held for ever
+    step(app, 0, 4, other={STUCK})
+    assert step(app, 0, 8, other={STUCK}) is True
+    assert step(app, 0, 8, alt=False, other={STUCK}) is True and len(app.copied) == 1
+
+
+def test_a_shortcut_still_cancels_the_selection_despite_a_stuck_key(app):
+    step(app, 0, 4, alt=False, other={STUCK})
+    step(app, 0, 4, other={STUCK})
+    assert step(app, 0, 8, other={STUCK}) is True
+    assert step(app, 0, 8, other={STUCK, TAB}) is False       # Alt+Tab
+    assert step(app, 0, 8, alt=False, other={STUCK}) is False and app.copied == []
+
+
+def test_a_key_released_then_pressed_again_during_the_selection_cancels_it(app):
+    step(app, 0, 4, alt=False, other={TAB})
+    step(app, 0, 4, other={TAB})
+    assert step(app, 0, 8) is True                            # released
+    assert step(app, 0, 8, other={TAB}) is False
+    assert step(app, 0, 8, alt=False) is False and app.copied == []

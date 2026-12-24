@@ -41,7 +41,7 @@ API = {
     "parse_hotkey": "input",          # "alt+s" -> platform data for a global shortcut; ValueError if invalid
     "qt_to_spec": "input",            # "Ctrl+Alt+S" (Qt key sequence text) -> "ctrl+alt+s", or None
     "key_down": "input",              # is this key held right now (wherever the focus is)?
-    "other_key_down": "input",        # is a key other than a modifier held (cancels an Alt+drag selection)?
+    "other_keys_down": "input",       # codes of the keys held, modifiers left out (they cancel an Alt+drag selection)
     "mask_menu_key": "input",         # releasing Alt must not open the menu bar of the app below
     "cursor_pos": "input",            # mouse position in physical pixels
     "window_rect_at": "input",        # frame of the app window under a point, or None

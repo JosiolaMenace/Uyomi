@@ -49,7 +49,7 @@ def test_shortcuts_use_qt_names_of_mac_keys():
 def test_held_keys_and_mouse_can_be_read():
     for name in ("lbutton", "shift", "alt", "ctrl", "esc", "s"):
         assert keys.key_down(keys.VK[name]) in (True, False)
-    assert keys.other_key_down() in (True, False)
+    assert keys.other_keys_down() <= set(keys.OTHER_KEYS)
 
 
 def test_global_shortcut_can_be_registered_and_released():

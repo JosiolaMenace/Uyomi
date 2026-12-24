@@ -101,8 +101,9 @@ OTHER_KEYS = sorted({*SPECIAL_KEYS.values(), *FUNCTION_KEYS, *DIGIT_KEYS.values(
                      *letter_keycodes().values()})
 
 
-def other_key_down() -> bool:
-    return any(Quartz.CGEventSourceKeyState(_STATE, code) for code in OTHER_KEYS)
+def other_keys_down() -> frozenset[int]:
+    """Keys held, modifiers left out. macOS can go on giving a key as held long after its release."""
+    return frozenset(code for code in OTHER_KEYS if Quartz.CGEventSourceKeyState(_STATE, code))
 
 
 def mask_menu_key() -> None:
