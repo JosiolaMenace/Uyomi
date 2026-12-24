@@ -35,6 +35,8 @@ sharpness, draw the fixed area again if it was on the second one.
   and an unknown shortcut in the settings file gives the usual one: Uyomi did not start with some of them. With ⌘
   (Ctrl) held to look up on an AZERTY keyboard, ⌘Q shortens the word: pressed just after the card had closed, it
   quit the game. It now stays with Uyomi while the overlay is shown.
+- **Copying with Alt held** works again when the system believes another key is still held: macOS can miss the release
+  of a key, and every selection was then given up, whatever the key chosen for it.
 - **Two screens on a Mac.** A MacBook and a monitor of another sharpness: the wrong part of the screen could be
   read, and the highlight was beside the words. When the screen of the fixed area is unplugged, Uyomi says so
   instead of reading elsewhere.

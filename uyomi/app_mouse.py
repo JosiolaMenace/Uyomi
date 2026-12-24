@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 
 from .app_base import HK_LONGER, HK_SHORTER
 from .i18n import tr
-from .native import VK, cursor_pos, key_down, mask_menu_key, other_key_down
+from .native import VK, cursor_pos, key_down, mask_menu_key, other_keys_down
 from .selection import Selection, pos_of, preview
 
 log = logging.getLogger("uyomi")
@@ -83,6 +83,8 @@ class MousePart:
         self._set_adjust_keys(False)
 
     # ------------------------------------------------------------ selection to copy text
+    _held_before: frozenset = frozenset()   # keys already held when the selection key was pressed
+
     def _poll_selection(self, x: int, y: int, on_card: bool) -> bool:
         """Selection key held: the selection goes from the starting character to the one under the mouse;
         on release, the text is copied. True while it is visible (no card meanwhile)."""
@@ -90,6 +92,7 @@ class MousePart:
             return False
         if not key_down(self.sel_vk):
             self._sel_press = None
+            self._held_before = other_keys_down()
             sel, self.sel = self.sel, None
             if sel is not None and sel.active:
                 self._finish_selection(sel)
@@ -99,7 +102,11 @@ class MousePart:
             self._sel_press = "fresh"
         if self._sel_press != "fresh":
             return False  # press started before the overlay (Alt+S) or selection cancelled: ignored until release
-        if other_key_down():  # Alt+Tab, Alt+A…: it was not a selection
+        # Alt+Tab, Alt+A…: it was not a selection. Only a key pressed after Alt counts: macOS can give a key as held
+        # for days (its release was missed), and nothing could be copied any more
+        held = other_keys_down()
+        self._held_before &= held   # released meanwhile: pressed again, it counts
+        if held - self._held_before:
             self._cancel_selection()
             return False
         pos = pos_of(self.page, self.page.hit(x, y))
