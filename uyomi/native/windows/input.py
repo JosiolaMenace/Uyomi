@@ -146,9 +146,9 @@ OTHER_KEYS = ([0x08, 0x09, 0x0D, 0x1B, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26,
 MENU_MASK_KEY = 0xE8   # key with no function (like AutoHotkey's "MenuMaskKey")
 
 
-def other_key_down() -> bool:
-    """True if a key other than a modifier is held down."""
-    return IS_WINDOWS and any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in OTHER_KEYS)
+def other_keys_down() -> frozenset[int]:
+    """Keys held down, modifiers left out."""
+    return frozenset(vk for vk in OTHER_KEYS if user32.GetAsyncKeyState(vk) & 0x8000) if IS_WINDOWS else frozenset()
 
 
 def mask_menu_key() -> None:
