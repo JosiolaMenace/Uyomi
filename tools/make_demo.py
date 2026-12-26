@@ -1,7 +1,7 @@
 """Demo without protected content: a game scene drawn here, with a public-domain text
 (Natsume Sōseki, "Botchan", 1906, Aozora Bunko) written in BIZ UDGothic (free font, SIL OFL), read by
-Uyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif and
-docs/screenshot.png for the README.
+Uyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif,
+docs/screenshot.png and docs/cards.png for the README.
 
     python tools/make_demo.py            (OCR engine and dictionaries imported into the built-in dictionary)
     UYOMI_DEMO_FONTS=folder python tools/make_demo.py      (BIZ UDGothic in that folder, when not installed)
@@ -32,7 +32,7 @@ SIZE = (1280, 720)
 FONT_DIRS = (Path("C:/Windows/Fonts"), Path.home() / "Library" / "Fonts", Path("/Library/Fonts"))
 if os.environ.get("UYOMI_DEMO_FONTS"):   # a folder with the BIZ UDGothic files (Google Fonts), without installing them
     FONT_DIRS = (Path(os.environ["UYOMI_DEMO_FONTS"]), *FONT_DIRS)
-# macOS without BIZ UDGothic (free on Google Fonts): Hiragino, for the tests; the published demo keeps BIZ UDGothic
+# macOS without BIZ UDGothic (free on Google Fonts): Hiragino, for the tests; for the published demo too
 MAC_FALLBACK = (Path("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"), Path("/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"))
 
 
@@ -118,6 +118,12 @@ def _glide(a: tuple[float, float], b: tuple[float, float], steps: int) -> list[t
     return out
 
 
+def _readings(words, term: str) -> dict[str, dict]:
+    """KANJIDIC entries of the word's kanji: the card puts the reading above each of them."""
+    from uyomi.kanji import kanji_chars
+    return {c: k for c in kanji_chars(term) for k in words.kanji_entries(c)[:1]}
+
+
 GLIDE_STEPS, GLIDE_MS = 12, 40     # path from one word to the next: about half a second
 CARD_MS = 2200                     # card shown
 
@@ -175,11 +181,62 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
         out += [(shot(at), GLIDE_MS) for at in _glide(pointer, target, GLIDE_STEPS)]
         out.append((shot(target), s.hover_delay_ms))         # stop on the word: the card comes after this delay
         hit = page.hit(char.cx, char.cy)
-        apply_lookup(ov, hit, words.term_entries(hit.text(s.scan_length)),
+        entries = words.term_entries(hit.text(s.scan_length))
+        apply_lookup(ov, hit, entries, kanji_measure=_readings(words, entries[0]["headwords"][0]["term"]),
                      dictionaries=(s.main_dictionary, s.backup_dictionary), audio=s.card_audio)
         out.append((shot(target), CARD_MS))
         pointer = target
     return out
+
+
+# docs/cards.png, by column: word, look of the card
+CARD_LOOKS = (((("約束", {}), "dark"), (("甘い", {"compact": True}), "light")),
+              ((("食べ物", {"frequency_details": True}), "light"), (("空気", {"compact": True}), "dark")))
+CARD_GAP = 28
+
+
+def cards_image():
+    """The card in its forms, on Uyomi's colors: dark, light with the exact frequencies, and compact (QImage)."""
+    from PySide6.QtCore import QPoint, QPointF, QRectF
+    from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
+    from uyomi.card import card_html
+    from uyomi.config import Settings
+    from uyomi.overlay import CardPopup
+    from uyomi.source import make_source
+    words, ratio = make_source(Settings(language="en")), 2
+    columns = []
+    for looks in CARD_LOOKS:
+        columns.append([])
+        for (word, look), theme in looks:
+            card = CardPopup(exclude_capture=False)
+            card.icon_ratio = float(ratio)
+            card.set_style(theme=theme)
+            card.set_card(card_html(words.term_entries(word), anki_button_shown=True, audio_link=True,
+                                    dictionaries=("", "none"), readings=_readings(words, word), **look))
+            columns[-1].append(card)
+    rows = [max(column[i].height() for column in columns) for i in range(2)]
+    widths = [max(card.width() for card in column) for column in columns]
+    width, height = sum(widths) + 3 * CARD_GAP, sum(rows) + 3 * CARD_GAP
+    img = QImage(width * ratio, height * ratio, QImage.Format.Format_ARGB32_Premultiplied)
+    img.setDevicePixelRatio(ratio)
+    img.fill(0)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    back = QLinearGradient(QPointF(0, 0), QPointF(width, height))
+    back.setColorAt(0, QColor(*_mix(CREAM, ORANGE, 0.35)))
+    back.setColorAt(1, QColor(*ORANGE))
+    p.setBrush(back)
+    p.setPen(QColor(0, 0, 0, 0))
+    p.drawRoundedRect(QRectF(0, 0, width, height), 24, 24)
+    x = CARD_GAP
+    for column, wide in zip(columns, widths):
+        y = CARD_GAP
+        for card, tall in zip(column, rows):
+            card.render(p, QPoint(x, y + (tall - card.height()) // 2), renderFlags=card.RenderFlag.DrawChildren)
+            y += tall + CARD_GAP
+        x += wide + CARD_GAP
+    p.end()
+    return img
 
 
 def save_gif(path: Path, shots: list[tuple[Image.Image, int]], width: int = 960) -> None:
@@ -203,7 +260,8 @@ def main() -> int:
     save_gif(docs / "demo.gif", shots)
     cards = [im for im, ms in shots if ms == CARD_MS]
     cards[0].save(docs / "screenshot.png", optimize=True)     # the card of the first word
-    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} KB), docs/screenshot.png")
+    cards_image().save(str(docs / "cards.png"))
+    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} KB), docs/screenshot.png, docs/cards.png")
     return 0
 
 

@@ -301,7 +301,8 @@ def _walk(node: Any, ctx: _Ctx) -> None:
         return
     if kind in _SKIP or node.get("tag") in ("rt", "rp", "img"):
         return
-    if node.get("tag") == "li" and "sense-number" in data:
+    # Jitendex: "sense-number" in older versions, only "sense" since (all the meanings of a word made a single one)
+    if node.get("tag") == "li" and ("sense-number" in data or kind == "sense"):
         ctx.new_sense()
         _walk(node.get("content"), ctx)
         ctx.sense = None

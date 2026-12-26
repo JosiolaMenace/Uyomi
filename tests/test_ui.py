@@ -109,7 +109,6 @@ def test_examples_are_extracted_without_furigana():
 
 
 def test_minimal_card_order_and_content():
-    from uyomi.card import rank_color
     content = {"type": "structured-content", "content": [{"tag": "li", "data": {"sense-number": "1"}, "content": [
         {"tag": "ul", "data": {"content": "glossary"}, "content": [{"tag": "li", "content": g} for g in
                                                                  ["to eat", "to dine", "to feed", "to munch"]]},
@@ -124,11 +123,12 @@ def test_minimal_card_order_and_content():
                              {"dictionary": "JMdict (French) [2025-03-17]", "entries": ["se <nourrir>"]}]}
     other = {"headwords": [{"term": "食", "reading": "しょく"}], "definitions": []}
     h = card_html([entry, other], frequency_details=True)
-    order = [h.index(x) for x in ["食べる", "news13k", "BCCWJ 199", "食べた ← passé", "to eat; to dine; to feed; …",
-                                  "You should eat more fruit.", "manger · se &lt;nourrir&gt;", "食 しょく"]]
+    order = [h.index(x) for x in ["べる</span>", "news13k", "BCCWJ&nbsp;<b>199</b>", "食べた ← passé",
+                                  "to eat; to dine; to feed; …", "You should eat more fruit.",
+                                  "manger · se &lt;nourrir&gt;", "icon:bar10"]]
+    assert "しょく" not in h                       # the other possible words are not on the card
     assert order == sorted(order)
     assert "[1]" not in h and "くだ" not in h  # neither source reference nor furigana in the example
-    assert rank_color(199) != rank_color(30000)
     assert short_dict("Jitendex.org [2025-03-04]") == "Jitendex.org"
 
 

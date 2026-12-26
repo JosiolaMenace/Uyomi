@@ -69,6 +69,6 @@ Uyomi.
 ## Images
 
 - **Icon** (`assets/`): the hiragana う on an orange tile, drawn for Uyomi (two strokes, no font).
-- **Demo** (`docs/demo.gif`, `docs/screenshot.png`, drawn by `tools/make_demo.py`): a scene made for Uyomi, with a
-  public-domain text (Natsume Sōseki, "Botchan", 1906) written in BIZ UDGothic (SIL Open Font License 1.1); the
+- **Demo** (`docs/demo.gif`, `docs/screenshot.png`, `docs/cards.png`, drawn by `tools/make_demo.py`): a scene made for Uyomi, with a
+  public-domain text (Natsume Sōseki, "Botchan", 1906); the
   cards show [Jitendex](https://jitendex.org/) (CC BY-SA 4.0) and a BCCWJ frequency list.

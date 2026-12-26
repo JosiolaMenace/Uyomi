@@ -1,7 +1,8 @@
 """Images of Uyomi's icon from the drawing assets/uyomi.svg, rendered by Qt (works on Windows and Mac alike).
 
     .venv/bin/python tools/render_icon.py          (Windows: .venv\\Scripts\\python.exe tools\\render_icon.py)
-    ->  assets/uyomi.ico (one sharp image per size, 16 to 256 px) and assets/uyomi_512.png
+    ->  assets/uyomi.ico (one sharp image per size, 16 to 256 px) and assets/uyomi_512.png,
+        and assets/ui: the check and the arrows of the settings (uyomi/look.py)
 
 The drawing has no text (the う is two strokes), so no font is needed.
 """
@@ -36,6 +37,26 @@ def render(renderer, size: int) -> bytes:
     return bytes(data.data())
 
 
+def ui_marks(folder: Path) -> None:
+    """The marks of the settings, in round strokes like the う, at the three sharpnesses Qt looks for (name@2x.png)."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
+    folder.mkdir(exist_ok=True)
+    check, arrow = ((3.5, 8.5), (6.7, 11.5), (12.5, 4.8)), ((3, 6), (8, 11), (13, 6))
+    for name, points, color in (("check", check, "#FFFFFF"), ("arrow-light", arrow, "#B8AA9D"),
+                                ("arrow-dark", arrow, "#6C5F57")):
+        for ratio in (1, 2, 3):
+            image = QImage(16 * ratio, 16 * ratio, QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(Qt.GlobalColor.transparent)
+            p = QPainter(image)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.scale(ratio, ratio)
+            p.setPen(QPen(QColor(color), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            p.drawPolyline(QPolygonF([QPointF(*xy) for xy in points]))
+            p.end()
+            image.save(str(folder / (name + (f"@{ratio}x" if ratio > 1 else "") + ".png")))
+
+
 def main() -> None:
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtSvg import QSvgRenderer
@@ -46,6 +67,7 @@ def main() -> None:
     BIG.write_bytes(render(renderer, 512))
     pngs = {s: render(renderer, s) for s in ICO_SIZES}
     ICO_FILE.write_bytes(ico_bytes(pngs))
+    ui_marks(ASSETS / "ui")
     print(f"{ICO_FILE} ({len(pngs)} sizes) and {BIG}")
 
 

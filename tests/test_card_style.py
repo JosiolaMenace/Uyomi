@@ -14,15 +14,14 @@ def test_text_size_scales_every_pixel_size_and_dark_theme_is_unchanged():
     card = card_html([ENTRY], anki_button_shown=True)
     assert styled_card(card) == card
     bigger = styled_card(card, 1.5)
-    assert "font-size: 33px" in bigger and "font-size: 22px" not in bigger        # word: 22 px -> 33 px
+    assert "font-size: 51px" in bigger and "font-size: 34px" not in bigger        # word: 34 px -> 51 px
     assert bigger.count("px") == card.count("px")
 
 
-def test_light_theme_darkens_text_but_keeps_light_text_on_colored_badges():
+def test_light_theme_darkens_every_text():
     card = card_html([ENTRY], anki_button_shown=True)
     light = styled_card(card, theme="light")
-    assert "color: #FFFFFF" not in light and "color: #1A1A1A" in light            # word in black on a light background
-    assert "color:#FEFEFE" in light and "background-color:" in light              # badge: white text kept
+    assert "color: #FFF4E6" not in light and "color: #2A211D" in light            # word in black on a light background
     text_colors = {c.upper() for c in re.findall(r"(?<![\w-])color:\s*(#[0-9A-Fa-f]{6})", light)}
     assert not text_colors & set(LIGHT_TEXT)                                       # no "dark" color left
 
@@ -38,39 +37,36 @@ def test_popup_follows_the_chosen_size_and_theme():
     popup.set_style(1.3, "light")
     popup.set_card(card)
     assert popup.width() == round(POPUP_WIDTH * 1.3) and popup.height() > small.height()
-    assert popup.theme == "light" and "#1A1A1A" in popup.view.toHtml().upper()
+    assert popup.theme == "light" and "#2A211D" in popup.view.toHtml().upper()
 
 
-def ink_box(img, back):
-    """Rectangle (left, top, right, bottom) of the symbol's pixels: neither transparent nor the frame's background."""
+def ink_box(img):
+    """Rectangle (left, top, right, bottom) of the symbol's pixels."""
     xs, ys = [], []
     for y in range(img.height()):
         for x in range(img.width()):
-            c = img.pixelColor(x, y)
-            if c.alpha() > 128 and abs(c.red() - back.red()) + abs(c.green() - back.green()) > 120:
+            if img.pixelColor(x, y).alpha() > 128:
                 xs.append(x)
                 ys.append(y)
     return min(xs), min(ys), max(xs), max(ys)
 
 
 def test_card_buttons_are_drawn_with_their_symbol_in_the_middle():
-    """Font symbols (▶ ＋ ↗) sat too high in their frame: the buttons are drawn."""
-    from PySide6.QtGui import QColor
-    from uyomi.overlay import ICON_BACK, card_icon
+    """Font symbols (▶ ＋ ↗) sat too high: the buttons are drawn."""
+    from uyomi.overlay import card_icon
     for ratio in (1.0, 2.0):
-        for name in ("add", "open", "play", "done", "busy"):
+        for name in ("add", "open", "play", "more", "done", "busy"):
             img = card_icon(name, 22, ratio)
             assert img.width() == img.height() == round(22 * ratio)          # sharp: one image pixel per screen pixel
-            back = ICON_BACK if name in ("add", "open", "play") else QColor(0, 0, 0)
-            left, top, right, bottom = ink_box(img, back)
+            left, top, right, bottom = ink_box(img)
             side = img.width() - 1
             assert abs(top - (side - bottom)) <= ratio                          # centered from top to bottom
             if name != "play":                                                   # ▶: slightly to the right, on purpose
                 assert abs(left - (side - right)) <= ratio
             else:
                 assert 0 <= left - (side - right) <= 3 * ratio
-    assert card_icon("add", 22, 1.0).pixelColor(11, 0) == ICON_BACK            # ▶ ＋ ↗: in a frame
-    assert card_icon("done", 22, 1.0).pixelColor(11, 0).alpha() == 0           # ✓ …: on the card's background
+    dark, light = (card_icon("add", 22, 1.0, theme).pixelColor(11, 11).lightness() for theme in ("dark", "light"))
+    assert dark > 200 and light < 60                                             # drawn on the card's background
 
 
 def test_card_buttons_follow_the_text_size_and_are_not_copied():

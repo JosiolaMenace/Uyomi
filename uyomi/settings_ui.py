@@ -8,7 +8,7 @@ import copy
 import webbrowser
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
                                QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QListWidgetItem, QMessageBox,
@@ -22,6 +22,7 @@ from .config import (AROUND_SIZES, AUTO_DICT, CAPTURE_MODES, CARD_OPACITIES, CAR
 from . import HOME_PAGE
 from .dialogs import TITLE_BAR, Hint, ScrollingPage
 from .i18n import AUTO_LANGUAGE, LANGUAGE_NAMES, available_languages, tr
+from .look import wear
 from .native import MouseLayer, ScrollWatcher, qt_to_spec
 from .platform_ui import IS_MAC, key_label
 
@@ -118,7 +119,7 @@ class SettingsDialog(QDialog):
               "click_reread_s",
               "layer_click_passes", "layer_wheel_passes",
               "language", "startup_notice", "card_scale", "card_theme", "card_width", "card_opacity", "card_senses",
-              "dictionary_source", "card_audio", "frequency_details", "rarity_gem")
+              "dictionary_source", "card_audio", "frequency_details", "card_compact")
 
     def __init__(self, settings: Settings, autostart: bool, anki_formats: Optional[list[str]] = None,
                  anki_decks: Optional[list[str]] = None, dictionaries: Optional[list[str]] = None,
@@ -129,6 +130,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("Uyomi — Settings"))
         self.setMinimumWidth(620)
+        wear(self)
         self._s = copy.deepcopy(settings)
         self._local, self._loading = local, loading
         self._lists = (anki_formats or [], anki_decks or [], dictionaries or [])
@@ -160,6 +162,11 @@ class SettingsDialog(QDialog):
         screen = QGuiApplication.screenAt(QCursor.pos()) or self.screen()
         room = screen.availableGeometry().height() - TITLE_BAR
         self.resize(self.sizeHint().width(), min(self.sizeHint().height(), room))
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        if event.type() == QEvent.Type.ThemeChange:   # light or dark mode of the system changed meanwhile
+            wear(self)
+        super().changeEvent(event)
 
     def _build_tabs(self, settings: Settings, autostart: bool) -> None:
         """The tabs, filled from `settings`: once when the window opens, again on "Restore defaults"."""
@@ -591,6 +598,10 @@ class SettingsDialog(QDialog):
         self._offer_dictionaries(names, keep=imported)
 
     def _card_tab(self, settings: Settings) -> QWidget:
+        self.card_compact = QCheckBox(tr("Compact card: one line, with the word, its reading and two translations"))
+        self.card_compact.setToolTip(tr("One translation for each of the two main meanings. A click on the word or on "
+                                        "⌄ shows the whole card."))
+        self.card_compact.setChecked(settings.card_compact)
         self.kanji_always = QCheckBox(tr("Always show the readings of the word's kanji\n"
                                          "(otherwise: click a kanji on the card)"))
         self.kanji_always.setChecked(settings.kanji_always)
@@ -599,13 +610,8 @@ class SettingsDialog(QDialog):
         self.card_audio.setChecked(settings.card_audio)
         self.frequency_details = QCheckBox(tr("Frequency details: JLPT level, newspaper tag and the frequency "
                                               "dictionary's rank"))
-        self.frequency_details.setToolTip(tr("Unchecked: one badge says how common the word is (very common, "
-                                             "common, uncommon, rare)."))
+        self.frequency_details.setToolTip(tr("The exact values, under the word. The bar that says how common the word is stays."))
         self.frequency_details.setChecked(settings.frequency_details)
-        self.rarity_gem = QCheckBox(tr("Rarity from 1 to 10: a gem that fills up"))
-        self.rarity_gem.setToolTip(tr("1: among the most common words; 10: very rare. It replaces the badge that says "
-                                      "how common the word is, or the rank in the frequency details."))
-        self.rarity_gem.setChecked(settings.rarity_gem)
         self.card_theme = QComboBox()
         for k, label in CARD_THEMES.items():
             self.card_theme.addItem(tr(label), k)
@@ -620,6 +626,7 @@ class SettingsDialog(QDialog):
         self.card_senses.setCurrentIndex(max(self.card_senses.findData(settings.card_senses), 0))
 
         looks = QFormLayout()
+        looks.addRow(self.card_compact)
         looks.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)   # Mac: sliders, not stubs
         looks.addRow(tr("Text size:"), scale_row)
         looks.addRow(tr("Width:"), width_row)
@@ -627,7 +634,7 @@ class SettingsDialog(QDialog):
         looks.addRow(tr("Meanings shown:"), self.card_senses)
         looks.addRow(tr("Theme:"), self.card_theme)
         self.card_reset = QPushButton(tr("Default appearance"))
-        self.card_reset.setToolTip(tr("Text size, width, opacity, meanings and theme as they were at first."))
+        self.card_reset.setToolTip(tr("Text size, width, opacity, meanings, theme and usual card as they were at first."))
         self.card_reset.clicked.connect(self._reset_card_looks)
         reset_row = QHBoxLayout()
         reset_row.addStretch(1)
@@ -637,8 +644,6 @@ class SettingsDialog(QDialog):
         form = QFormLayout()
         form.addRow(self.kanji_always)
         form.addRow(self.card_audio)
-        form.addRow(self.rarity_gem)
-        form.addRow(self._gem_scale())
         form.addRow(self.frequency_details)
         return self._page(self._group(tr("Appearance"), looks), self._group(tr("Content"), form))
 
@@ -755,26 +760,6 @@ class SettingsDialog(QDialog):
         box.addWidget(label)
         return slider, row
 
-    def _gem_scale(self) -> QLabel:
-        """The ten gems in a row, under their option: what the numbers mean, at a glance."""
-        from PySide6.QtGui import QPainter, QPixmap
-
-        from .card import RARITY_MAX
-        from .overlay import gem_icon
-        ratio, size, step = self.devicePixelRatioF(), 22, 27
-        theme = "dark" if self.palette().window().color().lightness() < 128 else "light"
-        row = QPixmap(round((step * (RARITY_MAX - 1) + size) * ratio), round(size * ratio))
-        row.fill(Qt.GlobalColor.transparent)
-        p = QPainter(row)
-        for i in range(RARITY_MAX):
-            p.drawImage(round(i * step * ratio), 0, gem_icon(i + 1, size, ratio, theme))
-        p.end()
-        row.setDevicePixelRatio(ratio)
-        label = QLabel()
-        label.setPixmap(row)
-        label.setContentsMargins(22, 0, 0, 4)   # under the text of the option
-        return label
-
     def _card_preview(self) -> QWidget:
         """Preview of the card, redrawn at each change of its appearance, over a game-like background
         (the opacity shows)."""
@@ -785,8 +770,8 @@ class SettingsDialog(QDialog):
                 from PySide6.QtGui import QColor, QLinearGradient, QPainter
                 p = QPainter(self)
                 g = QLinearGradient(0, 0, self.width(), self.height())
-                g.setColorAt(0, QColor(54, 98, 140))
-                g.setColorAt(1, QColor(176, 96, 74))
+                g.setColorAt(0, QColor(74, 82, 92))
+                g.setColorAt(1, QColor(196, 106, 80))
                 p.fillRect(self.rect(), g)
                 p.setPen(QColor(255, 255, 255, 150))
                 font = p.font()
@@ -806,7 +791,7 @@ class SettingsDialog(QDialog):
             slider.valueChanged.connect(lambda _v: self._update_preview())
         for combo in (self.card_senses, self.card_theme):
             combo.currentIndexChanged.connect(lambda _i: self._update_preview())
-        for box in (self.frequency_details, self.rarity_gem):
+        for box in (self.frequency_details, self.card_compact):
             box.toggled.connect(lambda _on: self._update_preview())
         self._update_preview()
         box = QWidget()
@@ -819,6 +804,7 @@ class SettingsDialog(QDialog):
     def _reset_card_looks(self) -> None:
         """Appearance of the card back to the defaults (as before these settings existed); taken with OK or Apply."""
         d = Settings()
+        self.card_compact.setChecked(d.card_compact)
         self.card_scale.setValue(d.card_scale)
         self.card_width.setValue(d.card_width)
         self.card_opacity.setValue(d.card_opacity)
@@ -832,7 +818,7 @@ class SettingsDialog(QDialog):
         self.preview.set_card(card_html([PREVIEW_ENTRY], max_senses=int(self.card_senses.currentData()),
                                         kanji_links=True, anki_button_shown=True,
                                         frequency_details=self.frequency_details.isChecked(),
-                                        rarity_gem=self.rarity_gem.isChecked()))
+                                        compact=self.card_compact.isChecked()))
         margin = 16
         self.preview.move(margin, margin)
         self.preview_backdrop.setMinimumSize(self.preview.width() + 2 * margin, self.preview.height() + 2 * margin)
@@ -965,7 +951,7 @@ class SettingsDialog(QDialog):
         s.card_senses = int(self.card_senses.currentData())
         s.card_audio = self.card_audio.isChecked()
         s.frequency_details = self.frequency_details.isChecked()
-        s.rarity_gem = self.rarity_gem.isChecked()
+        s.card_compact = self.card_compact.isChecked()
         s.dictionary_source = self.source.currentData()
         return True
 

@@ -60,7 +60,7 @@ def test_installed_bridge_manifest_points_to_the_bridge_executable(tmp_path, mon
 
 def test_packaging_recipe_lists_the_files_the_app_reads():
     spec = (Path(__file__).resolve().parent.parent / "packaging" / "uyomi.spec").read_text(encoding="utf-8")
-    for needed in ('"assets" / "uyomi.ico"', '"data" / "jlpt"', '"uyomi" / "locale"', '"LICENSE"',
+    for needed in ('"assets" / "uyomi.ico"', '"assets" / "ui"', '"data" / "jlpt"', '"uyomi" / "locale"', '"LICENSE"',
                    'name="Uyomi"', 'name="uyomi-bridge"', "console=True", "console=False"):
         assert needed in spec
 

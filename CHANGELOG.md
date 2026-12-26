@@ -13,12 +13,23 @@ sharpness, draw the fixed area again if it was on the second one.
   of refusing every import. The reason a file is refused is told in French too, and says what is wrong with it.
 - **How common a word is.** Frequency dictionaries that count occurrences are understood: their numbers passed for
   ranks, and a word met 13 times for the 13th most common one. Those that give levels (JLPT, stars) are left out.
-- **Rarity from 1 to 10** (**Settings › Card**, off at first): a gem that fills up and changes color, from gray for the
-  most common words to gold for the rarest, with its number, instead of the "common / rare" badge.
+- **A new card, in the colors of the icon.** The word is large, with its reading above its kanji (furigana), over a
+  discreet う. How common the word is shows as a bar, full for the most common ones, with a word beside it.
+  The buttons are in the top right corner, and no space is lost above the word.
+  **Frequency details** (**Settings › Card**) adds the exact values under the word: JLPT level, newspaper tag, rank.
+  The note type of a word already in Anki shows only with the mouse on ✓,
+  which then turns into two ＋: a click adds the word once more.
+  The line of other possible words is gone: the wheel, or D / Q, still changes the length of the word.
+- **Compact card** (**Settings › Card**, off at first): one line with the word, its reading and two translations, one
+  for each main meaning. A click on the word or on ⌄ shows the whole card.
+- **Each meaning on its own line again.** Recent versions of Jitendex mark their meanings differently: they were
+  all read as a single one, on the card and on the Anki cards.
+- The settings window has the same colors, light or dark like the system.
 - The JLPT level of a common word no longer goes to a rarer one written the same (人気 is N3 read にんき, not ひとけ).
-- **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, and
-  is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, no
-  English is left on a French card, and the other reading of the same spelling is offered (辛い: からい, つらい).
+- **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, goes
+  beside the piece under the mouse when the word is cut by the end of a line (it went to the other end of the page),
+  and is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, and no
+  English is left on a French card.
 - The readings of the kanji are always those of the word shown, and are asked again after a failure. One
   definition written in an unusual way no longer hides the whole card.
 - **Alt+S always answers.** A read given up or failed, or a screen that was locked for a moment, could block the

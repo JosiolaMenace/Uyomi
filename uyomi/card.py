@@ -1,11 +1,11 @@
 """Short card (HTML for QTextDocument) from the entries returned by the dictionary.
 
 Order, from most to least important:
-  1. word, reading, estimated JLPT level and frequency (BCCWJ rank, "news" tag)
+  1. word, its reading in small characters above it (furigana); as a setting, its exact frequencies under it
   2. English translation (a few meanings)
   3. an example sentence and its translation
-  4. meanings in a second language (one line, optional)
-  5. other possible words (a discreet line)
+  4. meanings in a second language (one line, optional) and, on the right, how common the word is
+Or, on the compact card (setting): the word, its reading and two translations, on one line.
 """
 from __future__ import annotations
 
@@ -15,14 +15,12 @@ from typing import Optional
 
 from .i18n import N_, current_language, tr
 from .jlpt import JlptIndex, default_index
-from .kanji import is_own_kanji, section_html
+from .kanji import furigana, is_own_kanji, section_html
 from .yomitan import Example, Sense, extract_senses, frequency_rank, inflection_rules, word_tags
 
 MAX_SENSES = 3          # English meanings shown
 MAX_GLOSSES = 3         # translations per sense
 MAX_SECOND = 3          # translations in the second language
-MAX_ALTERNATIVES = 2    # other possible words
-CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
 # Language of a dictionary from its name ("JMdict (French)"): automatic choice of the second language
 # (the interface's) and label of its line on the card ("FR")
 LANGUAGE_DICTS = {code: re.compile(pattern, re.I) for code, pattern in {
@@ -70,39 +68,42 @@ def dictionary_language(name: str) -> str:
     return next((code for code, pattern in LANGUAGE_DICTS.items() if pattern.search(name or "")), "")
 
 
-JLPT_COLOR = "#7B4FC9"
-
+# Colors of the icon (assets/uyomi.svg): cream text on a warm black, or the reverse, and its orange as only accent.
+# The word is in a rounded font, like the う of the icon, where there is one (the Mac's Hiragino Maru).
 CSS = """
-.hw { font-size: 22px; font-weight: 600; color: #FFFFFF; }
-.rd { font-size: 15px; color: #9CC7FF; }
-.uk { font-size: 11.5px; color: #6FD1C1; }
-.infl { font-size: 12px; color: #9A9A9A; }
-.num { color: #8A8A8A; }
-.sense { font-size: 14px; color: #ECECEC; }
-.more { font-size: 11px; color: #8A8A8A; }
-.exjp { font-size: 15px; color: #E6E6E6; }
-.kw { color: #7FD38A; }
-.exen { font-size: 12px; color: #A8A8A8; }
-.fr { font-size: 12.5px; color: #A8A8A8; }
-.lbl { font-size: 10.5px; color: #7A7A7A; }
-.alt { font-size: 11.5px; color: #8A8A8A; }
+.hw { font-size: 34px; color: #FFF4E6; }
+.hwm { font-size: 28px; color: #FFF4E6; }
+.hwl { font-size: 22px; color: #FFF4E6; }
+.hwc { font-size: 20px; color: #FFF4E6; }
+.hw, .hwm, .hwl, .hwc { font-weight: 600; font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic',
+  'Yu Gothic UI', 'Meiryo'; }
+.rd { font-size: 13px; color: #F27E67; }
+.uk { font-size: 12px; color: #B8AA9D; }
+.infl { font-size: 12px; color: #B8AA9D; }
+.num { color: #A3958A; }
+.sense { font-size: 15px; color: #FFF4E6; }
+.more { font-size: 11px; color: #A3958A; }
+.exjp { font-size: 15px; color: #FFF4E6; }
+.kw { color: #F27E67; }
+.exen { font-size: 12.5px; color: #B8AA9D; }
+.fr { font-size: 12.5px; color: #B8AA9D; }
+.lbl { font-size: 11px; color: #A3958A; }
+.bar { color: #F27E67; }
+.fq { font-size: 12.5px; color: #FFF4E6; }
+.jl { font-size: 12.5px; font-weight: 600; color: #FEFEFE; }
 .err { font-size: 13px; color: #FF9C8A; }
-.ankiok { font-size: 12px; color: #7FD38A; }
 .ankiwarn { font-size: 12px; color: #E8C26A; }
 """
 
 
 # Light theme: each text color of the card (made for a dark background) and its equivalent readable on a
-# light background. Texts on a colored background (badges) use #FEFEFE, absent here: they stay light
-# in both themes. The ▶ ＋ ↗ buttons are images (icon_button), the same in both themes.
+# light background. The buttons and the bar are images, drawn in the theme's colors (overlay.py).
+# The JLPT level is on orange in both themes: its white (#FEFEFE) is not here.
 LIGHT_TEXT = {
-    "#FFFFFF": "#1A1A1A", "#ECECEC": "#222222", "#E6E6E6": "#2A2A2A", "#C9C9C9": "#3A3A3A",
-    "#9CC7FF": "#1F5FBF", "#6FD1C1": "#13756A", "#A9B6C8": "#44556B", "#A8A8A8": "#5A5A5A",
-    "#9A9A9A": "#666666", "#8A8A8A": "#6B6B6B", "#7A7A7A": "#707070", "#5E5E5E": "#A3A3A3", "#7FD38A": "#1E7B34",
-    "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
-    "#A3ADBA": "#5F6977", "#5FC77A": "#1F7A38", "#62A8F7": "#1C62C4", "#B98AF5": "#7A3FC8", "#F2B544": "#955F00",
+    "#FFF4E6": "#2A211D", "#E3D6C9": "#4A3E37", "#B8AA9D": "#6C5F57", "#A3958A": "#75675E", "#6A5D55": "#C2B3A5",
+    "#F27E67": "#B53822", "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
 }
-_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-left|padding-right):\s*)([\d.]+)px")
+_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-top|padding-left|padding-right):\s*)([\d.]+)px")
 _CELL_WIDTH = re.compile(r"(<td\b[^>]*? width=')(\d+)(')")
 _ICON_TAG = re.compile(r"<img src='icon:[^>]*>")
 _ICON_SIZE = re.compile(r"((?:width|height)=')([\d.]+)'")
@@ -116,7 +117,7 @@ def styled_card(card: str, scale: float = 1.0, theme: str = "dark") -> str:
         card = _STYLE_PX.sub(lambda m: f"{m.group(1)}{float(m.group(2)) * scale:g}px", card)
         card = _CELL_WIDTH.sub(lambda m: f"{m.group(1)}{round(int(m.group(2)) * scale)}{m.group(3)}", card)
         card = _ICON_TAG.sub(lambda t: _ICON_SIZE.sub(   # buttons: in whole pixels, drawn sharp at this size
-            lambda m: f"{m.group(1)}{icon_size(scale)}'", t.group(0)), card)
+            lambda m: f"{m.group(1)}{scaled(float(m.group(2)), scale)}'", t.group(0)), card)
     if theme == "light":
         card = _TEXT_COLOR.sub(lambda m: m.group(1) + LIGHT_TEXT.get(m.group(2).upper(), m.group(2)), card)
     return card
@@ -129,28 +130,28 @@ def short_dict(name: str) -> str:
 # One simple measure of how common a word is, instead of a JLPT level, a newspaper tag and a frequency dictionary's
 # rank side by side. From the rank (BCCWJ: 1 = the most frequent word of written Japanese), else from the JLPT
 # level or the newspaper tag when no frequency dictionary knows the word.
-COMMONNESS = ((2000, N_("very common"), "#2E7D32"),     # rank up to…
-              (8000, N_("common"), "#3E7C3A"),
-              (25000, N_("uncommon"), "#9A6B00"),
-              (None, N_("rare"), "#5A5A5A"))
+COMMONNESS = ((2000, N_("very common")),     # rank up to…
+              (8000, N_("common")),
+              (25000, N_("uncommon")),
+              (None, N_("rare")))
 JLPT_COMMONNESS = {5: 0, 4: 0, 3: 1, 2: 1, 1: 2}   # JLPT level -> line of COMMONNESS
 
 
 def commonness(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool = False) -> Optional[int]:
     """Line of COMMONNESS for a word (0: very common … 3: rare), None when nothing is known about it."""
     if rank is not None:
-        return next(i for i, (limit, _label, _color) in enumerate(COMMONNESS) if limit is None or rank <= limit)
+        return next(i for i, (limit, _label) in enumerate(COMMONNESS) if limit is None or rank <= limit)
     if jlpt_level in JLPT_COMMONNESS:
         return JLPT_COMMONNESS[jlpt_level]
     return 1 if news else None
 
 
-# Rarity from 1 to 10 (setting): a gem that fills up, in the colors games give to rarity. The limits of COMMONNESS are
-# among these: very common 1 to 3, common 4 and 5, uncommon 6 and 7, rare 8 to 10.
+# The same measure from 1 to 10, for the bar of the card: full for the most common words (the ones worth learning
+# first), with its word beside it. The limits of COMMONNESS are among these: very common 1 to 3, common 4 and 5,
+# uncommon 6 and 7, rare 8 to 10.
 RARITY_RANKS = (500, 1000, 2000, 4000, 8000, 15000, 25000, 50000, 100000)   # rank up to which a word is 1, 2, 3…
 RARITY_MAX = len(RARITY_RANKS) + 1
 JLPT_RARITY = {5: 2, 4: 3, 3: 4, 2: 5, 1: 6}   # word that no frequency dictionary knows
-RARITY_COLORS = ("#A3ADBA", "#5FC77A", "#62A8F7", "#B98AF5", "#F2B544")   # two levels each: gray … gold
 
 
 def rarity(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool = False) -> Optional[int]:
@@ -160,28 +161,31 @@ def rarity(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool = F
     return JLPT_RARITY.get(jlpt_level, 5 if news else None)
 
 
-def rarity_color(level: int, theme: str = "dark") -> str:
-    color = RARITY_COLORS[(level - 1) // 2]
-    return LIGHT_TEXT[color] if theme == "light" else color
+CHIP = "chip:"   # "chip:7:jlpt": the 7 characters from there are on a rounded background, drawn by the card's window
 
 
-def rarity_html(level: int) -> str:
-    """The gem, filled up to this level, and the number: a cell each, so that they stay side by side, level with one
-    another, and leave the height of the badges alone."""
-    return (f"<td valign='middle' style='padding-left:4px;'>{icon_image(f'{GEM}{level}', '◆')}</td>"
-            f"<td valign='middle' style='padding-left:3px; padding-right:3px;'><nobr><span style='"
-            f"color:{rarity_color(level)}; font-size:13px; font-weight:600;'>{level}</span>"
-            f"<span class='lbl'>/{RARITY_MAX}</span></nobr></td>")
+def frequency_chips(level: Optional[int], news: list[str], freq_dict: str, rank: Optional[int]) -> str:
+    """The exact values (advanced setting), under the word: JLPT level, newspaper tag, rank in the dictionary."""
+    def chip(text: str, number: str = "", kind: str = "") -> str:
+        style = "jl" if kind else "fq"
+        shown = html.escape(text).replace(" ", "&nbsp;") + (f"&nbsp;<b>{number}</b>" if number else "")
+        count = len(text) + (len(number) + 1 if number else 0)
+        return f"<a name='{CHIP}{count}:{kind}'><span class='{style}'>{shown}</span></a>"
+
+    chips = [chip(f"JLPT N{level}", kind="jlpt")] if level is not None else []
+    chips += [chip(news[0])] if news else []
+    chips += [chip(freq_dict, str(rank))] if rank is not None else []
+    if not chips:
+        return ""
+    # the backgrounds go past their text on both sides: hence the spaces, at both ends and between them
+    return (f"<div class='fq' style='margin-top:7px; margin-bottom:9px;'>&nbsp;&nbsp;"
+            f"{'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '.join(chips)}</div>")
 
 
-def rank_color(rank: int) -> str:
-    """The rank itself (advanced setting) in the color of the badge that would sum it up."""
-    return COMMONNESS[commonness(rank)][2]
-
-
-def _badge(text: str, color: str) -> str:
-    return (f"<span style='background-color:{color}; color:#FEFEFE; font-size:11px; font-weight:600;'>"
-            f"&nbsp;{html.escape(text)}&nbsp;</span>")
+def bar_image(level: int) -> str:
+    """Bar of the rarity `level`: ten marks, all filled for the most common words, a single one for the rarest."""
+    return (f"<img src='{ICON_SCHEME}{BAR}{RARITY_MAX + 1 - level}' alt='' width='{BAR_PX[0]}' height='{BAR_PX[1]}' "
+            "style='vertical-align: middle;'>")
 
 
 def _gloss_line(s: Sense) -> str:
@@ -233,7 +237,7 @@ def first_example(senses: list[Sense]) -> Optional[Example]:
 ADD_LINK = "anki:add"
 OPEN_LINK = "anki:open"
 KANJI_LINK = "kanji:toggle"
-ALT_LINK = "alt:"   # "alt:3": show entry number 3 instead (another match of the text)
+EXPAND_LINK = "card:full"   # compact card: show the whole card
 AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapanesePod101)
 
 
@@ -241,18 +245,25 @@ AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapaneseP
 # frame. A font symbol (▶ ＋ ↗) does not fall in the middle of its frame, nor at the same place on Windows and
 # on a Mac (different fonts).
 ICON_SCHEME = "icon:"
-ICON_NAMES = ("play", "add", "open", "done", "busy")   # ▶ ＋ ↗ in a frame; ✓ and … without a frame
-GEM = "gem"    # "gem7": rarity 7 out of 10, a gem filled up to there (rarity_html)
+ICON_NAMES = ("play", "add", "open", "more", "done", "again", "busy")   # ▶ ＋ ↗ ⌄ ✓ are buttons; … only a mark;
+# "again", two ＋ one behind the other, takes the place of ✓ while the mouse is on it (overlay.CardPopup.point_at)
+BAR = "bar"    # "bar7": how common the word is, seven marks out of ten filled (bar_image)
+BAR_PX = (88, 8)
 ICON_PX = 22   # side of a button at a text size of 100 %
 
 
 def icon_size(scale: float = 1.0) -> int:
     """Side of a button, in whole pixels, at this text size (setting)."""
-    return max(1, round(ICON_PX * scale))
+    return scaled(ICON_PX, scale)
+
+
+def scaled(size: float, scale: float) -> int:
+    """Size of an image of the card, in whole pixels, at this text size."""
+    return max(1, round(size * scale))
 
 
 def icon_image(name: str, alt: str) -> str:
-    """Image `name` (ICON_NAMES, or a gem), centered on the text line; `alt`: the symbol it draws."""
+    """Image `name` (ICON_NAMES), centered on the text line; `alt`: the symbol it draws."""
     return (f"<img src='{ICON_SCHEME}{name}' alt='{alt}' width='{ICON_PX}' height='{ICON_PX}' "
             "style='vertical-align: middle;'>")
 
@@ -267,16 +278,25 @@ def audio_button() -> str:
     return icon_button(AUDIO_LINK, "play", "▶")
 
 
-def headword_html(term: str, links: bool) -> str:
-    """The word, each kanji being a link that opens / closes the readings section."""
-    if not links:
-        return html.escape(term)
+FURIGANA = "furi:"   # name of an anchor of the word: "furi:2:ことし", the reading of two characters from here
+FURIGANA_ROOM = 18   # kept above the word for them, in pixels at 100 %
+
+
+def headword_html(term: str, links: bool, reading: str = "", kanji: Optional[dict[str, dict]] = None) -> str:
+    """The word, each kanji being a link that opens / closes the readings section. `reading`: shown above its kanji.
+    It is drawn by the card's window (overlay.CardPopup) from the names left here: in the text itself, it would
+    cut the word into pieces, which could no longer be selected and copied whole."""
+    names, at = {}, 0
+    for text, kana in furigana(term, reading, kanji or {}):
+        if kana:
+            names[at] = f"{FURIGANA}{len(text)}:{kana}"
+        at += len(text)
     out = []
-    for c in term:
-        if is_own_kanji(c):
-            out.append(f"<a href='{KANJI_LINK}' style='text-decoration:none; color:#FFFFFF;'>{html.escape(c)}</a>")
-        else:
-            out.append(html.escape(c))
+    for i, c in enumerate(term):
+        name = f" name='{html.escape(names[i], quote=True)}'" if i in names else ""
+        link = f" href='{KANJI_LINK}'" if links and is_own_kanji(c) else ""
+        out.append(f"<a{name}{link} style='text-decoration:none; color:#FFF4E6;'>{html.escape(c)}</a>"
+                   if name or link else html.escape(c))
     return "".join(out)
 
 
@@ -285,40 +305,46 @@ def open_button() -> str:
     return icon_button(OPEN_LINK, "open", "↗")
 
 
-def anki_button(status: Optional[str], forceable: bool = False) -> str:
-    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki)."""
+AGAIN_LINK = "anki:again"   # ✓: add the word once more
+TIP = "tip:"   # `alt` of an image, "tip:1:text": the card's window shows it while the mouse is on the image
+
+
+def anki_button(status: Optional[str], forceable: bool = False, message: str = "") -> str:
+    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki). The mouse on ✓ shows
+    where (`message`, the note type) and turns it into two ＋: a click adds a duplicate."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
-        return icon_image("done", "✓")
+        known = status == "present" and message
+        where = tr("in Anki · {model}").format(model=message) if known else tr("in Anki")
+        return icon_button(AGAIN_LINK, "done", f"{TIP}1:{html.escape(where)}")
     if status == "adding":
         return icon_image("busy", "…")
     return icon_button(ADD_LINK, "add", "＋")
 
 
 def anki_line(status: Optional[str], message: str = "") -> str:
-    """Status line at the bottom of the card: where the word already is, addition refused, or error."""
+    """Status line at the bottom of the card, only when something went wrong: addition refused, or error."""
     if status == "error":
         return f"<div class='err' style='margin-top:6px;'>{html.escape(message)}</div>"
     if status == "duplicate":
         return (f"<div class='ankiwarn' style='margin-top:6px;'>"
                 f"{html.escape(message or tr('already in Anki — not added again'))}</div>")
-    if status == "present" and message:
-        where = tr("in Anki · {model}").format(model=message)
-        return f"<div class='ankiok' style='margin-top:6px;'>{html.escape(where)}</div>"
     return ""
 
 
 def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
               anki_status: Optional[str] = None, anki_message: str = "", anki_button_shown: bool = False,
               anki_forceable: bool = False, anki_open_shown: bool = False,
-              kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None, alt_links: bool = False,
+              kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None,
               dictionaries: tuple[str, str] = ("", ""), audio_link: bool = False,
-              max_senses: int = MAX_SENSES, frequency_details: bool = False, rarity_gem: bool = False) -> str:
+              max_senses: int = MAX_SENSES, frequency_details: bool = False, compact: bool = False,
+              readings: Optional[dict[str, dict]] = None) -> str:
     """`kanji_links`: the word's kanji are clickable (KANJI_LINK link); `kanji`: KANJIDIC entries
     per character, to show the readings section under the header (None: section folded);
     `dictionaries`: (main, backup) chosen in the settings (see split_dictionaries);
     `audio_link`: ▶ button (AUDIO_LINK) next to ＋ / ✓, to listen to the word; `frequency_details`: the JLPT
-    level, newspaper tag and frequency rank themselves (advanced setting) instead of one "common / rare" badge;
-    `rarity_gem`: the rarity from 1 to 10 (setting) instead of that badge, or of the rank in the details."""
+    level, newspaper tag and frequency rank themselves (advanced setting), under the word;
+    `compact`: one line (setting, see compact_html); `readings`: KANJIDIC entries already known, to place the reading
+    above each kanji (otherwise above the whole run of kanji)."""
     if not entries:
         return ""
     e = entries[0]
@@ -333,60 +359,51 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
                     if is_second(short_dict(d.get("dictionary", "")))]
     second_label = (dictionary_language(second_names[0]) if second_names else "").upper() or "·"
 
+    if compact:
+        return compact_html(term, reading, main, anki_status, anki_message, anki_button_shown, anki_forceable)
     parts = [f"<style>{CSS}</style>"]
 
-    # 1. word, reading, frequency
-    head = f"<span class='hw'>{headword_html(term, kanji_links)}</span>"
-    if reading and reading != term:
-        head += f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>"
-    if reading and reading != term and main and main[0].usually_kana:
-        # main meaning usually written in kana (JMdict "uk")
-        head += f"&nbsp;&nbsp;<span class='uk'>{html.escape(tr('usually kana'))}</span>"
-    badges = []
+    # 1. word, and its reading above it
+    has_reading = bool(reading and reading != term)
+    size = "hw" if len(term) <= 5 else "hwm" if len(term) <= 8 else "hwl"
+    # a long word goes on several lines, each with room for its reading above it
+    tall = " style='line-height:130%;'" if has_reading and size == "hwl" else ""
+    head = (f"<div{tall}><span class='{size}'>"
+            f"{headword_html(term, kanji_links, reading if has_reading else '', kanji or readings)}</span></div>")
     level = (jlpt or default_index()).entry_level(e)
     news = [t for t in word_tags(e) if t.lower().startswith("news")]
     rank, freq_dict = frequency_rank(e)
-    if frequency_details:
-        if level is not None:
-            badges.append(_badge(f"JLPT N{level}", JLPT_COLOR))
-        if news:
-            badges.append(_badge(news[0], "#2B6CB0"))
-        if rank is not None and not rarity_gem:   # both would not fit beside the buttons
-            badges.append(_badge(f"{freq_dict} {rank}", rank_color(rank)))
-    elif not rarity_gem:
-        line = commonness(rank, level, bool(news))
-        if line is not None:
-            _limit, label, color = COMMONNESS[line]
-            badges.append(_badge(tr(label), color))
-    rare = rarity(rank, level, bool(news)) if rarity_gem else None
+    rare = rarity(rank, level, bool(news))
     # right column: ▶ (listen), ↗ (open in Anki) if the word is already there, and ＋ / ✓. The last one keeps its
     # place when the word is added: a second click there must not fall on ↗
     side = [audio_button()] if audio_link else []
     if anki_button_shown:
         side += [open_button()] if anki_open_shown else []
-        side.append(anki_button(anki_status, anki_forceable))
-    right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>" if badges or rare is None else ""
-    if rare is not None:
-        right += rarity_html(rare)
-    if side:  # small nested table: the buttons stay next to the badges
-        right += f"<td align='right' valign='top' style='padding-left:4px;'>{'&nbsp;'.join(side)}</td>"
-    parts.append("<table width='100%' cellspacing='0' cellpadding='0'><tr>"
-                 f"<td valign='middle'>{head}</td>"
-                 "<td align='right' valign='middle'><table cellspacing='0' cellpadding='0'><tr>"
+        side.append(anki_button(anki_status, anki_forceable, anki_message))
+    right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
+    room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
+    # "padding" of the buttons: as far from the top as from the right, at every text size ("padding-top" is scaled)
+    parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
+                 f"<td valign='top' style='padding-top:{room}px;'>{head}</td>"
+                 "<td align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
                  f"{right}</tr></table></td></tr></table>")
+    if frequency_details:
+        parts.append(frequency_chips(level, news, freq_dict, rank))
     rules = inflection_rules(e)
     if original and original != term:
         chain = inflection_text(rules) if rules else ""
         parts.append(f"<div class='infl'>{html.escape(original)}"
                      f"{' ← ' + html.escape(chain) if chain else ''}</div>")
+    if has_reading and main and main[0].usually_kana:   # main meaning usually written in kana (JMdict "uk")
+        parts.append(f"<div class='uk'>{html.escape(tr('usually kana'))}</div>")
     if kanji:  # readings of the word's kanji (opened by a click on a kanji)
         parts.append(section_html(term, reading, kanji))
 
     # 2. English
     rows = []
     for i, s in enumerate(main[:max_senses]):
-        num = f"<span class='num'>{CIRCLED[i]}</span> " if len(main) > 1 else ""
-        rows.append(f"<div class='sense' style='margin-top:3px;'>{num}{_gloss_line(s)}</div>")
+        num = f"<span class='num'>{i + 1}</span>&nbsp;&nbsp;" if len(main) > 1 else ""
+        rows.append(f"<div class='sense' style='margin-top:{3 if i else 6}px;'>{num}{_gloss_line(s)}</div>")
     if len(main) > max_senses:
         rows.append(f"<div class='more'>{tr('+ {n} more').format(n=len(main) - max_senses)}</div>")
     parts.append("".join(rows))
@@ -395,39 +412,64 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     ex = first_example(main)
     if ex:
         en = f"<div class='exen'>{html.escape(ex.en)}</div>" if ex.en else ""
-        parts.append("<table cellspacing='0' cellpadding='0' style='margin-top:7px;'><tr>"
-                     "<td width='3' bgcolor='#4A78C2'></td><td width='8'></td>"
-                     f"<td><div class='exjp'>{ex.jp_html}</div>{en}</td></tr></table>")
+        parts.append(f"<div class='exjp' style='margin-top:9px;'>{ex.jp_html}</div>{en}")
 
-    # 4. second language
+    # 4. second language on the left; how common the word is on the right
     fr = []
     for s in backup:
         for g in s.glosses:
             if g not in fr:
                 fr.append(g)
-    if fr:
-        more = " …" if len(fr) > MAX_SECOND else ""
-        parts.append(f"<div class='fr' style='margin-top:7px;'><span class='lbl'>{html.escape(second_label)}"
-                     f"&nbsp;&nbsp;</span>{html.escape(' · '.join(fr[:MAX_SECOND]))}{more}</div>")
+    more = " …" if len(fr) > MAX_SECOND else ""
+    second = (f"<div class='fr'><span class='lbl'>{html.escape(second_label)}&nbsp;&nbsp;</span>"
+              f"{html.escape(' · '.join(fr[:MAX_SECOND]))}{more}</div>" if fr else "")
+    common = ""
+    if rare is not None:
+        word = tr(COMMONNESS[commonness(rank, level, bool(news))][1])
+        common = f"<span class='lbl'>{html.escape(word)}</span>&nbsp;&nbsp;{bar_image(rare)}"
+    if second or common:
+        parts.append("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:9px;'><tr>"
+                     f"<td valign='middle'>{second}</td>"
+                     f"<td align='right' valign='middle' style='padding-left:10px;'><nobr>{common}</nobr></td>"
+                     "</tr></table>")
 
-    # 5. other possible words
-    alts: list[tuple[str, int]] = []
-    for i, other in enumerate(entries[1:], 1):
-        ohw = (other.get("headwords") or [{}])[0]
-        t, r = ohw.get("term", ""), ohw.get("reading", "")
-        label = t if not r or r == t else f"{t} {r}"
-        # the same spelling with another reading is another word (辛い: からい, つらい)
-        if t and label not in (a for a, _ in alts) and (t, r or t) != (term, reading or term):
-            alts.append((label, i))
-        if len(alts) >= MAX_ALTERNATIVES:
-            break
-    if alts:
-        items = [(f"<a href='{ALT_LINK}{i}' style='color:#A9B6C8; text-decoration:none;'>{html.escape(label)}</a>"
-                  if alt_links else html.escape(label)) for label, i in alts]
-        parts.append(f"<div class='alt' style='margin-top:6px;'>{html.escape(tr('also'))}&nbsp;&nbsp;"
-                     f"{' · '.join(items)}</div>")
     parts.append(anki_line(anki_status, anki_message))
     return "".join(parts)
+
+
+COMPACT = "<!--compact-->"   # start of a compact card: its window is as wide as its line (overlay.CardPopup)
+SHORT_GLOSS = 28             # characters of a translation on the compact card
+
+
+def short_gloss(sense: Sense) -> str:
+    """One translation of a meaning, without its synonyms nor what is between brackets:
+    "to live on (e.g. a salary); to subsist" -> "to live on"."""
+    gloss = sense.glosses[0] if sense.glosses else ""
+    gloss = re.sub(r"\s*[(\[（][^)\]）]*[)\]）]\s*", " ", gloss).strip() or gloss
+    gloss = re.split(r"\s*[;；,、]\s*", gloss)[0] or gloss
+    if len(gloss) > SHORT_GLOSS:
+        gloss = gloss[:SHORT_GLOSS].rsplit(" ", 1)[0].rstrip(" ,;") + "…"
+    return gloss
+
+
+def compact_html(term: str, reading: str, senses: list[Sense], anki_status: Optional[str], anki_message: str,
+                 anki_button_shown: bool, anki_forceable: bool) -> str:
+    """The word, its reading and its two main meanings, one translation each, on one line. A click on the word or on
+    ⌄ shows the whole card."""
+    shown = list(dict.fromkeys(g for g in map(short_gloss, senses) if g))[:2]
+    bar = "<span class='bar'>&nbsp;&nbsp;|&nbsp;&nbsp;</span>"
+    kana = f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>" if reading and reading != term else ""
+    side = [icon_button(EXPAND_LINK, "more", "⌄")]
+    if anki_button_shown:
+        side.append(anki_button(anki_status, anki_forceable, anki_message))
+    line = anki_line(anki_status, anki_message)
+    return (f"{COMPACT}<style>{CSS}</style><table cellspacing='0' cellpadding='0'><tr>"
+            f"<td valign='middle'><a href='{EXPAND_LINK}' style='text-decoration:none; color:#FFF4E6;'>"
+            f"<span class='hwc'>{html.escape(term)}</span></a>{kana}</td>"
+            f"<td valign='middle' style='padding-left:14px;'><span class='sense'>"
+            f"{bar.join(html.escape(g) for g in shown)}</span></td>"
+            f"<td valign='middle' style='padding-left:12px;'><nobr>{'&nbsp;'.join(side)}</nobr></td>"
+            f"</tr></table>{line}")
 
 
 def message_html(text: str, error: bool = False) -> str:
