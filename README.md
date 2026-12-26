@@ -5,14 +5,26 @@
 <h1 align="center">Uyomi</h1>
 
 <p align="center"><b>Yomitan for games, anime and manga.</b><br>
-A Japanese screen OCR with an offline popup dictionary and one-key Anki sentence mining, for Windows and macOS.</p>
+Rest your mouse on any Japanese word on your screen, and read on.<br>
+<sub>Japanese screen OCR · offline popup dictionary · one-key Anki sentence mining · Windows and macOS · free and open source</sub></p>
 
-Press **Alt+S**, rest the mouse on a Japanese word: its meaning appears next to it. One more key sends it to
-**Anki**. It reads anything on your screen (games, anime, manga, PDFs, images), works offline, and is free.
+<p align="center">
+  <a href="../../releases/latest"><b>⬇️ Download Uyomi</b></a> &nbsp;·&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="#faq">FAQ</a>
+</p>
 
-![Uyomi reading a visual-novel dialogue box: hovering words shows their dictionary cards](docs/demo.gif)
+![Uyomi reading a visual novel's dialogue box: the mouse moves over Japanese words and a dictionary card opens beside each one](docs/demo.gif)
 
 *Demo scene made for this README; text: Natsume Sōseki, "Botchan" (1906, public domain, Aozora Bunko).*
+
+It's late, the game is good, and the heroine has just said something that matters. You understood every word but
+one. Press **Alt+S**, rest the mouse on it: there it is, with its reading, its meaning and an example. One more key
+and it waits for you in **Anki**, with the very sentence you met it in. Then you go back to the story.
+
+That is all Uyomi does, on **anything your screen can show**: games, visual novels, anime, manga, PDFs, pictures. It
+works offline, costs nothing, and asks for no account.
 
 ## Quick start
 
@@ -51,34 +63,42 @@ click.
 
 ### Why Uyomi
 
-**You're playing a Japanese game, watching an anime or reading a scanned manga. A kanji you don't know appears.
-Now what?**
-Copy it? You can't, it's an image. Draw it in a handwriting app? Alt-tab out of fullscreen, lose your place, come
-back, forget the sentence…
+Every learner knows this moment. A kanji you have never seen, in the middle of a scene you love. You can't copy it:
+it's an image. So you try to draw it in a handwriting app, miss a stroke, alt-tab out of fullscreen, lose your place,
+come back… and the sentence is gone. So is a little of the joy.
 
-**With Uyomi:** press **Alt+S**, rest your mouse on the word, and its meaning appears right next to it. One more
-key sends it to **Anki**, with the sentence you found it in.
-
-Think of it as **Yomitan, but everywhere**: no longer stuck in a browser tab, waiting for text a computer can
-select. If you can see it on your screen, you can look it up.
+Uyomi was made so that you never have to leave the story. Think of it as **Yomitan, but everywhere**: no longer stuck
+in a browser tab, waiting for text a computer can select. **If you can see it on your screen, you can look it up.**
 
 - 🏮 **Works anywhere**: games, visual novels, anime and films with Japanese subtitles, manga, scanned PDFs, any
   window, even text in images.
 - 🔒 **100% local**: the screen is read on your PC and words are looked up in dictionaries stored on your PC. No
   account, no cloud, no internet needed once the dictionaries are installed, nothing leaves your computer.
-- ⚡ **Instant**: a fraction of a second from key press to card.
+- ⚡ **Quick**: a fraction of a second from key press to card, so you stay in the scene.
+- 🧡 **Easy on the eyes**: a calm card that says what you need, then gets out of the way.
 
 ### Features
 
+#### A dictionary card you'll enjoy reading
+
+![Uyomi's Japanese dictionary cards, dark and light: furigana above the kanji, numbered meanings, an example sentence, a bar that shows how common the word is, and the compact one-line card](docs/cards.png)
+
+- **Furigana where it belongs**: the reading sits above its kanji, as in a book.
+- **Is it worth learning?** A small bar answers at a glance: full for the words you will meet every day, nearly empty
+  for the rare ones. If you love numbers, one setting adds the JLPT level and the exact frequency rank.
+- **Dark, light or tiny**: choose the theme, the size and the width, or the **compact card**, a single line with the
+  word, its reading and two meanings.
+
+#### Everything around it
+
 - **Reads any window, even games**: the screen is read on demand (no browser extension or text hooker needed),
   horizontal and vertical text, furigana ignored.
-- **Dictionary cards, offline**: meanings, deinflection with the conjugation named (読んだ → 読む, past), reading,
-  how common the word is, an example sentence and kanji readings. Shorten or lengthen the
-  matched word with the mouse wheel. Add any Yomitan dictionary (.zip). Already a Yomitan user? Uyomi can look
-  words up through Yomitan in your browser instead.
+- **Offline dictionary built in**: meanings, conjugated forms traced back and named (読んだ → 読む, past), example
+  sentences and kanji readings. Lengthen or shorten the matched word with one key. Add any Yomitan dictionary (.zip).
+  Already a Yomitan user? Uyomi can look words up through Yomitan in your browser instead.
 - **Anki sentence mining in one key**: Alt+A (or ＋) adds a clean card (through AnkiConnect) with the word, its
   reading with furigana, the meanings, the sentence you read it in, its kanji and, if you turn it on, its
-  pronunciation (JapanesePod101). Words already in your collection are marked ✓.
+  pronunciation (JapanesePod101). Words already in your collection are marked ✓: old friends, met again.
 - **Made for games**: reading follows the dialogue (optional automatic re-read when the line changes, or a
   moment after the click that shows the next line); a fixed area can be read in a fraction of a second;
   optionally, the game underneath stops seeing the mouse while you read (*Mouse on the overlay*).
@@ -93,8 +113,9 @@ select. If you can see it on your screen, you can look it up.
 
 ### Learn Japanese with games, anime and manga
 
-Uyomi is made for immersion: learning Japanese from the things you already enjoy, and turning the words you meet
-into Anki cards (sentence mining).
+The best textbook is the story you can't put down. Uyomi is made for **immersion**: learning Japanese from the things
+you already love, and turning the words you meet there into Anki cards (sentence mining). A word met in a scene that
+moved you tends to stay with you longer than one from a list.
 
 - **Video games and visual novels**: read the dialogue box as you play, without a texthooker (Textractor and the
   like) and without leaving fullscreen. Set a fixed area once and each new line is read in a fraction of a second.
@@ -331,7 +352,7 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 | Rest the mouse on a word | Look up the word (after 0.2 s; or hold a key instead, such as Shift: **Settings › Reading**) |
 | **Alt** + move | Select text and copy it |
 | **Alt+A** or **＋** | Add the word to Anki (✓: already there, the mouse on it says in which note type, a click adds a duplicate; **↗** shows it in Anki) |
-| Mouse wheel up / down, **D / A** | Lengthen / shorten the matched word, while a card is shown (D / Q on AZERTY keyboards) |
+| **D / A** | Lengthen / shorten the matched word, while a card is shown (D / Q on AZERTY keyboards; the mouse wheel does it too on Windows; on a Mac, turn it on in **Settings › Keys and mouse**) |
 | **Esc**, or a click outside the card | Close |
 | **Alt+Shift+S** | Draw a fixed area to read (for example a game's dialogue box) |
 
@@ -452,6 +473,27 @@ Still stuck? See [Reporting a problem](#reporting-a-problem).
 
 ### FAQ
 
+#### How do I look up Japanese words in a video game?
+
+Open the game, press **Alt+S** and rest the mouse on the word. Uyomi reads the image on your screen, so it needs no
+texthooker, no patch and no particular game engine. For a game's dialogue box, draw a fixed area once with
+**Alt+Shift+S**: each new line is then read even faster.
+
+#### Can I use Yomitan outside the browser?
+
+Yomitan itself lives in the browser. Uyomi brings the same idea to your whole screen: it reads the text as an image,
+and uses the same dictionaries (Yomitan `.zip` files), or your own Yomitan if you prefer.
+
+#### Can I read raw manga with it?
+
+Yes, on any page shown on your screen, vertical text included. Rest the mouse on a word in the bubble: the
+furigana beside the kanji do not get in the way.
+
+#### I'm a beginner. Is it for me?
+
+If you know your kana, yes. Start with something you like, look up what you need, and let the bar on the card tell
+you which words are worth keeping. Nobody understands everything at first, and that's fine.
+
 #### Does Uyomi work on Netflix, YouTube or anime streaming sites?
 
 Yes, with Japanese subtitles turned on: pause, press Alt+S and hover any word. It also works in desktop players
@@ -550,7 +592,7 @@ our small way of giving back.
 - JLPT levels: lists by Jonathan Waller ([tanos.co.uk](http://www.tanos.co.uk/jlpt/)), formatted by
   [stephenmk/yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab) (CC BY-SA 4.0).
 - The demo above shows [Jitendex](https://jitendex.org/) (CC BY-SA 4.0) and a BCCWJ frequency list, imported in
-  the built-in dictionary, and is written in BIZ UDGothic (SIL Open Font License).
+  the built-in dictionary; so do the cards.
 
 All third-party components and their licenses: [THIRD_PARTY.md](THIRD_PARTY.md).
 

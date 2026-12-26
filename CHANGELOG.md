@@ -22,6 +22,8 @@ sharpness, draw the fixed area again if it was on the second one.
   The line of other possible words is gone: the wheel, or D / Q, still changes the length of the word.
 - **Compact card** (**Settings › Card**, off at first): one line with the word, its reading and two translations, one
   for each main meaning. A click on the word or on ⌄ shows the whole card.
+- **Each meaning on its own line again.** Recent versions of Jitendex mark their meanings differently: they were
+  all read as a single one, on the card and on the Anki cards.
 - The settings window has the same colors, light or dark like the system.
 - The JLPT level of a common word no longer goes to a rarer one written the same (人気 is N3 read にんき, not ひとけ).
 - **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, goes

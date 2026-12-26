@@ -221,6 +221,25 @@ def test_compact_card_has_two_translations_on_one_line():
     assert "class='bar'" not in one                                                    # the same word twice: once
 
 
+def test_each_sense_of_a_recent_jitendex_is_read_on_its_own():
+    """Its senses are marked "sense", no longer "sense-number": 甘い had a single meaning of thirty words."""
+    from uyomi.yomitan import extract_senses
+
+    def sense(*glosses):
+        return {"tag": "li", "data": {"content": "sense"}, "content": [
+            {"tag": "ul", "data": {"content": "glossary"}, "content": [{"tag": "li", "content": g} for g in glosses]}]}
+    definition = {"type": "structured-content", "content": [
+        {"tag": "ul", "data": {"content": "sense-groups"}, "content": {
+            "tag": "li", "data": {"content": "sense-group"}, "content": [
+                {"tag": "span", "title": "adjective", "data": {"code": "adj-i"}, "content": "adjective"},
+                {"tag": "ol", "content": [sense("sweet-tasting", "sweet"), sense("fragrant"), sense("naive")]}]}}]}
+    senses = extract_senses([definition])
+    assert [s.glosses for s in senses] == [["sweet-tasting", "sweet"], ["fragrant"], ["naive"]]
+    assert all(s.tags == ["adjective"] for s in senses)
+    html = card_html([entry("甘い", "あまい", definition)], compact=True)
+    assert "sweet-tasting" in html and "fragrant" in html and "naive" not in html
+
+
 def test_compact_card_says_when_anki_refuses():
     e = [entry("約束", "やくそく", "promise")]
     assert "Anki fermé" in card_html(e, compact=True, anki_status="error", anki_message="Anki fermé")
