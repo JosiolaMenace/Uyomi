@@ -77,6 +77,62 @@ def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False) -> None:
     p.drawText(rect.adjusted(14, 0, -14, 0), PILL_TEXT, text)
 
 
+GEM_TOP, GEM_WIDEST, GEM_TIP = 3.6, 8.4, 19.0          # heights of the gem on the 22 × 22 grid of the icons
+GEM_TABLE, GEM_HALF = 4.8, 8.5                         # half widths: flat top, widest line
+
+
+def gem_level(share: float) -> float:
+    """Height at which the gem must be filled for this share of its surface: by height alone, its tip would make the
+    first levels look empty."""
+    def filled(y: float) -> float:
+        """Surface under this height."""
+        if y >= GEM_WIDEST:
+            return GEM_HALF * (GEM_TIP - y) ** 2 / (GEM_TIP - GEM_WIDEST)
+        half = GEM_TABLE + (GEM_HALF - GEM_TABLE) * (y - GEM_TOP) / (GEM_WIDEST - GEM_TOP)
+        return GEM_HALF * (GEM_TIP - GEM_WIDEST) + (GEM_HALF + half) * (GEM_WIDEST - y)
+    low, high = GEM_TOP, GEM_TIP
+    for _ in range(30):
+        y = (low + high) / 2
+        low, high = (y, high) if filled(y) > share * filled(GEM_TOP) else (low, y)
+    return low
+
+
+@functools.lru_cache(maxsize=64)
+def gem_icon(level: int, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
+    """Rarity of a word (card.rarity_html): a cut gem filled from its tip, from 1 (a drop) to RARITY_MAX (full)."""
+    from .card import RARITY_MAX, rarity_color
+    px = max(1, round(size * ratio))
+    img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(px / 22.0, px / 22.0)
+    color = QColor(rarity_color(level, theme))
+    faint, light = QColor(color), QColor(255, 255, 255, 80)
+    faint.setAlpha(45)
+    left, right, tip = QPointF(11 - GEM_HALF, GEM_WIDEST), QPointF(11 + GEM_HALF, GEM_WIDEST), QPointF(11, GEM_TIP)
+    top_left, top_right = QPointF(11 - GEM_TABLE, GEM_TOP), QPointF(11 + GEM_TABLE, GEM_TOP)
+    outline = QPolygonF([top_left, top_right, right, tip, left])
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(faint)
+    p.drawPolygon(outline)
+    p.save()
+    p.setClipRect(QRectF(0, gem_level(level / RARITY_MAX), 22, 22))
+    p.setBrush(color)
+    p.drawPolygon(outline)
+    p.setBrush(light)      # facets catching the light, only where the gem is filled
+    inner_left, inner_right = QPointF(11 - 3.6, GEM_WIDEST), QPointF(11 + 3.6, GEM_WIDEST)
+    p.drawPolygon(QPolygonF([left, inner_left, tip]))
+    p.drawPolygon(QPolygonF([top_left, top_right, QPointF(11, GEM_TOP), inner_left]))
+    p.drawPolygon(QPolygonF([QPointF(11, GEM_TOP), inner_right, inner_left]))
+    p.restore()
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(color, 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    p.drawPolygon(outline)
+    p.end()
+    return img
+
+
 @functools.lru_cache(maxsize=32)
 def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
     """Card button (card.icon_button): rounded frame `size` pixels wide, symbol in the center, drawn
@@ -226,13 +282,16 @@ class CardPopup(QWidget):
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument, scale: float) -> None:
-        """Images of the ▶ ＋ ↗ buttons and of the ✓ … marks (card.icon_image), at the text size, at the screen's
-        sharpness and in the theme."""
-        from .card import ICON_NAMES, ICON_SCHEME, icon_size
+        """Images of the ▶ ＋ ↗ buttons, of the ✓ … marks and of the gems (card.icon_image), at the text size, at the
+        screen's sharpness and in the theme."""
+        from .card import GEM, ICON_NAMES, ICON_SCHEME, RARITY_MAX, icon_size
         size, ratio = icon_size(scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
         for name in ICON_NAMES:
             doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(ICON_SCHEME + name),
                             card_icon(name, size, float(ratio), self.theme))
+        for level in range(1, RARITY_MAX + 1):
+            doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"{ICON_SCHEME}{GEM}{level}"),
+                            gem_icon(level, size, float(ratio), self.theme))
 
     def set_style(self, scale: float = 1.0, theme: str = "dark", width: float = 1.0, opacity: float = 1.0) -> None:
         """Text size (1.15 = 115 %), theme ("dark", "light"), width (1.2 = 120 %) and background opacity

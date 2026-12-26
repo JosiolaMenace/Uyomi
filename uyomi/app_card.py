@@ -44,7 +44,7 @@ KANJI_PLACEHOLDER = {"onyomi": ["ショク", "ジキ"], "kunyomi": ["く.う", "
 def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] = None,
                  kanji: Optional[dict[str, dict]] = None, dictionaries: tuple[str, str] = ("", ""),
                  audio: bool = False, kanji_measure: Optional[dict[str, dict]] = None,
-                 max_senses: int = 3, frequency_details: bool = False) -> None:
+                 max_senses: int = 3, frequency_details: bool = False, rarity_gem: bool = False) -> None:
     """Updates the overlay with a lookup result (list of entries) or an error.
     `kanji`: readings of the word's kanji to show (section opened by a click on a kanji);
     `dictionaries`: main and backup dictionaries chosen in the settings; `audio`: ▶ button;
@@ -62,7 +62,8 @@ def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] 
                              anki_open_shown=bool(anki and anki.note_ids
                                                   and anki.status in ("present", "added", "duplicate")),
                              kanji_links=True, kanji=kanji_section, alt_links=True, dictionaries=dictionaries,
-                             audio_link=audio, max_senses=max_senses, frequency_details=frequency_details)
+                             audio_link=audio, max_senses=max_senses, frequency_details=frequency_details,
+                             rarity_gem=rarity_gem)
         # kanji section folded: the unfolded card (placeholder readings, same number of lines) tells how much room
         # it will take after a click on a kanji
         term = ((result[0].get("headwords") or [{}])[0]).get("term", "")
@@ -207,7 +208,8 @@ class CardPart:
         apply_lookup(self.overlay, shown.hit, shown.entries, shown.anki,
                      kanji=shown.kanji if shown.kanji_open else None, dictionaries=self._dictionaries(),
                      audio=self.s.card_audio, kanji_measure=None if shown.kanji_open else self._cached_kanji(shown),
-                     max_senses=self.s.card_senses, frequency_details=self.s.frequency_details)
+                     max_senses=self.s.card_senses, frequency_details=self.s.frequency_details,
+                     rarity_gem=self.s.rarity_gem)
 
     def _on_card_link(self, link: str) -> None:
         if link == ADD_LINK:
