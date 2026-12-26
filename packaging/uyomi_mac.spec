@@ -24,6 +24,7 @@ ICON = os.environ.get("UYOMI_ICNS")   # made by make_mac_app.sh from assets/uyom
 
 datas = [
     (str(ROOT / "assets" / "uyomi.ico"), "assets"),
+    (str(ROOT / "assets" / "ui"), "assets/ui"),
     (str(ROOT / "data" / "jlpt"), "data/jlpt"),
     (str(ROOT / "uyomi" / "locale"), "uyomi/locale"),
     (str(ROOT / "uyomi" / "dictionary" / "ja_transforms.json"), "uyomi/dictionary"),

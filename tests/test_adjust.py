@@ -1,6 +1,5 @@
-"""Shorten / lengthen the card's word (Shift+Q / Shift+D) and choose another split in "also"."""
+"""Shorten / lengthen the card's word (Shift+Q / Shift+D)."""
 from uyomi.anki import AnkiResult, sentence_parts
-from uyomi.card import ALT_LINK, card_html
 from uyomi.config import Settings
 from uyomi.engines import RawLine, RawWord
 from uyomi.layout import build_page
@@ -86,15 +85,6 @@ def test_shorten_then_lengthen_walks_through_the_lengths_found_by_yomitan():
     assert app.shown.entries[0] is TABEMONO and len(app.overlay.span) == 3
     app.adjust_match(+1)
     assert app.overlay.banner == "Pas de mot plus long"
-
-
-def test_also_words_are_links_that_select_that_entry():
-    assert f"{ALT_LINK}1" in card_html(ENTRIES, alt_links=True) and ALT_LINK not in card_html(ENTRIES)
-    app = make_app()
-    app._on_card_link(f"{ALT_LINK}1")
-    assert app.shown.entries[0] is TABERU and len(app.overlay.span) == 2
-    app._on_card_link(f"{ALT_LINK}99")                                   # stale link: nothing
-    assert app.shown.entries[0] is TABERU
 
 
 def test_anki_gets_the_chosen_word_not_the_default_one():

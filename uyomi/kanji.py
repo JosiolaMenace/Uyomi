@@ -68,8 +68,9 @@ def sound_variants(base: str) -> list[str]:
     return found
 
 
-def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Optional[list[Optional[Reading]]]:
-    """Splits the reading `seg` of a run of kanji, one piece per kanji (None: impossible)."""
+def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Optional[list[tuple]]:
+    """Splits the reading `seg` of a run of kanji, one (reading, kana) per kanji
+    (None: impossible; no reading for 々)."""
     if not chars:
         return [] if not seg else None
     ch = chars[0]
@@ -96,11 +97,11 @@ def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Op
                     hit = next((w for w in sound_variants(r.base) if w and rest_seg.startswith(w)), None)
                     if hit is None:
                         break
-                    repeat.append(None)
+                    repeat.append((None, hit))
                     rest_chars, rest_seg = rest_chars[1:], rest_seg[len(hit):]
                 rest = _split_run(rest_chars, rest_seg, entries, after)
                 if rest is not None:
-                    return [r] + repeat + rest
+                    return [(r, v)] + repeat + rest
     return None
 
 
@@ -110,9 +111,8 @@ class Split:
     whole: list[tuple[str, str]]             # runs of kanji read as a whole: (今年, ことし)
 
 
-def split_reading(term: str, reading: str, entries: dict[str, dict]) -> Split:
-    """Gives each kanji of `term` the reading it has in this word."""
-    reading = to_hiragana(reading or "")
+def _match(term: str, reading: str, entries: dict[str, dict]) -> list[tuple[str, Optional[str], Optional[list]]]:
+    """The word cut into runs of kanji and runs of kana: (text, its part of the reading, its reading per kanji)."""
     runs: list[tuple[bool, str]] = []
     for c in term:
         kanji = is_kanji(c) or c == REPEAT
@@ -142,19 +142,42 @@ def split_reading(term: str, reading: str, entries: dict[str, dict]) -> Split:
                 return [(text, seg, parts)] + rest
         return None
 
-    path = (walk(0, 0, True) or walk(0, 0, False)) if reading and reading != term else None
+    return ((walk(0, 0, True) or walk(0, 0, False)) if reading and reading != term else None) or []
+
+
+def split_reading(term: str, reading: str, entries: dict[str, dict]) -> Split:
+    """Gives each kanji of `term` the reading it has in this word."""
     used: dict[str, Reading] = {}
     whole: list[tuple[str, str]] = []
-    for text, seg, parts in path or []:
+    for text, seg, parts in _match(term, to_hiragana(reading or ""), entries):
         if seg is None:
             continue
         if parts is None:
             whole.append((text, seg))
             continue
-        for ch, r in zip(text, parts):
+        for ch, (r, _kana) in zip(text, parts):
             if r is not None and ch not in NOT_OWN:
                 used.setdefault(ch, r)
     return Split(used, whole)
+
+
+def furigana(term: str, reading: str, entries: dict[str, dict]) -> list[tuple[str, str]]:
+    """The word in pieces, each with the reading to write above it ("" above kana): 食べ物 -> (食, た) (べ, "") (物, もの).
+    Kanji whose own readings are not known (`entries`), or that are read as a whole (今年 ことし), stay together."""
+    if not reading or reading == term:
+        return [(term, "")]
+    kana, out = to_hiragana(reading), []
+    shown = reading if len(reading) == len(kana) else kana   # as the dictionary writes it, katakana included
+    at = 0
+    for text, seg, parts in _match(term, kana, entries):
+        if seg is None:
+            out.append((text, ""))
+            at += len(to_hiragana(text))
+            continue
+        for piece, size in ([(text, len(seg))] if parts is None else [(c, len(k)) for c, (_r, k) in zip(text, parts)]):
+            out.append((piece, shown[at:at + size]))
+            at += size
+    return out or [(term, reading)]
 
 
 def main_readings(entry: dict, used: Optional[Reading] = None) -> list[Reading]:
@@ -177,14 +200,14 @@ def main_readings(entry: dict, used: Optional[Reading] = None) -> list[Reading]:
 
 # ---------------------------------------------------------------- HTML (card)
 CSS = """
-.kc { font-size: 20px; color: #FFFFFF; }
-.kon { font-size: 13.5px; color: #C9C9C9; }
-.kun { font-size: 13.5px; color: #C9C9C9; }
-.kok { color: #7A7A7A; }
-.kuse { color: #9CC7FF; font-weight: 600; }
-.ksep { color: #5E5E5E; }
-.kmean { font-size: 11.5px; color: #8A8A8A; }
-.kwhole { font-size: 11.5px; color: #8A8A8A; }
+.kc { font-size: 20px; color: #FFF4E6; }
+.kon { font-size: 13.5px; color: #E3D6C9; }
+.kun { font-size: 13.5px; color: #E3D6C9; }
+.kok { color: #A3958A; }
+.kuse { color: #F27E67; font-weight: 600; }
+.ksep { color: #6A5D55; }
+.kmean { font-size: 11.5px; color: #A3958A; }
+.kwhole { font-size: 11.5px; color: #A3958A; }
 """
 
 

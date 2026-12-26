@@ -52,7 +52,7 @@ def test_badge_on_card_before_frequency(tmp_path):
              "frequencies": [{"dictionary": "BCCWJ", "frequency": 199}],
              "definitions": [{"dictionary": "Jitendex.org", "sequences": [1358280], "entries": ["to eat"]}]}
     h = card_html([entry], jlpt=idx, frequency_details=True)
-    assert h.index("JLPT N5") < h.index("news13k") < h.index("BCCWJ 199")
+    assert h.index("JLPT&nbsp;N5") < h.index("news13k") < h.index("BCCWJ&nbsp;<b>199</b>")
     none = dict(entry, headwords=[{"term": "似顔絵", "reading": "にがおえ"}],
                 definitions=[{"dictionary": "Jitendex.org", "sequences": [1314620], "entries": ["portrait"]}])
     assert "JLPT" not in card_html([none], jlpt=idx, frequency_details=True)

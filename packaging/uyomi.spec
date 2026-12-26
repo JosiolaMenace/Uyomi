@@ -21,6 +21,7 @@ ICON = str(ROOT / "assets" / "uyomi.ico")
 
 datas = [
     (str(ROOT / "assets" / "uyomi.ico"), "assets"),
+    (str(ROOT / "assets" / "ui"), "assets/ui"),
     (str(ROOT / "data" / "jlpt"), "data/jlpt"),
     (str(ROOT / "uyomi" / "locale"), "uyomi/locale"),
     (str(ROOT / "uyomi" / "dictionary" / "ja_transforms.json"), "uyomi/dictionary"),

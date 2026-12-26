@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Optional
 
 from .anki import SENTENCE_REACH, AnkiAdder, AnkiResult
-from .card import ADD_LINK, ALT_LINK, AUDIO_LINK, KANJI_LINK, OPEN_LINK, card_html, dictionary_names, message_html
+from .card import (ADD_LINK, AUDIO_LINK, EXPAND_LINK, KANJI_LINK, OPEN_LINK, card_html,
+                   dictionary_names, message_html)
 from .i18n import tr
 from .kanji import kanji_chars
 from .layout import sentence_context
@@ -44,32 +45,35 @@ KANJI_PLACEHOLDER = {"onyomi": ["ショク", "ジキ"], "kunyomi": ["く.う", "
 def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] = None,
                  kanji: Optional[dict[str, dict]] = None, dictionaries: tuple[str, str] = ("", ""),
                  audio: bool = False, kanji_measure: Optional[dict[str, dict]] = None,
-                 max_senses: int = 3, frequency_details: bool = False, rarity_gem: bool = False) -> None:
+                 max_senses: int = 3, frequency_details: bool = False,
+                 compact: bool = False) -> None:
     """Updates the overlay with a lookup result (list of entries) or an error.
     `kanji`: readings of the word's kanji to show (section opened by a click on a kanji);
     `dictionaries`: main and backup dictionaries chosen in the settings; `audio`: ▶ button;
     `kanji_measure`: the real readings of the word's kanji when already known (section still folded), to measure
-    the room the unfolded card will take; otherwise typical readings are used."""
+    the room the unfolded card will take; otherwise typical readings are used; `compact`: card on one line."""
     if isinstance(result, Exception):
         overlay.set_hover(hit.char, [], message_html(str(result), error=True), hit.block.vertical)
     elif not result:
         overlay.set_hover(hit.char, [], None, hit.block.vertical)
     else:
-        def card(kanji_section: Optional[dict[str, dict]]) -> str:
+        def card(kanji_section: Optional[dict[str, dict]], compact: bool = False) -> str:
             return card_html(result, anki_status=anki.status if anki else None,
                              anki_message=anki.message if anki else "", anki_button_shown=True,
                              anki_forceable=bool(anki and anki.forceable),
                              anki_open_shown=bool(anki and anki.note_ids
                                                   and anki.status in ("present", "added", "duplicate")),
-                             kanji_links=True, kanji=kanji_section, alt_links=True, dictionaries=dictionaries,
+                             kanji_links=True, kanji=kanji_section, dictionaries=dictionaries,
                              audio_link=audio, max_senses=max_senses, frequency_details=frequency_details,
-                             rarity_gem=rarity_gem)
+                             compact=compact, readings=kanji or kanji_measure)
         # kanji section folded: the unfolded card (placeholder readings, same number of lines) tells how much room
         # it will take after a click on a kanji
         term = ((result[0].get("headwords") or [{}])[0]).get("term", "")
         measure = kanji_measure or {c: KANJI_PLACEHOLDER for c in kanji_chars(term)}
         unfolded = card(measure) if not kanji and kanji_chars(term) else None
-        overlay.set_hover(hit.char, hit.block.span(hit.offset, match_length(result)), card(kanji),
+        if compact:   # a click shows the whole card: the room it needs is kept in the same way
+            unfolded = card(kanji)
+        overlay.set_hover(hit.char, hit.block.span(hit.offset, match_length(result)), card(kanji, compact),
                           hit.block.vertical, unfolded=unfolded)
 
 
@@ -90,6 +94,7 @@ class Shown:
         self.key, self.hit, self.text, self.entries = key, hit, text, entries
         self.all_entries = list(entries)                 # Yomitan's order; entries[0] = match shown
         self.anki: Optional[AnkiResult] = None
+        self.full = False                                # compact card opened by a click
         self.kanji_open = False                          # kanji readings section unfolded
         self.kanji: Optional[dict[str, dict]] = None     # readings loaded (None: not yet)
 
@@ -112,8 +117,7 @@ class CardPart:
             return
         t = time.perf_counter()
         self.overlay.popup.set_card(card_html([WARM_UP_ENTRY], anki_button_shown=True, anki_status="present",
-                                              anki_message="Uyomi", anki_open_shown=True, kanji_links=True,
-                                              alt_links=True))
+                                              anki_message="Uyomi", anki_open_shown=True, kanji_links=True))
         self.overlay.popup.set_card(None)
         log.info("card prepared (fonts loaded): %.0f ms", (time.perf_counter() - t) * 1000)
 
@@ -209,23 +213,20 @@ class CardPart:
                      kanji=shown.kanji if shown.kanji_open else None, dictionaries=self._dictionaries(),
                      audio=self.s.card_audio, kanji_measure=None if shown.kanji_open else self._cached_kanji(shown),
                      max_senses=self.s.card_senses, frequency_details=self.s.frequency_details,
-                     rarity_gem=self.s.rarity_gem)
+                     compact=self.s.card_compact and not shown.full)
 
     def _on_card_link(self, link: str) -> None:
         if link == ADD_LINK:
             self.add_to_anki()
+        elif link == EXPAND_LINK and self.shown is not None:
+            self.shown.full = True
+            self._render(self.shown)
         elif link == KANJI_LINK:
             self.toggle_kanji()
         elif link == OPEN_LINK:
             self.open_in_anki()
         elif link == AUDIO_LINK:
             self.play_word_audio()
-        elif link.startswith(ALT_LINK) and self.shown is not None:
-            try:
-                entry = self.shown.entries[int(link[len(ALT_LINK):])]
-            except (ValueError, IndexError):
-                return
-            self._select_entry(self.shown, entry)
 
     # ------------------------------------------------------------ another match of the hovered text
     def adjust_match(self, step: int) -> None:
@@ -393,7 +394,7 @@ class CardPart:
         # the word of the card now: the wheel may change it before Anki answers
         entries, word, length = shown.entries, shown.word, match_length(shown.entries)
 
-        # another match chosen (Shift+Q / Shift+D, "also"): Yomitan must look up exactly that text
+        # another match chosen (Shift+Q / Shift+D): Yomitan must look up exactly that text
         lookup = shown.text if shown.entries[0] is shown.all_entries[0] else shown.text[:length]
         # sentence the OCR cut into two paragraphs (slightly wide line spacing): glued back together
         block, offset = shown.hit.block, shown.hit.offset
@@ -413,7 +414,7 @@ class CardPart:
         self.anki_pool.submit(task)
 
     def _on_anki_done(self, shown: Shown, result: AnkiResult, word: Optional[tuple[str, str]] = None) -> None:
-        """`word`: the one asked about. The card may show another one by now (wheel, "also"): ✓ is not for it."""
+        """`word`: the one asked about. The card may show another one by now (wheel): ✓ is not for it."""
         word = word or shown.word
         current = word == shown.word
         if result.status == "duplicate" and result.forceable:

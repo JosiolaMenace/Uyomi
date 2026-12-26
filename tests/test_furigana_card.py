@@ -1,0 +1,159 @@
+"""The card with the reading above the word, the compact card, and the settings in the same colors."""
+import re
+from pathlib import Path
+
+import pytest
+from PySide6.QtWidgets import QApplication
+
+from uyomi.app_card import apply_lookup
+from uyomi.card import COMPACT, EXPAND_LINK, card_html, short_gloss
+from uyomi.config import Settings
+from uyomi.kanji import furigana
+from uyomi.overlay import POPUP_WIDTH, CardPopup
+from uyomi.yomitan import Sense
+
+KANJI = {"約": {"onyomi": ["ヤク"]}, "束": {"onyomi": ["ソク"]}, "食": {"kunyomi": ["た.べる"]}, "物": {"kunyomi": ["もの"]},
+         "人": {"kunyomi": ["ひと"]}}
+
+
+@pytest.fixture(autouse=True)
+def qt():
+    yield QApplication.instance() or QApplication([])
+
+
+def entry(term, reading, *glosses):
+    return {"headwords": [{"term": term, "reading": reading, "sources": [{"originalText": term}]}],
+            "definitions": [{"dictionary": "Jitendex.org", "entries": [g]} for g in glosses or ("meaning",)],
+            "frequencies": [{"dictionary": "BCCWJ", "frequency": 50, "headwordIndex": 0}]}
+
+
+def shown(html, scale=1.0):
+    popup = CardPopup(exclude_capture=False)
+    popup.set_style(scale)
+    popup.set_card(html)
+    return popup
+
+
+# ---------------------------------------------------------------- reading above the word
+@pytest.mark.parametrize("term, reading, known, pieces", [
+    ("約束", "やくそく", KANJI, [("約", "やく"), ("束", "そく")]),
+    ("約束", "やくそく", {}, [("約束", "やくそく")]),                                  # kanji not known: as a whole
+    ("食べ物", "たべもの", {}, [("食", "た"), ("べ", ""), ("物", "もの")]),
+    ("人々", "ひとびと", KANJI, [("人", "ひと"), ("々", "びと")]),
+    ("今年", "ことし", {"今": {"onyomi": ["コン"]}, "年": {"kunyomi": ["とし"]}}, [("今年", "ことし")]),
+    ("Tシャツ", "ティーシャツ", {}, [("Tシャツ", "ティーシャツ")]),
+    ("ありがとう", "ありがとう", {}, [("ありがとう", "")]),
+    ("猫", "ネコ", {}, [("猫", "ネコ")]),
+])
+def test_each_kanji_gets_its_part_of_the_reading(term, reading, known, pieces):
+    assert furigana(term, reading, known) == pieces
+
+
+@pytest.mark.parametrize("scale", [0.8, 1.0, 2.0])
+def test_the_reading_is_drawn_above_its_kanji_and_inside_the_card(scale):
+    popup = shown(card_html([entry("約束", "やくそく")], readings=KANJI, kanji_links=True), scale)
+    (first, yaku, _), (second, soku, _) = popup.furigana()
+    assert (yaku, soku) == ("やく", "そく") and first.right() <= second.left() + 2
+    assert first.top() >= 0 and first.bottom() < popup.height() / 2
+
+
+def test_readings_too_wide_for_their_kanji_never_overlap():
+    known = {"志": {"kunyomi": ["こころざし"]}, "承": {"kunyomi": ["うけたまわ.る"]}}
+    popup = shown(card_html([entry("志承", "こころざしうけたまわ")], readings=known))
+    (rect, kana, _), = popup.furigana()
+    assert kana == "こころざしうけたまわ" and rect.left() >= 0                        # written as one, above both
+    popup = shown(card_html([entry("東日本大震災復興構想会議" * 3, "ひがしにほんだいしんさい" * 6)]))
+    (rect, _kana, px), = popup.furigana()
+    assert rect.right() <= popup.width() and px < 13
+
+
+def test_the_word_is_selected_and_copied_whole():
+    popup = shown(card_html([entry("食べ物", "たべもの", "food")], readings=KANJI, kanji_links=True))
+    popup.view.selectAll()
+    assert "食べ物" in popup.selected_text()
+
+
+# ---------------------------------------------------------------- compact card
+@pytest.mark.parametrize("gloss, short", [
+    ("to live on (e.g. a salary); to subsist", "to live on"), ("promise, agreement", "promise"),
+    ("(archaic)", "(archaic)"), ("word that goes on and on and on for ever", "word that goes on and on…")])
+def test_one_translation_without_synonyms(gloss, short):
+    assert short_gloss(Sense(glosses=[gloss, "another"])) == short
+
+
+def test_compact_card_has_two_translations_on_one_line():
+    html = card_html([entry("約束", "やくそく", "promise; agreement", "appointment", "contract")], compact=True,
+                     anki_button_shown=True)
+    text = re.sub(r"(?s)<style>.*?</style>|<[^>]+>", "", html).replace("&nbsp;", " ")
+    assert "約束  やくそくpromise  |  appointment" in text
+    assert "agreement" not in text and "contract" not in text
+    popup, whole = shown(html), shown(card_html([entry("約束", "やくそく", "promise")]))
+    assert popup.width() < POPUP_WIDTH and popup.height() < whole.height() / 2
+    assert popup.view.document().size().height() < 45                                  # a single line
+    one = card_html([entry("志", "こころざし", "will", "will")], compact=True)
+    assert "class='bar'" not in one                                                    # the same word twice: once
+
+
+def test_compact_card_says_when_anki_refuses():
+    e = [entry("約束", "やくそく", "promise")]
+    assert "Anki fermé" in card_html(e, compact=True, anki_status="error", anki_message="Anki fermé")
+    assert "Basic" not in card_html(e, compact=True, anki_status="present", anki_message="Basic")
+
+
+def test_a_click_opens_the_whole_card_and_the_next_word_is_compact_again():
+    from uyomi.app_card import CardPart, Shown
+
+    class Overlay:
+        def set_hover(self, char, span, card, vertical, unfolded=None):
+            self.card, self.unfolded = card, unfolded
+
+    class Block:
+        vertical = False
+
+        def span(self, *_a):
+            return []
+
+    class Hit:
+        char, block, offset = None, Block(), 0
+
+    app = CardPart()
+    app.s, app.overlay, app.kanji_cache = Settings(card_compact=True), Overlay(), {}
+    app._dictionaries = lambda: ("", "")
+    app.shown = Shown(None, Hit(), "約束", [entry("約束", "やくそく")])
+    app._render(app.shown)
+    assert app.overlay.card.startswith(COMPACT) and EXPAND_LINK in app.overlay.card
+    assert app.overlay.unfolded and not app.overlay.unfolded.startswith(COMPACT)       # room kept for the whole card
+    app._on_card_link(EXPAND_LINK)
+    assert not app.overlay.card.startswith(COMPACT)
+    app._render(Shown(None, Hit(), "食べ物", [entry("食べ物", "たべもの")]))
+    assert app.overlay.card.startswith(COMPACT)
+    apply_lookup(app.overlay, Hit(), [entry("約束", "やくそく")])
+    assert not app.overlay.card.startswith(COMPACT)                                    # off at first
+
+
+# ---------------------------------------------------------------- settings
+def test_compact_option_is_seen_in_the_preview_and_kept(tmp_path):
+    from uyomi.settings_ui import SettingsDialog
+    dialog = SettingsDialog(Settings(), False)
+    assert not dialog.card_compact.isChecked() and not dialog.preview.compact
+    dialog.card_compact.setChecked(True)
+    assert dialog.preview.compact
+    dialog._accept()
+    dialog.result_settings()[0].save(tmp_path / "settings.json")
+    assert Settings.load(tmp_path / "settings.json").card_compact is True
+    dialog._reset_card_looks()
+    assert not dialog.card_compact.isChecked()
+    dialog.deleteLater()
+
+
+def test_the_settings_are_readable_in_light_and_dark():
+    from uyomi import look
+    from test_card_window import contrast
+
+    def rgb(color):
+        return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+    for colors in (look.LIGHT, look.DARK):
+        for text, back in (("text", "page"), ("text", "card"), ("muted", "page"), ("muted", "card"), ("on", "accent")):
+            assert contrast(rgb(colors[text]), rgb(colors[back])) >= 4.5, (text, back)
+        assert not re.search(r"\{\w+\}", look.sheet(colors))
+        assert all(Path(f).exists() for f in re.findall(r'url\("([^"]+)"\)', look.sheet(colors)))

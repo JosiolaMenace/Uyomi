@@ -91,18 +91,18 @@ def test_the_buttons_stay_beside_the_first_line_of_a_long_word(monkeypatch):
         while block.isValid():
             top, line = layout.blockBoundingRect(block).top(), block.layout().lineAt(0)
             if block.text().startswith(term[0]) and word is None:
-                word, lines = top + line.y() + line.height() / 2, block.layout().lineCount()
-            if "\ufffc" in block.text():
-                buttons = top + line.y() + line.height() / 2
+                word, lines = top + line.y() + (line.ascent() + line.descent()) / 2, block.layout().lineCount()
+            if "\ufffc" in block.text() and buttons is None:   # the bar at the bottom is an image too
+                buttons = top + line.y() + (line.ascent() + line.descent()) / 2
             block = block.next()
         return word, buttons, lines
     word, buttons, lines = middles("読む", "よむ")
     assert lines == 1 and abs(word - buttons) <= 1
-    word, buttons, lines = middles("東日本大震災復興構想会議", "ひがしにほんだいしんさいふっこうこうそうかいぎ")
+    word, buttons, lines = middles("東日本大震災復興構想会議" * 2, "ひがしにほんだいしんさいふっこうこうそうかいぎ" * 2)
     assert lines > 1 and abs(word - buttons) <= 1
     from uyomi import card                                 # fonts change the heights from one system to the other
     styled = card.styled_card
-    for size, other in (("font-size: 22px", "font-size: 10px"), ("font-size:11px", "font-size:26px")):
+    for size, other in (("font-size: 22px", "font-size: 14px"), ("height='22'", "height='40'")):
         monkeypatch.setattr(card, "styled_card", lambda *a: styled(*a).replace(size, other))
         word, buttons, lines = middles("東日本大震災復興構想会議" * 4, "ひがしにほん")
         assert lines > 1 and abs(word - buttons) <= 1, other
@@ -133,7 +133,10 @@ def test_every_text_of_the_card_is_readable_in_both_themes(theme):
     colors = {name: tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
               for name, color in re.findall(r"\.(\w+) \{[^}]*?(?<!-)color: #([0-9A-Fa-f]{6})", css)}
     assert {"hw", "rd", "sense", "kok", "kmean"} <= set(colors)
-    faint = {name: round(contrast(c, back), 1) for name, c in colors.items() if contrast(c, back) < 4}
+    from uyomi.overlay import CHIP_BACK, CHIP_JLPT
+    behind = {"jl": CHIP_JLPT.getRgb()[:3], "fq": CHIP_BACK[theme].getRgb()[:3]}      # on their own background
+    faint = {name: round(contrast(c, behind.get(name, back)), 1) for name, c in colors.items()
+             if contrast(c, behind.get(name, back)) < 4}
     assert set(faint) <= {"ksep"}, faint                    # only the bar between the readings may be discreet
 
 
@@ -142,13 +145,13 @@ def test_no_english_left_on_a_french_card():
         {"tag": "span", "title": "word usually written using kana alone", "data": {"code": "uk"}, "content": "kana"},
         {"tag": "ul", "data": {"content": "glossary"}, "content": [{"tag": "li", "content": "xxx"}]}]}
     html = card_html([entry("今年", "ことし", uk, "yyy", "zzz"), entry("来年", "らいねん", "www")], max_senses=1,
-                     anki_status="present", anki_message="Basic", alt_links=True,
+                     anki_status="present", anki_message="Basic",
                      kanji={"今": {"onyomi": ["コン"], "kunyomi": ["いま"], "definitions": ["vvv"]},
                             "年": {"onyomi": ["ネン"], "kunyomi": ["とし"], "definitions": ["uuu"]}})
     text = re.sub(r"(?s)<style>.*?</style>|<[^>]+>", " ", html)
-    for english in ("usually kana", "more", "also", "in Anki", "reading of the whole word"):
+    for english in ("usually kana", "more", "in Anki", "reading of the whole word"):
         assert english not in text.replace("dans Anki", "")
-    for french in ("surtout en kana", "+ 2 sens", "aussi", "dans Anki · Basic", "lecture du mot entier"):
+    for french in ("surtout en kana", "+ 2 sens", "dans Anki · Basic", "lecture du mot entier"):
         assert french in text
 
 
@@ -158,12 +161,6 @@ def test_every_language_offered_gets_its_label():
     labels = {name: dictionary_language(f"JMdict ({name.capitalize()})") for name in LANGUAGES.values()
               if name != "english"}
     assert all(labels.values()), labels
-
-
-def test_the_other_reading_of_the_same_spelling_is_offered():
-    """辛い is からい (spicy) or つらい (painful): two words, even written alike."""
-    html = card_html([entry("辛い", "からい"), entry("辛い", "つらい"), entry("辛い", "からい", "again")], alt_links=True)
-    assert "辛い つらい</a>" in html and "辛い からい</a>" not in html
 
 
 # ---------------------------------------------------------------- messages and area picker

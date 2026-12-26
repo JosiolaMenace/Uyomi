@@ -261,7 +261,7 @@ class Settings:
     card_senses: int = 3                # meanings shown on the card (see CARD_SENSES)
     card_audio: bool = False            # ▶ button on the card: listen to the word (JapanesePod101, on click only)
     frequency_details: bool = False     # card: JLPT level, newspaper tag and frequency rank instead of "common / rare"
-    rarity_gem: bool = False            # card: rarity from 1 to 10, a gem that fills up, instead of "common / rare"
+    card_compact: bool = False          # card on one line (word, reading, two translations), opened by a click
 
     @classmethod
     def load(cls, path: Path = SETTINGS_FILE) -> "Settings":

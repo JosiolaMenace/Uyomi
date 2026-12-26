@@ -73,7 +73,7 @@ select. If you can see it on your screen, you can look it up.
 - **Reads any window, even games**: the screen is read on demand (no browser extension or text hooker needed),
   horizontal and vertical text, furigana ignored.
 - **Dictionary cards, offline**: meanings, deinflection with the conjugation named (読んだ → 読む, past), reading,
-  how common the word is, an example sentence, kanji readings and other possible words. Shorten or lengthen the
+  how common the word is, an example sentence and kanji readings. Shorten or lengthen the
   matched word with the mouse wheel. Add any Yomitan dictionary (.zip). Already a Yomitan user? Uyomi can look
   words up through Yomitan in your browser instead.
 - **Anki sentence mining in one key**: Alt+A (or ＋) adds a clean card (through AnkiConnect) with the word, its
@@ -314,8 +314,7 @@ Mac).
    fails (no internet), the welcome window offers **Try again**, and Uyomi tries again by itself at its next start.
 2. **Try it.** Open some Japanese text (a web page, a game, an image), press **Alt+S** (**⌥S** on a Mac), then
    rest the mouse on a word: its card appears after 0.2 s. Press **Esc** or click outside the card to close it.
-   On each card, one badge says how common the word is: **very common**, **common**, **uncommon** or **rare**.
-   Prefer a number? **Settings › Card › Rarity from 1 to 10** shows a gem that fills up instead.
+   On each card, a bar says how common the word is, from full (**very common**) to nearly empty (**rare**).
 3. **More dictionaries** (optional): **Settings › Dictionaries › Recommended dictionaries…** downloads one in a
    click (JMdict in other languages, names…); **Import…** adds your own Yomitan `.zip` files (**do not unzip
    them**). The same list orders and removes them.
@@ -382,7 +381,7 @@ undoes every change, **Help** opens this page, **Apply** tries the settings with
 |---|---|
 | **General** | Language of Uyomi, start with Windows / open at login on a Mac, the "Ready" notification |
 | **Reading** | What Alt+S reads (window, around the mouse, whole screen, fixed area); hover or hold a key to look up, and the wait before the card; the key to copy text; for games and visual novels, reading again when the line changes or after a click |
-| **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); kanji readings always shown; rarity from 1 to 10; ▶ pronunciation button; frequency details (JLPT level, rank) |
+| **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); compact card on one line; kanji readings always shown; ▶ pronunciation button; frequency details (JLPT level, rank) |
 | **Dictionaries** | Built-in (offline) or Yomitan in the browser; the imported dictionaries (recommended ones in one click, import, order, remove); which one gives the meanings, and the optional second-language line |
 | **Keys and mouse** | All the shortcuts; what a click and the wheel do on the overlay; **Mouse on the overlay** for games |
 | **Anki** | Card model, deck, pronunciation on the cards, which decks count as "already known" |

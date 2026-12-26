@@ -226,8 +226,8 @@ def test_entry_has_the_shape_the_card_reads(local):
     assert main[0].glosses == ["to eat"] and second[0].glosses == ["manger"]
     assert summarize(e)["glosses"] == ["to eat"]
     html = card_html([e], frequency_details=True)
-    assert "食べる" in html and "to eat" in html and "BCCWJ 500" in html
-    assert "BCCWJ" not in card_html([e]) and "très courant" in card_html([e])   # by default: one simple badge
+    assert ">食</a>べる" in html and "to eat" in html and "BCCWJ&nbsp;<b>500</b>" in html
+    assert "BCCWJ" not in card_html([e]) and "très courant" in card_html([e])   # by default: one word
 
 
 def test_shorter_matches_follow_for_the_adjust_keys(local):

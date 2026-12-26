@@ -15,15 +15,19 @@ import math
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import (QColor, QCursor, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
-                           QPainterPath, QPalette, QPen, QPolygonF, QRegion, QTextCharFormat, QTextDocument, QTextTable)
+from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
+                           QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF, QRegion, QTextCharFormat,
+                           QTextDocument, QTextTable)
 from PySide6.QtWidgets import QApplication, QFrame, QTextBrowser, QWidget
 
 from .model import Box, Char, Page
 from .native import exclude_from_capture, keep_passive
 
 POPUP_WIDTH = 420
-POPUP_PAD = 10
+POPUP_PAD = 16
+POPUP_RADIUS = 14
+COMPACT_PAD = 9     # above and below the line of the compact card
+COMPACT_WIDEST = 1.5   # width of the compact card, at most, compared with the usual one
 POPUP_GAP = 8    # between the card and the word
 POPUP_EDGE_GAP = 4   # between the card and the edge of the screen
 SMALLEST_TEXT = 0.6  # a card taller than the screen: its text is reduced, down to this size
@@ -37,21 +41,28 @@ SELECT_EDGE = QColor(60, 140, 255, 235)
 COPIED_FILL = QColor(90, 210, 120, 80)     # brief green flash: selected text copied
 COPIED_EDGE = QColor(60, 190, 100, 235)
 HOVER_EDGE = QColor(80, 160, 255, 220)
-POPUP_BG = QColor(26, 26, 32, 244)
-POPUP_EDGE = QColor(255, 255, 255, 40)
-POPUP_TEXT = QColor(236, 236, 236)
+# Colors of Uyomi's icon: cream on a warm black, or the reverse, and its orange
+ORANGE = QColor(0xE0, 0x53, 0x3A)
+POPUP_BG = QColor(31, 27, 25, 246)
+POPUP_EDGE = QColor(255, 244, 230, 34)
+POPUP_TEXT = QColor(255, 244, 230)
 # background, border and text of the card depending on the theme ("Card theme" setting)
 POPUP_THEMES = {"dark": (POPUP_BG, POPUP_EDGE, POPUP_TEXT),
-                "light": (QColor(250, 250, 247, 248), QColor(0, 0, 0, 55), QColor(30, 30, 30))}
-BANNER_BG = QColor(26, 26, 32, 225)        # messages: plain dark pill
-BANNER_TEXT = QColor(236, 236, 236)
+                "light": (QColor(255, 250, 243, 250), QColor(90, 60, 40, 50), QColor(42, 33, 29))}
+# the large う of the icon behind the text, barely visible
+WATERMARK = {"dark": QColor(255, 244, 230, 13), "light": QColor(224, 83, 58, 24)}
+FURIGANA_COLOR = {"dark": QColor(0xF2, 0x7E, 0x67), "light": QColor(0xB5, 0x38, 0x22)}
+CHIP_BACK = {"dark": QColor(0x43, 0x39, 0x33), "light": QColor(0xF0, 0xE2, 0xD3)}   # frequencies (card.CHIP)
+CHIP_JLPT = QColor(0xC7, 0x43, 0x2B)
+FURIGANA_PX = 13     # at a text size of 100 %
+# text of the images (buttons) and unfilled marks of the bar
+IMAGE_TEXT = {"dark": QColor(0xFF, 0xF4, 0xE6), "light": QColor(0x2A, 0x21, 0x1D)}
+IMAGE_MUTED = {"dark": QColor(0xB8, 0xAA, 0x9D), "light": QColor(0x6C, 0x5F, 0x57)}
+IMAGE_EMPTY = {"dark": QColor(0x4A, 0x40, 0x3A), "light": QColor(0xE3, 0xD5, 0xC6)}
+BANNER_BG = QColor(31, 27, 25, 230)        # messages: plain dark pill
+BANNER_TEXT = QColor(255, 244, 230)
 BANNER_WARN = QColor(255, 170, 0, 210)     # error: only an amber edge
 BANNER_TOP = 12                            # below the top of the usable area of the screen (Mac menu bar…)
-ICON_BACK = QColor(0x3A, 0x3D, 0x4A)       # frame of the card's buttons, the same in both themes
-ICON_COLORS = {"play": QColor(0x8F, 0xC1, 0xFF), "add": QColor(0xFE, 0xFE, 0xFE), "open": QColor(0xCF, 0xE0, 0xFF)}
-# ✓ (already in Anki) and … (being added), without frame: drawn on the card's background, according to its theme
-ICON_MARKS = {("done", "dark"): QColor(0x7F, 0xD3, 0x8A), ("done", "light"): QColor(0x1E, 0x7B, 0x34),
-              ("busy", "dark"): QColor(0x9A, 0x9A, 0x9A), ("busy", "light"): QColor(0x66, 0x66, 0x66)}
 
 
 PILL_TEXT = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
@@ -77,82 +88,38 @@ def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False) -> None:
     p.drawText(rect.adjusted(14, 0, -14, 0), PILL_TEXT, text)
 
 
-GEM_TOP, GEM_WIDEST, GEM_TIP = 3.6, 8.4, 19.0          # heights of the gem on the 22 × 22 grid of the icons
-GEM_TABLE, GEM_HALF = 4.8, 8.5                         # half widths: flat top, widest line
-
-
-def gem_level(share: float) -> float:
-    """Height at which the gem must be filled for this share of its surface: by height alone, its tip would make the
-    first levels look empty."""
-    def filled(y: float) -> float:
-        """Surface under this height."""
-        if y >= GEM_WIDEST:
-            return GEM_HALF * (GEM_TIP - y) ** 2 / (GEM_TIP - GEM_WIDEST)
-        half = GEM_TABLE + (GEM_HALF - GEM_TABLE) * (y - GEM_TOP) / (GEM_WIDEST - GEM_TOP)
-        return GEM_HALF * (GEM_TIP - GEM_WIDEST) + (GEM_HALF + half) * (GEM_WIDEST - y)
-    low, high = GEM_TOP, GEM_TIP
-    for _ in range(30):
-        y = (low + high) / 2
-        low, high = (y, high) if filled(y) > share * filled(GEM_TOP) else (low, y)
-    return low
-
-
 @functools.lru_cache(maxsize=64)
-def gem_icon(level: int, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
-    """Rarity of a word (card.rarity_html): a cut gem filled from its tip, from 1 (a drop) to RARITY_MAX (full)."""
-    from .card import RARITY_MAX, rarity_color
-    px = max(1, round(size * ratio))
-    img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
+def bar_icon(filled: int, width: int, height: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
+    """How common a word is (card.bar_image): ten rounded marks, the first `filled` ones in orange."""
+    from .card import RARITY_MAX
+    img = QImage(max(1, round(width * ratio)), max(1, round(height * ratio)),
+                 QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(px / 22.0, px / 22.0)
-    color = QColor(rarity_color(level, theme))
-    faint, light = QColor(color), QColor(255, 255, 255, 80)
-    faint.setAlpha(45)
-    left, right, tip = QPointF(11 - GEM_HALF, GEM_WIDEST), QPointF(11 + GEM_HALF, GEM_WIDEST), QPointF(11, GEM_TIP)
-    top_left, top_right = QPointF(11 - GEM_TABLE, GEM_TOP), QPointF(11 + GEM_TABLE, GEM_TOP)
-    outline = QPolygonF([top_left, top_right, right, tip, left])
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(faint)
-    p.drawPolygon(outline)
-    p.save()
-    p.setClipRect(QRectF(0, gem_level(level / RARITY_MAX), 22, 22))
-    p.setBrush(color)
-    p.drawPolygon(outline)
-    p.setBrush(light)      # facets catching the light, only where the gem is filled
-    inner_left, inner_right = QPointF(11 - 3.6, GEM_WIDEST), QPointF(11 + 3.6, GEM_WIDEST)
-    p.drawPolygon(QPolygonF([left, inner_left, tip]))
-    p.drawPolygon(QPolygonF([top_left, top_right, QPointF(11, GEM_TOP), inner_left]))
-    p.drawPolygon(QPolygonF([QPointF(11, GEM_TOP), inner_right, inner_left]))
-    p.restore()
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QPen(color, 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    p.drawPolygon(outline)
+    step, thick = img.width() / RARITY_MAX, img.height() / 2
+    for i in range(RARITY_MAX):
+        p.setBrush(ORANGE if i < filled else IMAGE_EMPTY[theme])
+        p.drawRoundedRect(QRectF(i * step + step * 0.14, thick / 2, step * 0.72, thick), thick / 2, thick / 2)
     p.end()
     return img
 
 
 @functools.lru_cache(maxsize=32)
 def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
-    """Card button (card.icon_button): rounded frame `size` pixels wide, symbol in the center, drawn
-    at the screen's sharpness (`ratio`: physical pixels per pixel). ▶ listen, ＋ add, ↗ open in Anki;
-    without frame, in the theme's colors: ✓ already in Anki, … being added."""
+    """Card button (card.icon_button), `size` pixels wide: a symbol in round strokes like the う of the icon, in the
+    center, drawn at the screen's sharpness (`ratio`: physical pixels per pixel) and in the theme's colors.
+    ▶ listen, ＋ add, ↗ open in Anki, ⌄ show the whole card; and two marks: ✓ already in Anki, … being added."""
     px = max(1, round(size * ratio))
     img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)   # no devicePixelRatio: the card draws it on `size` pixels (tag)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(px / 22.0, px / 22.0)            # drawn on a 22 × 22 grid, center at (11, 11)
-    mark = ICON_MARKS.get((name, theme if theme == "light" else "dark"))
-    if mark is None:
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(ICON_BACK)
-        p.drawRoundedRect(QRectF(0, 0, 22, 22), 3, 3)
-    color = mark or ICON_COLORS[name]
+    color = {"done": FURIGANA_COLOR, "busy": IMAGE_MUTED}.get(name, IMAGE_TEXT)[theme]
+    p.setPen(QPen(color, 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
     if name == "done":    # ✓
-        p.setPen(QPen(color, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPolyline(QPolygonF([QPointF(6.0, 11.5), QPointF(9.5, 15.0), QPointF(16.0, 7.5)]))
     elif name == "busy":  # …: three dots
         p.setPen(Qt.PenStyle.NoPen)
@@ -163,20 +130,14 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
         h = 10.0
         w = h * 0.9
         left = 11 - w / 2 + w / 12
-        p.setBrush(color)
-        p.setPen(QPen(color, 1.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawPolygon(QPolygonF([QPointF(left, 11 - h / 2), QPointF(left, 11 + h / 2), QPointF(left + w, 11)]))
-    elif name == "add":   # ＋: two bars of the same thickness
-        bar, length = 2.2, 11.0
-        path = QPainterPath()
-        path.setFillRule(Qt.FillRule.WindingFill)
-        path.addRect(QRectF(11 - length / 2, 11 - bar / 2, length, bar))
-        path.addRect(QRectF(11 - bar / 2, 11 - length / 2, bar, length))
-        p.fillPath(path, color)
-    else:                 # ↗: line and tip, centered in the frame
-        lo, hi, head = 6.5, 15.5, 5.5        # from (lo, hi) bottom left to (hi, lo) top right
-        p.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.setBrush(Qt.BrushStyle.NoBrush)
+    elif name == "add":   # ＋
+        p.drawLine(QPointF(5.2, 11), QPointF(16.8, 11))
+        p.drawLine(QPointF(11, 5.2), QPointF(11, 16.8))
+    elif name == "more":  # ⌄
+        p.drawPolyline(QPolygonF([QPointF(6.0, 8.5), QPointF(11.0, 13.5), QPointF(16.0, 8.5)]))
+    else:                 # ↗: line and tip, centered
+        lo, hi, head = 6.5, 15.5, 6.0        # from (lo, hi) bottom left to (hi, lo) top right
         p.drawLine(QPointF(lo, hi), QPointF(hi, lo))
         p.drawPolyline(QPolygonF([QPointF(hi - head, lo), QPointF(hi, lo), QPointF(hi, lo + head)]))
     p.end()
@@ -268,9 +229,9 @@ class CardPopup(QWidget):
         v.viewport().setAutoFillBackground(False)
         v.setStyleSheet("QTextBrowser { background: transparent; border: none; }")
         pal = v.palette()
-        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):  # inactive card: same blue
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):  # inactive card: same color
             pal.setColor(group, QPalette.ColorRole.Text, POPUP_TEXT)
-            pal.setColor(group, QPalette.ColorRole.Highlight, QColor(74, 120, 194))
+            pal.setColor(group, QPalette.ColorRole.Highlight, ORANGE)
             pal.setColor(group, QPalette.ColorRole.HighlightedText, QColor(255, 255, 255))
         v.setPalette(pal)
         v.document().setDocumentMargin(0)
@@ -279,19 +240,22 @@ class CardPopup(QWidget):
         self.width_ratio, self.opacity = 1.0, 1.0
         self.max_width: Optional[int] = None      # largest card that fits on the screen (Overlay.cover)
         self.max_height: Optional[int] = None
+        self.compact = False                      # one line (card.compact_html)
+        self.text_scale = 1.0                     # of the text shown: `scale`, or less on a small screen
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument, scale: float) -> None:
-        """Images of the ▶ ＋ ↗ buttons, of the ✓ … marks and of the gems (card.icon_image), at the text size, at the
+        """Images of the ▶ ＋ ↗ buttons, of the ✓ … marks and of the bars, at the text size, at the
         screen's sharpness and in the theme."""
-        from .card import GEM, ICON_NAMES, ICON_SCHEME, RARITY_MAX, icon_size
+        from .card import BAR, BAR_PX, ICON_NAMES, ICON_SCHEME, RARITY_MAX, icon_size, scaled
         size, ratio = icon_size(scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
         for name in ICON_NAMES:
             doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(ICON_SCHEME + name),
                             card_icon(name, size, float(ratio), self.theme))
         for level in range(1, RARITY_MAX + 1):
-            doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"{ICON_SCHEME}{GEM}{level}"),
-                            gem_icon(level, size, float(ratio), self.theme))
+            doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"{ICON_SCHEME}{BAR}{level}"),
+                            bar_icon(level, scaled(BAR_PX[0], scale), scaled(BAR_PX[1], scale), float(ratio),
+                                     self.theme))
 
     def set_style(self, scale: float = 1.0, theme: str = "dark", width: float = 1.0, opacity: float = 1.0) -> None:
         """Text size (1.15 = 115 %), theme ("dark", "light"), width (1.2 = 120 %) and background opacity
@@ -312,9 +276,12 @@ class CardPopup(QWidget):
         if not html:
             self.hide()
             return
-        width = width or round(POPUP_WIDTH * self.scale * self.width_ratio)
+        from .card import COMPACT
+        self.compact = html.startswith(COMPACT)
+        usual = width or round(POPUP_WIDTH * self.scale * self.width_ratio)
+        width = round(usual * COMPACT_WIDEST) if self.compact else usual
         if self.max_width:
-            width = min(width, self.max_width)
+            usual, width = min(usual, self.max_width), min(width, self.max_width)
         scale = self.scale
         height = self._lay_out(self.view.document(), html, width, scale)
         # taller than the screen (large text, many kanji): wider, then a smaller text, rather than a cut card
@@ -331,18 +298,47 @@ class CardPopup(QWidget):
             doc.setDocumentMargin(0)
             # safety margin: real kanji often have more readings or longer meanings than the
             # dummy readings measured here (one more line per kanji, or "reading of the whole word")
-            self.room = int(self._lay_out(doc, unfolded, width, scale) * ROOM_FACTOR + ROOM_EXTRA * scale)
+            self.room = int(self._lay_out(doc, unfolded, usual if self.compact else width, scale)
+                            * ROOM_FACTOR + ROOM_EXTRA * scale)
+        self.text_scale, pad = scale, POPUP_PAD
+        if self.compact:   # as wide as its line, or as the room there is
+            doc, pad = self.view.document(), COMPACT_PAD
+            width = min(width, math.ceil(doc.idealWidth()) + 2 * POPUP_PAD + 1)
+            doc.setTextWidth(width - 2 * POPUP_PAD)
+            height = math.ceil(doc.size().height()) + 2 * pad
         self.resize(width, height)
-        self.view.setGeometry(POPUP_PAD, POPUP_PAD, width - 2 * POPUP_PAD, height - 2 * POPUP_PAD)
+        self.view.setGeometry(POPUP_PAD, pad, width - 2 * POPUP_PAD, height - 2 * pad)
+        self.update()
 
     def _lay_out(self, doc: QTextDocument, html: str, width: int, scale: float) -> int:
         """Puts the card into the document at this width and text size; returns the height of the whole card."""
-        from .card import styled_card
+        from .card import COMPACT, styled_card
         self._add_icons(doc, scale)
         doc.setHtml(styled_card(html, scale, self.theme))
         doc.setTextWidth(width - 2 * POPUP_PAD)
+        self._tighten_word(doc, 0.0 if html.startswith(COMPACT) else 4 * scale)
         self._raise_buttons(doc)
         return int(math.ceil(doc.size().height())) + 2 + 2 * POPUP_PAD
+
+    @staticmethod
+    def _tighten_word(doc: QTextDocument, below: float) -> None:
+        """The Mac's Japanese fonts leave half a line empty under the word: what follows comes up into it (but for
+        `below` pixels), and what is beside the word is centered on its characters, not on that space."""
+        header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
+        if header is None or header.columns() < 2:
+            return
+        lines = header.cellAt(0, 0).firstCursorPosition().block().layout()
+        empty = lines.lineAt(0).leading() if lines.lineCount() else 0.0
+        if empty < 1:
+            return
+        for column in range(1, header.columns()):
+            cell = header.cellAt(0, column)
+            fmt = cell.format().toTableCellFormat()
+            fmt.setBottomPadding(empty)
+            cell.setFormat(fmt)
+        fmt = header.format()
+        fmt.setBottomMargin(below - empty)
+        header.setFormat(fmt)
 
     @staticmethod
     def _raise_buttons(doc: QTextDocument) -> None:
@@ -366,12 +362,78 @@ class CardPopup(QWidget):
 
         def middle(block) -> float:
             line = block.layout().lineAt(0)
-            return doc.documentLayout().blockBoundingRect(block).top() + line.y() + line.height() / 2
+            return doc.documentLayout().blockBoundingRect(block).top() + line.y() + (line.ascent() + line.descent()) / 2
         top(0, 0.0)
         top(1, 0.0)
         # measured, not worked out from the heights: they depend on the fonts of each system
         gap = middle(word) - middle(buttons)
         top(1 if gap > 0 else 0, abs(gap))
+
+    def _named(self, prefix: str) -> list[tuple[str, QRectF]]:
+        """The pieces of text whose name (anchor) starts with this, in order: the rest of the name, and their place in
+        the document. The rest starts with the number of characters ("3:…"): Qt keeps a name on the first one only."""
+        doc, found = self.view.document(), []
+        layout, block = doc.documentLayout(), doc.begin()
+        while block.isValid():
+            top = layout.blockBoundingRect(block).topLeft()
+            it = block.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                name = next((n for n in fragment.charFormat().anchorNames() if n.startswith(prefix)), None)
+                at = fragment.position() - block.position()
+                line = block.layout().lineForTextPosition(at)
+                if name is None or not line.isValid():
+                    continue
+                name = name[len(prefix):]
+                end = min(at + int(name.partition(":")[0]), line.textStart() + line.textLength())
+                left, right = (float(v[0] if isinstance(v, tuple) else v)
+                               for v in (line.cursorToX(at), line.cursorToX(end)))
+                found.append((name, QRectF(top.x() + left, top.y() + line.y(), right - left,
+                                           line.ascent() + line.descent())))
+            block = block.next()
+        return found
+
+    def chips(self) -> list[tuple[QRectF, bool]]:
+        """Backgrounds of the frequencies (card.frequency_chips), in this window; True for the JLPT level."""
+        from .card import CHIP
+        origin = QPointF(self.view.geometry().topLeft())
+        x, y = 7 * self.text_scale, 2.5 * self.text_scale
+        return [(rect.translated(origin).adjusted(-x, -y, x, y), name.endswith(":jlpt"))
+                for name, rect in self._named(CHIP)]
+
+    def furigana(self) -> list[tuple[QRectF, str, int]]:
+        """The readings to draw above the word (names left by card.headword_html): place in this window, text, size
+        of the characters. One wider than its kanji overflows on both sides; if it would touch its neighbour, both
+        are written as one, above both."""
+        from .card import FURIGANA
+        size = max(1, round(FURIGANA_PX * self.text_scale))
+        metrics, origin = QFontMetrics(self._furigana_font(size)), self.view.geometry().topLeft()
+        found: list[tuple[float, float, float, str]] = []
+        for name, rect in self._named(FURIGANA):
+            kana, left, right, base = name.partition(":")[2], rect.left(), rect.right(), rect.top()
+            if found and found[-1][2] == base:
+                before = found[-1]
+                half = metrics.horizontalAdvance(before[3]) / 2, metrics.horizontalAdvance(kana) / 2
+                if (before[0] + before[1]) / 2 + half[0] > (left + right) / 2 - half[1]:
+                    found[-1] = (before[0], right, base, before[3] + kana)
+                    continue
+            found.append((left, right, base, kana))
+        out = []
+        for left, right, base, kana in found:
+            width, room = metrics.horizontalAdvance(kana) + 2, self.view.width()
+            px = size if width <= room else max(1, int(size * room / width))
+            width = min(width, room)
+            x = min(max((left + right - width) / 2, 0.0), room - width)
+            # the line of the word leaves some space above its characters: the reading comes down into it
+            out.append((QRectF(origin.x() + x, origin.y() + base - size * 1.05, width, size * 1.35), kana, px))
+        return out
+
+    def _furigana_font(self, px: int) -> QFont:
+        font = QFont(self.view.document().defaultFont())
+        font.setPixelSize(px)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -404,15 +466,41 @@ class CardPopup(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), POPUP_RADIUS, POPUP_RADIUS)
         bg, edge, _text = POPUP_THEMES[self.theme]
         if self.opacity < 1.0:
             bg = QColor(bg)
             bg.setAlpha(round(bg.alpha() * self.opacity))
         p.fillPath(path, bg)
+        if not self.compact:
+            self._draw_watermark(p, path)
         p.setPen(QPen(edge, 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(path)
+        p.setPen(Qt.PenStyle.NoPen)
+        for rect, jlpt in self.chips() if self.html else ():
+            p.setBrush(CHIP_JLPT if jlpt else CHIP_BACK[self.theme])
+            p.drawRoundedRect(rect, rect.height() * 0.35, rect.height() * 0.35)
+        p.setPen(FURIGANA_COLOR[self.theme])
+        for rect, kana, px in self.furigana() if self.html else ():
+            p.setFont(self._furigana_font(px))
+            p.drawText(rect, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip, kana)
         p.end()
+
+    def _draw_watermark(self, p: QPainter, card: QPainterPath) -> None:
+        """The う of the icon, large and barely visible, going out of the card at the bottom right."""
+        from .icon import u_path
+        side = min(250.0 * self.scale, 1.25 * self.height())
+        x, y = self.width() - 0.88 * side, self.height() - 0.67 * side
+        shape = QPainterPath()
+        for width, path in u_path(side / 100, x, y):
+            stroke = QPainterPathStroker()
+            stroke.setWidth(width)
+            stroke.setCapStyle(Qt.PenCapStyle.RoundCap)
+            stroke.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            shape.addPath(stroke.createStroke(path))
+        shape.setFillRule(Qt.FillRule.WindingFill)
+        p.fillPath(shape.intersected(card), WATERMARK[self.theme])
 
 
 # Classic Windows arrow, tip at (0, 0), in logical pixels
