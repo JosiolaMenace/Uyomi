@@ -382,9 +382,10 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         side.append(anki_button(anki_status, anki_forceable, anki_message))
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
     room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
+    # "padding" of the buttons: as far from the top as from the right, at every text size ("padding-top" is scaled)
     parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
                  f"<td valign='top' style='padding-top:{room}px;'>{head}</td>"
-                 "<td align='right' valign='top'><table cellspacing='0' cellpadding='0'><tr>"
+                 "<td align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
                  f"{right}</tr></table></td></tr></table>")
     if frequency_details:
         parts.append(frequency_chips(level, news, freq_dict, rank))

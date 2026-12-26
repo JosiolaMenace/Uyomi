@@ -95,6 +95,21 @@ def test_the_buttons_are_in_the_corner_whatever_the_word(term, reading, scale):
         assert reading_place.top() >= 0 and reading_place.right() < mark.left() - mark.width()
 
 
+@pytest.mark.parametrize("scale", [0.8, 1.0, 1.5, 2.0])
+def test_the_last_button_is_as_far_from_the_top_as_from_the_right(scale):
+    popup = CardPopup(exclude_capture=False)
+    popup.icon_ratio = 1.0
+    popup.set_style(scale)
+    popup.set_card(card_html([entry("約束", "やくそく")], anki_button_shown=True))
+    img = popup.grab().toImage()
+    ratio = img.width() / popup.width()
+    corner = range(img.width() - round(40 * scale * ratio), img.width() - round(3 * ratio))
+    ink = [(x, y) for x in corner for y in range(round(3 * ratio), round(40 * scale * ratio))
+           if img.pixelColor(x, y).lightness() > 150]
+    above, beside = min(y for _x, y in ink) / ratio, popup.width() - (max(x for x, _y in ink) + 1) / ratio
+    assert abs(above - beside) <= 1.5 * max(1, scale), (above, beside)
+
+
 def test_the_text_size_also_scales_margins_and_columns():
     """At 150 %, the kanji touched their readings and the lines were too close together."""
     kanji = {"読": {"onyomi": ["ドク"], "kunyomi": ["よ.む"], "definitions": ["read"]}}
