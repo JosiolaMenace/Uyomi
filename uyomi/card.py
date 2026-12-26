@@ -103,7 +103,7 @@ LIGHT_TEXT = {
     "#FFF4E6": "#2A211D", "#E3D6C9": "#4A3E37", "#B8AA9D": "#6C5F57", "#A3958A": "#75675E", "#6A5D55": "#C2B3A5",
     "#F27E67": "#B53822", "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
 }
-_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-left|padding-right):\s*)([\d.]+)px")
+_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-top|padding-left|padding-right):\s*)([\d.]+)px")
 _CELL_WIDTH = re.compile(r"(<td\b[^>]*? width=')(\d+)(')")
 _ICON_TAG = re.compile(r"<img src='icon:[^>]*>")
 _ICON_SIZE = re.compile(r"((?:width|height)=')([\d.]+)'")
@@ -245,7 +245,8 @@ AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapaneseP
 # frame. A font symbol (▶ ＋ ↗) does not fall in the middle of its frame, nor at the same place on Windows and
 # on a Mac (different fonts).
 ICON_SCHEME = "icon:"
-ICON_NAMES = ("play", "add", "open", "more", "done", "busy")   # ▶ ＋ ↗ ⌄ are buttons; ✓ and … only marks
+ICON_NAMES = ("play", "add", "open", "more", "done", "again", "busy")   # ▶ ＋ ↗ ⌄ ✓ are buttons; … only a mark;
+# "again", two ＋ one behind the other, takes the place of ✓ while the mouse is on it (overlay.CardPopup.point_at)
 BAR = "bar"    # "bar7": how common the word is, seven marks out of ten filled (bar_image)
 BAR_PX = (88, 8)
 ICON_PX = 22   # side of a button at a text size of 100 %
@@ -278,7 +279,7 @@ def audio_button() -> str:
 
 
 FURIGANA = "furi:"   # name of an anchor of the word: "furi:2:ことし", the reading of two characters from here
-FURIGANA_ROOM = 16   # kept above the word for them, in pixels at 100 %
+FURIGANA_ROOM = 18   # kept above the word for them, in pixels at 100 %
 
 
 def headword_html(term: str, links: bool, reading: str = "", kanji: Optional[dict[str, dict]] = None) -> str:
@@ -304,16 +305,17 @@ def open_button() -> str:
     return icon_button(OPEN_LINK, "open", "↗")
 
 
+AGAIN_LINK = "anki:again"   # ✓: add the word once more
 TIP = "tip:"   # `alt` of an image, "tip:1:text": the card's window shows it while the mouse is on the image
 
 
 def anki_button(status: Optional[str], forceable: bool = False, message: str = "") -> str:
-    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki; the mouse on it shows
-    where: `message`, the note type)."""
+    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki). The mouse on ✓ shows
+    where (`message`, the note type) and turns it into two ＋: a click adds a duplicate."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
         known = status == "present" and message
         where = tr("in Anki · {model}").format(model=message) if known else tr("in Anki")
-        return icon_image("done", f"{TIP}1:{html.escape(where)}")
+        return icon_button(AGAIN_LINK, "done", f"{TIP}1:{html.escape(where)}")
     if status == "adding":
         return icon_image("busy", "…")
     return icon_button(ADD_LINK, "add", "＋")
@@ -379,10 +381,10 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         side += [open_button()] if anki_open_shown else []
         side.append(anki_button(anki_status, anki_forceable, anki_message))
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
-    margin = f" style='margin-top:{FURIGANA_ROOM}px;'" if FURIGANA in head else ""
-    parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'{margin}><tr>"
-                 f"<td valign='middle'>{head}</td>"
-                 "<td align='right' valign='middle'><table cellspacing='0' cellpadding='0'><tr>"
+    room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
+    parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
+                 f"<td valign='top' style='padding-top:{room}px;'>{head}</td>"
+                 "<td align='right' valign='top'><table cellspacing='0' cellpadding='0'><tr>"
                  f"{right}</tr></table></td></tr></table>")
     if frequency_details:
         parts.append(frequency_chips(level, news, freq_dict, rank))

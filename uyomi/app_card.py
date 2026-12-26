@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from .anki import SENTENCE_REACH, AnkiAdder, AnkiResult
-from .card import (ADD_LINK, AUDIO_LINK, EXPAND_LINK, KANJI_LINK, OPEN_LINK, card_html,
+from .card import (ADD_LINK, AGAIN_LINK, AUDIO_LINK, EXPAND_LINK, KANJI_LINK, OPEN_LINK, card_html,
                    dictionary_names, message_html)
 from .i18n import tr
 from .kanji import kanji_chars
@@ -218,6 +218,8 @@ class CardPart:
     def _on_card_link(self, link: str) -> None:
         if link == ADD_LINK:
             self.add_to_anki()
+        elif link == AGAIN_LINK:
+            self.add_to_anki(again=True)
         elif link == EXPAND_LINK and self.shown is not None:
             self.shown.full = True
             self._render(self.shown)
@@ -374,20 +376,21 @@ class CardPart:
         return tr("already in Anki ({model}) — {key} or ＋ again to add anyway").format(
             model=short_model(source), key=key_label(self.s.anki_hotkey))
 
-    def add_to_anki(self) -> None:
+    def add_to_anki(self, again: bool = False) -> None:
+        """`again`: a duplicate, asked for by a click on ✓ (which shows two ＋ by then): no warning first."""
         shown = self.shown
         if shown is None or not self.active:
             return
         prev = shown.anki
-        if prev and prev.status in ("adding", "added"):
+        if prev and (prev.status == "adding" or (prev.status == "added" and not again)):
             return
-        if prev and prev.status == "present" and prev.source:
+        if prev and prev.status == "present" and prev.source and not again:
             # already in the collection: first press = warning, the next one adds it anyway
             shown.anki = AnkiResult("duplicate", source=prev.source, forceable=True,
                                     message=self._dup_message(prev.source), note_ids=prev.note_ids)
             self._render(shown)
             return
-        force = bool(prev and prev.status == "duplicate" and prev.forceable)
+        force = again or bool(prev and prev.status == "duplicate" and prev.forceable)
         earlier = list(prev.note_ids) if prev else []
         shown.anki = AnkiResult("adding", note_ids=earlier)
         self._render(shown)

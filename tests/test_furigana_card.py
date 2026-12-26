@@ -105,6 +105,34 @@ def test_where_the_word_is_in_anki_shows_only_with_the_mouse_on_the_mark(scale, 
     assert popup.tip.isHidden()
 
 
+def test_the_mark_becomes_two_plus_under_the_mouse_and_a_click_adds_a_duplicate():
+    from uyomi.card import AGAIN_LINK
+    popup = shown(card_html([entry("約束", "やくそく")], anki_button_shown=True, anki_status="present"))
+    clicked, mark = [], mark_place(popup)
+    popup.link_clicked.connect(clicked.append)
+
+    def click():
+        for kind in ("press", "release"):
+            popup.send_mouse(kind, QPointF(popup.mapToGlobal(mark.toPoint())))
+
+    def picture():
+        popup.view.viewport().repaint()
+        return popup.grab().toImage().copy(popup.width() - 40, 0, 40, 30)
+    popup.show()
+    popup.point_at(mark)                       # ✓ came under a mouse that did not move (word just added)
+    click()                                    # … second click of a double click on ＋: nothing
+    assert clicked == [] and not popup.again
+    popup.point_at(None)
+    usual = picture()
+    popup.point_at(mark)
+    assert popup.again and picture() != usual
+    click()
+    assert clicked == [AGAIN_LINK]
+    popup.point_at(None)
+    assert not popup.again and picture() == usual
+    popup.close()
+
+
 def test_a_word_just_added_says_so_without_a_note_type():
     popup = shown(card_html([entry("約束", "やくそく")], anki_button_shown=True, anki_status="added"))
     popup.point_at(mark_place(popup))

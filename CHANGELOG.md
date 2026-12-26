@@ -15,8 +15,10 @@ sharpness, draw the fixed area again if it was on the second one.
   ranks, and a word met 13 times for the 13th most common one. Those that give levels (JLPT, stars) are left out.
 - **A new card, in the colors of the icon.** The word is large, with its reading above its kanji (furigana), over a
   discreet う. How common the word is shows as a bar, full for the most common ones, with a word beside it.
+  The buttons are in the top right corner, and no space is lost above the word.
   **Frequency details** (**Settings › Card**) adds the exact values under the word: JLPT level, newspaper tag, rank.
-  The note type of a word already in Anki shows only with the mouse on ✓.
+  The note type of a word already in Anki shows only with the mouse on ✓,
+  which then turns into two ＋: a click adds the word once more.
   The line of other possible words is gone: the wheel, or D / Q, still changes the length of the word.
 - **Compact card** (**Settings › Card**, off at first): one line with the word, its reading and two translations, one
   for each main meaning. A click on the word or on ⌄ shows the whole card.

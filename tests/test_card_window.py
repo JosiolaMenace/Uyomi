@@ -82,30 +82,17 @@ def test_a_card_taller_than_the_screen_is_never_cut():
     assert (popup.width(), popup.height()) == (free_width, free_height)             # room again: the usual card
 
 
-def test_the_buttons_stay_beside_the_first_line_of_a_long_word(monkeypatch):
-    def middles(term, reading):
-        popup = CardPopup(exclude_capture=False)
-        popup.set_card(card_html([entry(term, reading)], anki_button_shown=True, audio_link=True))
-        doc = popup.view.document()
-        layout, block, word, buttons = doc.documentLayout(), doc.begin(), None, None
-        while block.isValid():
-            top, line = layout.blockBoundingRect(block).top(), block.layout().lineAt(0)
-            if block.text().startswith(term[0]) and word is None:
-                word, lines = top + line.y() + (line.ascent() + line.descent()) / 2, block.layout().lineCount()
-            if "\ufffc" in block.text() and buttons is None:   # the bar at the bottom is an image too
-                buttons = top + line.y() + (line.ascent() + line.descent()) / 2
-            block = block.next()
-        return word, buttons, lines
-    word, buttons, lines = middles("読む", "よむ")
-    assert lines == 1 and abs(word - buttons) <= 1
-    word, buttons, lines = middles("東日本大震災復興構想会議" * 2, "ひがしにほんだいしんさいふっこうこうそうかいぎ" * 2)
-    assert lines > 1 and abs(word - buttons) <= 1
-    from uyomi import card                                 # fonts change the heights from one system to the other
-    styled = card.styled_card
-    for size, other in (("font-size: 22px", "font-size: 14px"), ("height='22'", "height='40'")):
-        monkeypatch.setattr(card, "styled_card", lambda *a: styled(*a).replace(size, other))
-        word, buttons, lines = middles("東日本大震災復興構想会議" * 4, "ひがしにほん")
-        assert lines > 1 and abs(word - buttons) <= 1, other
+@pytest.mark.parametrize("scale", [0.8, 1.0, 2.0])
+@pytest.mark.parametrize("term, reading", [("ある", "ある"), ("読む", "よむ"), ("東日本大震災復興構想会議" * 4, "ひがしにほん" * 20)])
+def test_the_buttons_are_in_the_corner_whatever_the_word(term, reading, scale):
+    popup = CardPopup(exclude_capture=False)
+    popup.set_style(scale)
+    popup.set_card(card_html([entry(term, reading)], anki_button_shown=True, audio_link=True, anki_status="present"))
+    (_text, mark), = popup._named("tip:")
+    mark = mark.translated(popup.view.geometry().topLeft())
+    assert 0 <= mark.top() <= 10 * scale and 0 <= popup.width() - mark.right() <= 10
+    for reading_place, _kana, _px in popup.furigana():       # at the same height: never under the buttons (▶, ✓)
+        assert reading_place.top() >= 0 and reading_place.right() < mark.left() - mark.width()
 
 
 def test_the_text_size_also_scales_margins_and_columns():

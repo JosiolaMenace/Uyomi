@@ -63,39 +63,39 @@ msgstr "Uyomi est déjà lancé : son icône (un う orange) est dans la barre d
 msgid "Uyomi is already running: its icon (an orange う) is next to the clock."
 msgstr "Uyomi est déjà lancé : son icône (un う orange) est près de l'horloge."
 
-#: app_card.py:241
+#: app_card.py:243
 msgid "No shorter word"
 msgstr "Pas de mot plus court"
 
-#: app_card.py:241
+#: app_card.py:243
 msgid "No longer word"
 msgstr "Pas de mot plus long"
 
-#: app_card.py:280
+#: app_card.py:282
 msgid "No reading of these kanji found. They come from a kanji dictionary (KANJIDIC): Settings › Dictionaries."
 msgstr "Aucune lecture trouvée pour ces kanji. Elles viennent d'un dictionnaire de kanji (KANJIDIC) : Réglages › Dictionnaires."
 
-#: app_card.py:343
+#: app_card.py:345
 msgid "No recording of this word on JapanesePod101."
 msgstr "Pas d'enregistrement de ce mot sur JapanesePod101."
 
-#: app_card.py:345
+#: app_card.py:347
 msgid "JapanesePod101 does not answer: check the Internet connection."
 msgstr "JapanesePod101 ne répond pas : vérifiez la connexion Internet."
 
-#: app_card.py:347
+#: app_card.py:349
 msgid "The pronunciation could not be played."
 msgstr "La prononciation n'a pas pu être jouée."
 
-#: app_card.py:374
+#: app_card.py:376
 msgid "already in Anki ({model}) — {key} or ＋ again to add anyway"
 msgstr "déjà dans Anki ({model}) — {key} ou ＋ à nouveau pour l'ajouter quand même"
 
-#: app_card.py:433
+#: app_card.py:436
 msgid "“{word}” was not added to Anki: {error}"
 msgstr "« {word} » n'a pas été ajouté à Anki : {error}"
 
-#: app_card.py:472
+#: app_card.py:475
 msgid "This note is no longer in Anki."
 msgstr "Cette note n'est plus dans Anki."
 
@@ -483,23 +483,23 @@ msgstr "peu courant"
 msgid "rare"
 msgstr "rare"
 
-#: card.py:315
+#: card.py:317
 msgid "in Anki"
 msgstr "dans Anki"
 
-#: card.py:315
+#: card.py:317
 msgid "in Anki · {model}"
 msgstr "dans Anki · {model}"
 
-#: card.py:328
+#: card.py:330
 msgid "already in Anki — not added again"
 msgstr "déjà dans Anki — pas ajouté une seconde fois"
 
-#: card.py:395
+#: card.py:397
 msgid "usually kana"
 msgstr "surtout en kana"
 
-#: card.py:405
+#: card.py:407
 msgid "+ {n} more"
 msgstr "+ {n} sens"
 

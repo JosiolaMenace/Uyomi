@@ -17,8 +17,8 @@ from typing import Optional
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
-                           QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF, QRegion, QTextCharFormat,
-                           QTextDocument, QTextFormat, QTextTable)
+                           QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF, QRegion, QTextBlockFormat,
+                           QTextCursor, QTextDocument, QTextFormat, QTextTable)
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QTextBrowser, QWidget
 
 from .model import Box, Char, Page
@@ -26,6 +26,8 @@ from .native import exclude_from_capture, keep_passive
 
 POPUP_WIDTH = 420
 POPUP_PAD = 16
+POPUP_TOP = 4       # above the text: the reading and the buttons are close to the edge
+POPUP_CORNER = 6    # right of the buttons
 POPUP_RADIUS = 14
 COMPACT_PAD = 9     # above and below the line of the compact card
 COMPACT_WIDEST = 1.5   # width of the compact card, at most, compared with the usual one
@@ -55,7 +57,7 @@ WATERMARK = {"dark": QColor(255, 244, 230, 13), "light": QColor(224, 83, 58, 24)
 FURIGANA_COLOR = {"dark": QColor(0xF2, 0x7E, 0x67), "light": QColor(0xB5, 0x38, 0x22)}
 CHIP_BACK = {"dark": QColor(0x43, 0x39, 0x33), "light": QColor(0xF0, 0xE2, 0xD3)}   # frequencies (card.CHIP)
 CHIP_JLPT = QColor(0xC7, 0x43, 0x2B)
-FURIGANA_PX = 13     # at a text size of 100 %
+FURIGANA_PX = 14     # at a text size of 100 %
 # text of the images (buttons) and unfilled marks of the bar
 IMAGE_TEXT = {"dark": QColor(0xFF, 0xF4, 0xE6), "light": QColor(0x2A, 0x21, 0x1D)}
 IMAGE_MUTED = {"dark": QColor(0xB8, 0xAA, 0x9D), "light": QColor(0x6C, 0x5F, 0x57)}
@@ -111,7 +113,8 @@ def bar_icon(filled: int, width: int, height: int, ratio: float = 1.0, theme: st
 def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
     """Card button (card.icon_button), `size` pixels wide: a symbol in round strokes like the う of the icon, in the
     center, drawn at the screen's sharpness (`ratio`: physical pixels per pixel) and in the theme's colors.
-    ▶ listen, ＋ add, ↗ open in Anki, ⌄ show the whole card; and two marks: ✓ already in Anki, … being added."""
+    ▶ listen, ＋ add, ↗ open in Anki, ⌄ show the whole card; ✓ already in Anki,
+    two ＋ add once more; and a mark: … being added."""
     px = max(1, round(size * ratio))
     img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)   # no devicePixelRatio: the card draws it on `size` pixels (tag)
@@ -135,6 +138,19 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
     elif name == "add":   # ＋
         p.drawLine(QPointF(5.2, 11), QPointF(16.8, 11))
         p.drawLine(QPointF(11, 5.2), QPointF(11, 16.8))
+    elif name == "again":   # ＋ in the center, and a gray one behind it, up on the right
+        def plus(x: float, y: float, arm: float) -> None:
+            p.drawLine(QPointF(x - arm, y), QPointF(x + arm, y))
+            p.drawLine(QPointF(x, y - arm), QPointF(x, y + arm))
+        front = p.pen()
+        p.setPen(QPen(IMAGE_MUTED[theme], 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        plus(16.0, 6.0, 4.9)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)   # a gap around the one in front
+        p.setPen(QPen(Qt.GlobalColor.black, 3.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        plus(11, 11, 5.4)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        p.setPen(front)
+        plus(11, 11, 5.4)
     elif name == "more":  # ⌄
         p.drawPolyline(QPolygonF([QPointF(6.0, 8.5), QPointF(11.0, 13.5), QPointF(16.0, 8.5)]))
     else:                 # ↗: line and tip, centered
@@ -236,7 +252,7 @@ class CardPopup(QWidget):
             pal.setColor(group, QPalette.ColorRole.HighlightedText, QColor(255, 255, 255))
         v.setPalette(pal)
         v.document().setDocumentMargin(0)
-        v.anchorClicked.connect(lambda url: self.link_clicked.emit(url.toString()))
+        v.anchorClicked.connect(lambda url: self._on_link(url.toString()))
         self.scale, self.theme = 1.0, "dark"
         self.width_ratio, self.opacity = 1.0, 1.0
         self.max_width: Optional[int] = None      # largest card that fits on the screen (Overlay.cover)
@@ -247,6 +263,8 @@ class CardPopup(QWidget):
         self.tip = QLabel(self)
         self.tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.tip.hide()
+        self.again = False         # ✓ shows two ＋: a click on it adds a duplicate
+        self._mouse_came = False   # the mouse was seen away from ✓ since this card is there
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument, scale: float) -> None:
@@ -279,6 +297,7 @@ class CardPopup(QWidget):
         self.html = html
         self.room = 0
         self.tip.hide()   # the next point_at shows it again, if the mouse is still there
+        self.again = self._mouse_came = False
         if not html:
             self.hide()
             return
@@ -306,14 +325,14 @@ class CardPopup(QWidget):
             # dummy readings measured here (one more line per kanji, or "reading of the whole word")
             self.room = int(self._lay_out(doc, unfolded, usual if self.compact else width, scale)
                             * ROOM_FACTOR + ROOM_EXTRA * scale)
-        self.text_scale, pad = scale, POPUP_PAD
+        self.text_scale, top, bottom, right = scale, POPUP_TOP, POPUP_PAD, POPUP_CORNER
         if self.compact:   # as wide as its line, or as the room there is
-            doc, pad = self.view.document(), COMPACT_PAD
+            doc, top, bottom, right = self.view.document(), COMPACT_PAD, COMPACT_PAD, POPUP_PAD
             width = min(width, math.ceil(doc.idealWidth()) + 2 * POPUP_PAD + 1)
             doc.setTextWidth(width - 2 * POPUP_PAD)
-            height = math.ceil(doc.size().height()) + 2 * pad
+            height = math.ceil(doc.size().height()) + top + bottom
         self.resize(width, height)
-        self.view.setGeometry(POPUP_PAD, pad, width - 2 * POPUP_PAD, height - 2 * pad)
+        self.view.setGeometry(POPUP_PAD, top, width - POPUP_PAD - right, height - top - bottom)
         self.update()
 
     def _lay_out(self, doc: QTextDocument, html: str, width: int, scale: float) -> int:
@@ -321,10 +340,12 @@ class CardPopup(QWidget):
         from .card import COMPACT, styled_card
         self._add_icons(doc, scale)
         doc.setHtml(styled_card(html, scale, self.theme))
-        doc.setTextWidth(width - 2 * POPUP_PAD)
-        self._tighten_word(doc, 0.0 if html.startswith(COMPACT) else 4 * scale)
-        self._raise_buttons(doc)
-        return int(math.ceil(doc.size().height())) + 2 + 2 * POPUP_PAD
+        compact = html.startswith(COMPACT)
+        doc.setTextWidth(width - POPUP_PAD - (POPUP_PAD if compact else POPUP_CORNER))
+        if not compact:
+            self._keep_right_margin(doc)
+        self._tighten_word(doc, 0.0 if compact else 4 * scale)
+        return int(math.ceil(doc.size().height())) + 2 + POPUP_TOP + POPUP_PAD
 
     @staticmethod
     def _tighten_word(doc: QTextDocument, below: float) -> None:
@@ -333,8 +354,15 @@ class CardPopup(QWidget):
         header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
         if header is None or header.columns() < 2:
             return
-        lines = header.cellAt(0, 0).firstCursorPosition().block().layout()
-        empty = lines.lineAt(0).leading() if lines.lineCount() else 0.0
+        word = header.cellAt(0, 0).firstCursorPosition().block()
+        if not word.layout().lineCount():
+            return
+        if word.layout().lineCount() == 1:   # taller lines (card_html) are for the readings between two of them
+            fmt = word.blockFormat()
+            fmt.setLineHeight(0, QTextBlockFormat.LineHeightTypes.SingleHeight.value)
+            QTextCursor(word).setBlockFormat(fmt)
+        last = word.layout().lineAt(word.layout().lineCount() - 1)
+        empty = doc.documentLayout().blockBoundingRect(word).height() - last.y() - last.ascent() - last.descent()
         if empty < 1:
             return
         for column in range(1, header.columns()):
@@ -347,33 +375,19 @@ class CardPopup(QWidget):
         header.setFormat(fmt)
 
     @staticmethod
-    def _raise_buttons(doc: QTextDocument) -> None:
-        """Word too long for one line: its badge and its buttons, centered on a word of one line, stay beside the
-        first of its lines instead of going down to the middle of them all."""
-        header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
-        if header is None or header.columns() != 2 or not header.childFrames():
-            return
-        word = header.cellAt(0, 0).firstCursorPosition().block()
-        if word.layout().lineCount() < 2:
-            return
-        inner = header.childFrames()[0]
-        buttons = inner.cellAt(0, inner.columns() - 1).firstCursorPosition().block()
-
-        def top(column: int, padding: float) -> None:
-            cell = header.cellAt(0, column)
-            fmt = cell.format().toTableCellFormat()
-            fmt.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignTop)
-            fmt.setTopPadding(padding)
-            cell.setFormat(fmt)
-
-        def middle(block) -> float:
-            line = block.layout().lineAt(0)
-            return doc.documentLayout().blockBoundingRect(block).top() + line.y() + (line.ascent() + line.descent()) / 2
-        top(0, 0.0)
-        top(1, 0.0)
-        # measured, not worked out from the heights: they depend on the fonts of each system
-        gap = middle(word) - middle(buttons)
-        top(1 if gap > 0 else 0, abs(gap))
+    def _keep_right_margin(doc: QTextDocument) -> None:
+        """The text area goes further right than the text, for the buttons of the header only."""
+        cursor, block = QTextCursor(doc), doc.begin()
+        frames = [f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)]
+        while block.isValid():
+            cursor.setPosition(block.position())
+            table = next((f for f in frames if f.firstPosition() <= block.position() <= f.lastPosition()), None)
+            last = table is None or table.cellAt(block.position()).column() == table.columns() - 1
+            if last and (table is None or table is not frames[0]):
+                fmt = cursor.blockFormat()
+                fmt.setRightMargin(POPUP_PAD - POPUP_CORNER)
+                cursor.setBlockFormat(fmt)
+            block = block.next()
 
     def _named(self, prefix: str) -> list[tuple[str, QRectF]]:
         """The pieces of text whose name (anchor, or `alt` of an image) starts with this, in order: the
@@ -413,7 +427,8 @@ class CardPopup(QWidget):
 
     def point_at(self, pos: Optional[QPointF]) -> None:
         """The mouse is there on the card (None: elsewhere). On an image that has something to say (card.TIP: ✓), its
-        text shows beside it."""
+        text shows beside it, and ✓ becomes two ＋. Not when ✓ appeared under the mouse: a word just added must look
+        so, and a double click on ＋ must not add it twice."""
         from .card import TIP
         origin = QPointF(self.view.geometry().topLeft())
         for name, rect in self._named(TIP) if self.html and pos is not None else ():
@@ -421,8 +436,27 @@ class CardPopup(QWidget):
             if mark.adjusted(-3, -3, 3, 3).contains(pos):
                 if self.tip.isHidden():
                     self._show_tip(html_module.unescape(name.partition(":")[2]), mark)
+                self._set_again(self._mouse_came)
                 return
         self.tip.hide()
+        self._mouse_came = True
+        self._set_again(False)
+
+    def _set_again(self, again: bool) -> None:
+        if again == self.again:
+            return
+        from .card import ICON_SCHEME, icon_size
+        self.again = again
+        ratio = float(self.icon_ratio or self.devicePixelRatioF() or 1.0)
+        self.view.document().addResource(
+            QTextDocument.ResourceType.ImageResource, QUrl(ICON_SCHEME + "done"),
+            card_icon("again" if again else "done", icon_size(self.text_scale), ratio, self.theme))
+        self.view.viewport().update()
+
+    def _on_link(self, link: str) -> None:
+        from .card import AGAIN_LINK
+        if link != AGAIN_LINK or self.again:
+            self.link_clicked.emit(link)
 
     def _show_tip(self, text: str, mark: QRectF) -> None:
         tip, scale = self.tip, self.text_scale
@@ -434,7 +468,7 @@ class CardPopup(QWidget):
         tip.adjustSize()
         gap, edge = 3 * scale, 6
         width, height = min(tip.width(), self.width() - 2 * edge), tip.height()
-        x, y = self.width() - POPUP_PAD - width, mark.top() - gap - height   # above ✓: usually empty
+        x, y = self.width() - POPUP_CORNER - 2 - width, mark.top() - gap - height   # above ✓: usually empty
         if y < edge:
             y = mark.bottom() + gap
         if y + height > self.height() - edge:   # compact card: no room above nor below
@@ -460,15 +494,22 @@ class CardPopup(QWidget):
                     found[-1] = (before[0], right, base, before[3] + kana)
                     continue
             found.append((left, right, base, kana))
-        out = []
+        out, whole = [], self._word_room()
         for left, right, base, kana in found:
-            width, room = metrics.horizontalAdvance(kana) + 2, self.view.width()
+            width, room = metrics.horizontalAdvance(kana) + 2, whole
             px = size if width <= room else max(1, int(size * room / width))
             width = min(width, room)
             x = min(max((left + right - width) / 2, 0.0), room - width)
             # the line of the word leaves some space above its characters: the reading comes down into it
-            out.append((QRectF(origin.x() + x, origin.y() + base - size * 1.05, width, size * 1.35), kana, px))
+            out.append((QRectF(origin.x() + x, origin.y() + base - size * 1.17, width, size * 1.35), kana, px))
         return out
+
+    def _word_room(self) -> float:
+        """Width of the word's column: a long reading must not go under the buttons, beside it at the same height."""
+        doc = self.view.document()
+        header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
+        buttons = header.childFrames() if header is not None else []
+        return doc.documentLayout().frameBoundingRect(buttons[0]).left() - 4 if buttons else self.view.width()
 
     def _furigana_font(self, px: int) -> QFont:
         font = QFont(self.view.document().defaultFont())

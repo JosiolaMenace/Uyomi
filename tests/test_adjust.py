@@ -34,10 +34,11 @@ class SyncPool:
 
 class Adder:
     def __init__(self):
-        self.added, self.sentences = [], []
+        self.added, self.sentences, self.forced = [], [], []
 
     def add(self, lookup, block, offset, length, entries, force=False):
         self.added.append((lookup, length, entries[0]["headwords"][0]["term"]))
+        self.forced.append(force)
         self.sentences.append(sentence_parts(block, offset, length))
         return AnkiResult("added")
 
@@ -102,3 +103,20 @@ def test_anki_gets_the_whole_sentence_when_the_ocr_split_it_into_two_paragraphs(
     assert len(app.page.blocks) == 2
     app.add_to_anki()
     assert app.adder.sentences[-1] == ("昨日、母が作った", "食べ物", "が好き")
+
+
+def test_a_click_on_the_mark_adds_a_duplicate_at_once():
+    from uyomi.card import AGAIN_LINK, card_html
+    assert AGAIN_LINK in card_html(ENTRIES, anki_button_shown=True, anki_status="present")
+    for status in ("present", "added", "duplicate"):
+        app = make_app()
+        app.shown.anki = AnkiResult(status, source="Lapis", note_ids=[7])
+        app._on_card_link(AGAIN_LINK)
+        assert len(app.adder.added) == 1 and app.adder.forced == [True], status
+    app = make_app()
+    app.shown.anki = AnkiResult("present", source="Lapis")
+    app.add_to_anki()                                                # with the key: still a warning first
+    assert app.adder.added == [] and app.shown.anki.forceable
+    app.shown.anki = AnkiResult("adding")
+    app._on_card_link(AGAIN_LINK)
+    assert app.adder.added == []
