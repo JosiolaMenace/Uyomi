@@ -188,7 +188,7 @@ def test_card_shows_anki_button_and_status():
     assert ADD_LINK in card_html([entry], anki_button_shown=True)                       # ＋ button
     assert ADD_LINK not in card_html([entry])                                            # no button
     present = card_html([entry], anki_status="present", anki_button_shown=True)
-    assert "✓" in present and ADD_LINK not in present
+    assert "icon:done" in present and ADD_LINK not in present
     assert "Anki injoignable" in card_html([entry], anki_status="error", anki_message="Anki injoignable")
     assert "pas ajouté une seconde fois" in card_html([entry], anki_status="duplicate")
 
@@ -230,7 +230,7 @@ def test_open_button_only_when_the_word_is_already_in_anki():
     assert OPEN_LINK not in card(AnkiResult("adding", note_ids=[7]))
     assert OPEN_LINK not in card(None)
     shown = card(AnkiResult("present", note_ids=[7]))
-    assert shown.index(OPEN_LINK) < shown.index("✓")                  # ✓ stays where ＋ was: a double click is harmless
+    assert shown.index(OPEN_LINK) < shown.index("icon:done")        # ✓ stays where ＋ was: a double click is harmless
 
 
 class SyncPool:

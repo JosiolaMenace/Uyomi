@@ -11,14 +11,15 @@ Uyomi replaces it, and clicks on the card are passed to it through simulated Qt 
 from __future__ import annotations
 
 import functools
+import html as html_module
 import math
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
                            QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF, QRegion, QTextCharFormat,
-                           QTextDocument, QTextTable)
-from PySide6.QtWidgets import QApplication, QFrame, QTextBrowser, QWidget
+                           QTextDocument, QTextFormat, QTextTable)
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QTextBrowser, QWidget
 
 from .model import Box, Char, Page
 from .native import exclude_from_capture, keep_passive
@@ -242,6 +243,10 @@ class CardPopup(QWidget):
         self.max_height: Optional[int] = None
         self.compact = False                      # one line (card.compact_html)
         self.text_scale = 1.0                     # of the text shown: `scale`, or less on a small screen
+        # inside the card, not a tooltip: that window would be read by the OCR and taken for changed text
+        self.tip = QLabel(self)
+        self.tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.tip.hide()
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument, scale: float) -> None:
@@ -273,6 +278,7 @@ class CardPopup(QWidget):
         card where it will still fit once unfolded."""
         self.html = html
         self.room = 0
+        self.tip.hide()   # the next point_at shows it again, if the mouse is still there
         if not html:
             self.hide()
             return
@@ -370,8 +376,9 @@ class CardPopup(QWidget):
         top(1 if gap > 0 else 0, abs(gap))
 
     def _named(self, prefix: str) -> list[tuple[str, QRectF]]:
-        """The pieces of text whose name (anchor) starts with this, in order: the rest of the name, and their place in
-        the document. The rest starts with the number of characters ("3:…"): Qt keeps a name on the first one only."""
+        """The pieces of text whose name (anchor, or `alt` of an image) starts with this, in order: the
+        rest of the name, and their place in the document. The rest starts with the number of characters ("3:…"): Qt
+        keeps a name on the first one only."""
         doc, found = self.view.document(), []
         layout, block = doc.documentLayout(), doc.begin()
         while block.isValid():
@@ -380,7 +387,9 @@ class CardPopup(QWidget):
             while not it.atEnd():
                 fragment = it.fragment()
                 it += 1
-                name = next((n for n in fragment.charFormat().anchorNames() if n.startswith(prefix)), None)
+                fmt = fragment.charFormat()
+                names = [*fmt.anchorNames(), str(fmt.property(QTextFormat.Property.ImageAltText) or "")]
+                name = next((n for n in names if n.startswith(prefix)), None)
                 at = fragment.position() - block.position()
                 line = block.layout().lineForTextPosition(at)
                 if name is None or not line.isValid():
@@ -401,6 +410,38 @@ class CardPopup(QWidget):
         x, y = 7 * self.text_scale, 2.5 * self.text_scale
         return [(rect.translated(origin).adjusted(-x, -y, x, y), name.endswith(":jlpt"))
                 for name, rect in self._named(CHIP)]
+
+    def point_at(self, pos: Optional[QPointF]) -> None:
+        """The mouse is there on the card (None: elsewhere). On an image that has something to say (card.TIP: ✓), its
+        text shows beside it."""
+        from .card import TIP
+        origin = QPointF(self.view.geometry().topLeft())
+        for name, rect in self._named(TIP) if self.html and pos is not None else ():
+            mark = rect.translated(origin)
+            if mark.adjusted(-3, -3, 3, 3).contains(pos):
+                if self.tip.isHidden():
+                    self._show_tip(html_module.unescape(name.partition(":")[2]), mark)
+                return
+        self.tip.hide()
+
+    def _show_tip(self, text: str, mark: QRectF) -> None:
+        tip, scale = self.tip, self.text_scale
+        back, color = CHIP_BACK[self.theme], POPUP_THEMES[self.theme][2]
+        tip.setTextFormat(Qt.TextFormat.PlainText)
+        tip.setStyleSheet(f"background: {back.name()}; color: {color.name()}; font-size: {round(12 * scale)}px; "
+                          f"padding: {round(3 * scale)}px {round(8 * scale)}px; border-radius: {round(7 * scale)}px;")
+        tip.setText(text)
+        tip.adjustSize()
+        gap, edge = 3 * scale, 6
+        width, height = min(tip.width(), self.width() - 2 * edge), tip.height()
+        x, y = self.width() - POPUP_PAD - width, mark.top() - gap - height   # above ✓: usually empty
+        if y < edge:
+            y = mark.bottom() + gap
+        if y + height > self.height() - edge:   # compact card: no room above nor below
+            x, y = mark.left() - 2 * gap - width, mark.center().y() - height / 2
+        tip.setGeometry(round(max(x, edge)), round(y), width, height)
+        tip.show()
+        tip.raise_()
 
     def furigana(self) -> list[tuple[QRectF, str, int]]:
         """The readings to draw above the word (names left by card.headword_html): place in this window, text, size
@@ -624,6 +665,11 @@ class Overlay(QWidget):
         """True if the physical point is on the displayed card."""
         r = self.popup_rect()
         return bool(r is not None and self.popup.isVisible() and r.contains(self.to_widget(x, y)))
+
+    def point_at(self, x: float, y: float) -> None:
+        """The mouse is at this physical point: tells the card, or tells it that the mouse is elsewhere."""
+        on_card = self.on_popup(x, y)
+        self.popup.point_at(self.to_widget(x, y) - self.popup_rect().topLeft() if on_card else None)
 
     def _poly(self, box: Box, grow: float = 0.0) -> QPolygonF:
         g = Box(box.cx, box.cy, box.w + 2 * grow, box.h + 2 * grow, box.rot)

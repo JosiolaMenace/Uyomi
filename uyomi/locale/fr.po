@@ -135,7 +135,7 @@ msgstr "Démarrage automatique non modifié : {error}"
 msgid "Shortcut(s) already taken: {keys}. Previous shortcuts restored."
 msgstr "Raccourci(s) déjà pris : {keys}. Anciens raccourcis rétablis."
 
-#: app_mouse.py:147 app_mouse.py:270
+#: app_mouse.py:148 app_mouse.py:271
 msgid "Copied: {text}"
 msgstr "Copié : {text}"
 
@@ -467,35 +467,39 @@ msgstr "attributif (archaïque)"
 msgid "archaic"
 msgstr "archaïque"
 
-#: card.py:134
+#: card.py:133
 msgid "very common"
 msgstr "très courant"
 
-#: card.py:135
+#: card.py:134
 msgid "common"
 msgstr "courant"
 
-#: card.py:136
+#: card.py:135
 msgid "uncommon"
 msgstr "peu courant"
 
-#: card.py:137
+#: card.py:136
 msgid "rare"
 msgstr "rare"
 
-#: card.py:318
-msgid "already in Anki — not added again"
-msgstr "déjà dans Anki — pas ajouté une seconde fois"
+#: card.py:315
+msgid "in Anki"
+msgstr "dans Anki"
 
-#: card.py:320
+#: card.py:315
 msgid "in Anki · {model}"
 msgstr "dans Anki · {model}"
 
-#: card.py:388
+#: card.py:328
+msgid "already in Anki — not added again"
+msgstr "déjà dans Anki — pas ajouté une seconde fois"
+
+#: card.py:395
 msgid "usually kana"
 msgstr "surtout en kana"
 
-#: card.py:398
+#: card.py:405
 msgid "+ {n} more"
 msgstr "+ {n} sens"
 

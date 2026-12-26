@@ -37,6 +37,7 @@ class MousePart:
         self._sync_click_keep()
         # on the card (or selecting on it): select, copy or click "＋"
         on_card = self._card_press is not None or self.overlay.on_popup(x, y)
+        self.overlay.point_at(x, y)
         if self.s.close_on_click and not self._layer_on():  # mouse on the overlay: clicks from the hook
             down = key_down(VK["lbutton"]) or key_down(VK["rbutton"])
             if down and not self._mouse_was_down and not on_card:

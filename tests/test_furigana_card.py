@@ -3,13 +3,14 @@ import re
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 
 from uyomi.app_card import apply_lookup
 from uyomi.card import COMPACT, EXPAND_LINK, card_html, short_gloss
 from uyomi.config import Settings
 from uyomi.kanji import furigana
-from uyomi.overlay import POPUP_WIDTH, CardPopup
+from uyomi.overlay import COMPACT_WIDEST, POPUP_WIDTH, CardPopup
 from uyomi.yomitan import Sense
 
 KANJI = {"約": {"onyomi": ["ヤク"]}, "束": {"onyomi": ["ソク"]}, "食": {"kunyomi": ["た.べる"]}, "物": {"kunyomi": ["もの"]},
@@ -73,6 +74,66 @@ def test_the_word_is_selected_and_copied_whole():
     assert "食べ物" in popup.selected_text()
 
 
+# ---------------------------------------------------------------- word already in Anki
+def mark_place(popup):
+    from uyomi.card import TIP
+    (_name, rect), = popup._named(TIP)
+    return rect.translated(QPointF(popup.view.geometry().topLeft())).center()
+
+
+@pytest.mark.parametrize("scale", [0.8, 1.0, 2.0])
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("term, reading", [("約束", "やくそく"), ("ある", "ある")])
+def test_where_the_word_is_in_anki_shows_only_with_the_mouse_on_the_mark(scale, compact, term, reading):
+    html = card_html([entry(term, reading, "promise", "vow")], compact=compact, anki_button_shown=True,
+                     anki_status="present", anki_message="Lapis <2>", audio_link=True, anki_open_shown=True)
+    assert "Lapis" not in re.sub(r"<[^>]+>", "", html)                       # not written on the card
+    popup = shown(html, scale)
+    mark = mark_place(popup)
+    assert popup.tip.isHidden()
+    popup.point_at(QPointF(20, 20))
+    assert popup.tip.isHidden()
+    popup.point_at(mark)
+    assert not popup.tip.isHidden() and popup.tip.text() == "dans Anki · Lapis <2>"
+    assert popup.rect().contains(popup.tip.geometry())                        # whole, and ✓ stays visible
+    assert not popup.tip.geometry().contains(mark.toPoint())
+    popup.point_at(None)
+    assert popup.tip.isHidden()
+    popup.point_at(mark)
+    popup.set_card(card_html([entry("食べ物", "たべもの")], anki_button_shown=True))   # another word: nothing left over
+    popup.point_at(mark)
+    assert popup.tip.isHidden()
+
+
+def test_a_word_just_added_says_so_without_a_note_type():
+    popup = shown(card_html([entry("約束", "やくそく")], anki_button_shown=True, anki_status="added"))
+    popup.point_at(mark_place(popup))
+    assert popup.tip.text() == "dans Anki"
+
+
+def test_the_overlay_tells_the_card_where_the_mouse_is():
+    from PySide6.QtCore import QRect
+
+    from uyomi.engines import RawLine, RawWord
+    from uyomi.layout import build_page
+    from uyomi.model import Box
+    from uyomi.overlay import Overlay
+    page = build_page([RawLine("約束", Box(200, 200, 60, 30), [RawWord("約束", Box(200, 200, 60, 30))])], 2000, 1600)
+    overlay = Overlay(exclude_capture=False)
+    overlay.cover(QRect(0, 0, 1000, 800), 2.0, (0, 0))                        # sharp screen: two pixels per point
+    overlay.set_page(page)
+    overlay.show()
+    char = page.blocks[0].chars[0]
+    overlay.set_hover(char, [char], card_html([entry("約束", "やくそく")], anki_button_shown=True,
+                                              anki_status="present", anki_message="Lapis"), False)
+    spot = overlay.popup_rect().topLeft() + mark_place(overlay.popup)
+    overlay.point_at(spot.x() * 2, spot.y() * 2)
+    assert not overlay.popup.tip.isHidden()
+    overlay.point_at(1, 1)
+    assert overlay.popup.tip.isHidden()
+    overlay.close()
+
+
 # ---------------------------------------------------------------- compact card
 @pytest.mark.parametrize("gloss, short", [
     ("to live on (e.g. a salary); to subsist", "to live on"), ("promise, agreement", "promise"),
@@ -88,7 +149,10 @@ def test_compact_card_has_two_translations_on_one_line():
     assert "約束  やくそくpromise  |  appointment" in text
     assert "agreement" not in text and "contract" not in text
     popup, whole = shown(html), shown(card_html([entry("約束", "やくそく", "promise")]))
-    assert popup.width() < POPUP_WIDTH and popup.height() < whole.height() / 2
+    # as wide as its line (Windows without a screen has no fonts: each character is a wide square there)
+    line = popup.view.document().idealWidth()
+    assert line <= popup.view.width() <= line + 2 and popup.width() < POPUP_WIDTH * COMPACT_WIDEST
+    assert popup.height() < whole.height() / 2
     assert popup.view.document().size().height() < 45                                  # a single line
     one = card_html([entry("志", "こころざし", "will", "will")], compact=True)
     assert "class='bar'" not in one                                                    # the same word twice: once
@@ -132,6 +196,20 @@ def test_a_click_opens_the_whole_card_and_the_next_word_is_compact_again():
 
 
 # ---------------------------------------------------------------- settings
+@pytest.mark.parametrize("language, words", [("fr", ("très courant", "courant", "peu courant", "rare")),
+                                             ("en", ("very common", "common", "uncommon", "rare"))])
+def test_at_first_the_card_has_the_bar_and_its_word_in_the_language_of_the_user(language, words):
+    from uyomi.i18n import set_language
+    s = Settings()
+    assert not s.frequency_details and not s.card_compact and s.language == ""       # language: the system's
+    set_language(language)
+    for rank, word in zip((50, 5000, 20000, 90000), words):
+        e = entry("約束", "やくそく")
+        e["frequencies"][0]["frequency"] = rank
+        html = card_html([e], frequency_details=s.frequency_details, compact=s.card_compact)
+        assert f">{word}</span>" in html and "icon:bar" in html and "BCCWJ" not in html
+
+
 def test_compact_option_is_seen_in_the_preview_and_kept(tmp_path):
     from uyomi.settings_ui import SettingsDialog
     dialog = SettingsDialog(Settings(), False)

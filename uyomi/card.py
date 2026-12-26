@@ -92,7 +92,6 @@ CSS = """
 .fq { font-size: 12.5px; color: #FFF4E6; }
 .jl { font-size: 12.5px; font-weight: 600; color: #FEFEFE; }
 .err { font-size: 13px; color: #FF9C8A; }
-.ankiok { font-size: 12px; color: #B8AA9D; }
 .ankiwarn { font-size: 12px; color: #E8C26A; }
 """
 
@@ -305,25 +304,28 @@ def open_button() -> str:
     return icon_button(OPEN_LINK, "open", "↗")
 
 
-def anki_button(status: Optional[str], forceable: bool = False) -> str:
-    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki)."""
+TIP = "tip:"   # `alt` of an image, "tip:1:text": the card's window shows it while the mouse is on the image
+
+
+def anki_button(status: Optional[str], forceable: bool = False, message: str = "") -> str:
+    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki; the mouse on it shows
+    where: `message`, the note type)."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
-        return icon_image("done", "✓")
+        known = status == "present" and message
+        where = tr("in Anki · {model}").format(model=message) if known else tr("in Anki")
+        return icon_image("done", f"{TIP}1:{html.escape(where)}")
     if status == "adding":
         return icon_image("busy", "…")
     return icon_button(ADD_LINK, "add", "＋")
 
 
 def anki_line(status: Optional[str], message: str = "") -> str:
-    """Status line at the bottom of the card: where the word already is, addition refused, or error."""
+    """Status line at the bottom of the card, only when something went wrong: addition refused, or error."""
     if status == "error":
         return f"<div class='err' style='margin-top:6px;'>{html.escape(message)}</div>"
     if status == "duplicate":
         return (f"<div class='ankiwarn' style='margin-top:6px;'>"
                 f"{html.escape(message or tr('already in Anki — not added again'))}</div>")
-    if status == "present" and message:
-        where = tr("in Anki · {model}").format(model=message)
-        return f"<div class='ankiok' style='margin-top:6px;'>{html.escape(where)}</div>"
     return ""
 
 
@@ -375,7 +377,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     side = [audio_button()] if audio_link else []
     if anki_button_shown:
         side += [open_button()] if anki_open_shown else []
-        side.append(anki_button(anki_status, anki_forceable))
+        side.append(anki_button(anki_status, anki_forceable, anki_message))
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
     margin = f" style='margin-top:{FURIGANA_ROOM}px;'" if FURIGANA in head else ""
     parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'{margin}><tr>"
@@ -456,9 +458,8 @@ def compact_html(term: str, reading: str, senses: list[Sense], anki_status: Opti
     kana = f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>" if reading and reading != term else ""
     side = [icon_button(EXPAND_LINK, "more", "⌄")]
     if anki_button_shown:
-        side.append(anki_button(anki_status, anki_forceable))
-    # said here only when something went wrong: ✓ is enough for a word already in Anki
-    line = anki_line(anki_status, anki_message) if anki_status in ("error", "duplicate") else ""
+        side.append(anki_button(anki_status, anki_forceable, anki_message))
+    line = anki_line(anki_status, anki_message)
     return (f"{COMPACT}<style>{CSS}</style><table cellspacing='0' cellpadding='0'><tr>"
             f"<td valign='middle'><a href='{EXPAND_LINK}' style='text-decoration:none; color:#FFF4E6;'>"
             f"<span class='hwc'>{html.escape(term)}</span></a>{kana}</td>"

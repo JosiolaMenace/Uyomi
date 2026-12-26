@@ -145,10 +145,10 @@ def test_no_english_left_on_a_french_card():
         {"tag": "span", "title": "word usually written using kana alone", "data": {"code": "uk"}, "content": "kana"},
         {"tag": "ul", "data": {"content": "glossary"}, "content": [{"tag": "li", "content": "xxx"}]}]}
     html = card_html([entry("今年", "ことし", uk, "yyy", "zzz"), entry("来年", "らいねん", "www")], max_senses=1,
-                     anki_status="present", anki_message="Basic",
+                     anki_status="present", anki_message="Basic", anki_button_shown=True,
                      kanji={"今": {"onyomi": ["コン"], "kunyomi": ["いま"], "definitions": ["vvv"]},
                             "年": {"onyomi": ["ネン"], "kunyomi": ["とし"], "definitions": ["uuu"]}})
-    text = re.sub(r"(?s)<style>.*?</style>|<[^>]+>", " ", html)
+    text = re.sub(r"(?s)<style>.*?</style>|<(?!img)[^>]+>", " ", html)   # with the text shown on ✓
     for english in ("usually kana", "more", "in Anki", "reading of the whole word"):
         assert english not in text.replace("dans Anki", "")
     for french in ("surtout en kana", "+ 2 sens", "dans Anki · Basic", "lecture du mot entier"):
