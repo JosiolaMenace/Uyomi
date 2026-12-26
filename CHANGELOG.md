@@ -24,9 +24,10 @@ sharpness, draw the fixed area again if it was on the second one.
   for each main meaning. A click on the word or on ⌄ shows the whole card.
 - The settings window has the same colors, light or dark like the system.
 - The JLPT level of a common word no longer goes to a rarer one written the same (人気 is N3 read にんき, not ひとけ).
-- **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, and
-  is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, and
-  no English is left on a French card.
+- **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, goes
+  beside the piece under the mouse when the word is cut by the end of a line (it went to the other end of the page),
+  and is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, and no
+  English is left on a French card.
 - The readings of the kanji are always those of the word shown, and are asked again after a failure. One
   definition written in an unusual way no longer hides the whole card.
 - **Alt+S always answers.** A read given up or failed, or a screen that was locked for a moment, could block the

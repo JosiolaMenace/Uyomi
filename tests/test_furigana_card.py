@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtWidgets import QApplication
 
 from uyomi.app_card import apply_lookup
@@ -159,6 +159,41 @@ def test_the_overlay_tells_the_card_where_the_mouse_is():
     assert not overlay.popup.tip.isHidden()
     overlay.point_at(1, 1)
     assert overlay.popup.tip.isHidden()
+    overlay.close()
+
+
+# ---------------------------------------------------------------- word cut by the end of a line
+def cut_word(first, second, vertical=False):
+    """外国 at the end of a line (`first`: corner), 人 at the start of the next one (`second`), and its card."""
+    from PySide6.QtCore import QRect
+
+    from uyomi.model import Box, Char
+    from uyomi.overlay import Overlay
+    dx, dy = (0, 30) if vertical else (30, 0)
+    span = [Char("外", Box(first[0] + 15, first[1] + 15, 30, 30)),
+            Char("国", Box(first[0] + 15 + dx, first[1] + 15 + dy, 30, 30)),
+            Char("人", Box(second[0] + 15, second[1] + 15, 30, 30))]
+    overlay = Overlay(exclude_capture=False)
+    overlay.cover(QRect(0, 0, 1400, 900), 1.0, (0, 0))
+    overlay._usable = QRectF(0, 0, 1400, 900)          # the screen of the tests is smaller
+    overlay.set_hover(span[0], span, card_html([entry("外国人", "がいこくじん", "foreigner")]), vertical)
+    return overlay, overlay.popup_rect(), [overlay._rect(span[:2]), overlay._rect(span[2:])]
+
+
+def test_the_card_stays_beside_the_piece_of_the_word_under_the_mouse():
+    overlay, card, (near, rest) = cut_word((1200, 300), (100, 350))
+    assert card.left() <= near.right() and card.right() >= near.left()       # not at the other end of the page
+    assert 0 <= card.top() - near.bottom() <= 10 and not card.intersects(rest)
+    assert overlay.near_hover(1215, 315) and overlay.near_hover(115, 365)
+    assert not overlay.near_hover(600, 340)                                  # between the pieces: another word
+    overlay.close()
+
+
+@pytest.mark.parametrize("first, second, vertical", [((300, 400), (240, 450), False), ((700, 400), (650, 100), True)])
+def test_the_card_leaves_the_rest_of_a_cut_word_visible(first, second, vertical):
+    overlay, card, (near, rest) = cut_word(first, second, vertical)
+    assert not card.intersects(near) and not card.intersects(rest)
+    assert overlay.popup_rect() == card                                      # and does not move afterwards
     overlay.close()
 
 

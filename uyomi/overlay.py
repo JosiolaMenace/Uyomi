@@ -777,8 +777,9 @@ class Overlay(QWidget):
         p = self.to_widget(x, y)
         if chars:
             size = max(max(c.box.w, c.box.h) for c in chars) / self._dpr
-            if self._rect(chars).adjusted(-size * margin_chars, -size * margin_chars,
-                                          size * margin_chars, size * margin_chars).contains(p):
+            m = size * margin_chars
+            # piece by piece: around a word cut by the end of a line, one rectangle would hold both lines whole
+            if any(self._rect(piece).adjusted(-m, -m, m, m).contains(p) for piece in runs(chars)):
                 return True
         r = self.popup_rect()
         return bool(r and r.adjusted(-6, -6, 6, 6).contains(p))
@@ -816,10 +817,22 @@ class Overlay(QWidget):
         usable = getattr(self, "_usable", None)
         if usable is not None and usable.width() >= size.width() + 8 and usable.height() >= size.height() + 8:
             area = usable
-        anchor = self._rect(anchor_chars)
+        # word cut by the end of a line: the card goes beside the piece under the mouse. Beside a rectangle around both,
+        # it went to the other end of the page, out of reach
+        pieces = runs(anchor_chars)
+        near = next((piece for piece in pieces if any(c is self.hover for c in piece)), pieces[0])
+        anchor, others = self._rect(near), [self._rect(piece) for piece in pieces if piece is not near]
         # the same word (same first character, even lengthened or shortened): the card stays on its side
         current = self._side if self._side_of is anchor_chars[0] else None
         self._side = popup_side(anchor, size, area, self.vertical, self.popup.room, current)
+
+        def covers(side: str) -> bool:
+            card = QRectF(place_popup(anchor, size, area, self.vertical, side=side), size)
+            return any(card.intersects(other) for other in others)
+        if current is None and covers(self._side):   # the rest of the word stays visible too, if it can
+            opposite = {"below": "above", "above": "below", "left": "right", "right": "left"}[self._side]
+            if popup_side(anchor, size, area, self.vertical, current=opposite) == opposite and not covers(opposite):
+                self._side = opposite
         self._side_of = anchor_chars[0]
         return QRectF(place_popup(anchor, size, area, self.vertical, side=self._side), size)
 
