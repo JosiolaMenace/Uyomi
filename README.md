@@ -315,6 +315,7 @@ Mac).
 2. **Try it.** Open some Japanese text (a web page, a game, an image), press **Alt+S** (**⌥S** on a Mac), then
    rest the mouse on a word: its card appears after 0.2 s. Press **Esc** or click outside the card to close it.
    On each card, one badge says how common the word is: **very common**, **common**, **uncommon** or **rare**.
+   Prefer a number? **Settings › Card › Rarity from 1 to 10** shows a gem that fills up instead.
 3. **More dictionaries** (optional): **Settings › Dictionaries › Recommended dictionaries…** downloads one in a
    click (JMdict in other languages, names…); **Import…** adds your own Yomitan `.zip` files (**do not unzip
    them**). The same list orders and removes them.
@@ -381,7 +382,7 @@ undoes every change, **Help** opens this page, **Apply** tries the settings with
 |---|---|
 | **General** | Language of Uyomi, start with Windows / open at login on a Mac, the "Ready" notification |
 | **Reading** | What Alt+S reads (window, around the mouse, whole screen, fixed area); hover or hold a key to look up, and the wait before the card; the key to copy text; for games and visual novels, reading again when the line changes or after a click |
-| **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); kanji readings always shown; ▶ pronunciation button; frequency details (JLPT level, rank) |
+| **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); kanji readings always shown; rarity from 1 to 10; ▶ pronunciation button; frequency details (JLPT level, rank) |
 | **Dictionaries** | Built-in (offline) or Yomitan in the browser; the imported dictionaries (recommended ones in one click, import, order, remove); which one gives the meanings, and the optional second-language line |
 | **Keys and mouse** | All the shortcuts; what a click and the wheel do on the overlay; **Mouse on the overlay** for games |
 | **Anki** | Card model, deck, pronunciation on the cards, which decks count as "already known" |

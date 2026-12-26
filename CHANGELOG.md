@@ -13,6 +13,8 @@ sharpness, draw the fixed area again if it was on the second one.
   of refusing every import. The reason a file is refused is told in French too, and says what is wrong with it.
 - **How common a word is.** Frequency dictionaries that count occurrences are understood: their numbers passed for
   ranks, and a word met 13 times for the 13th most common one. Those that give levels (JLPT, stars) are left out.
+- **Rarity from 1 to 10** (**Settings › Card**, off at first): a gem that fills up and changes color, from gray for the
+  most common words to gold for the rarest, with its number, instead of the "common / rare" badge.
 - The JLPT level of a common word no longer goes to a rarer one written the same (人気 is N3 read にんき, not ひとけ).
 - **The card** covers the word only when it fits nowhere else, stays on its side while it shows the same word, and
   is never cut on a small screen. Its buttons stay beside a long word, its margins follow the text size, no

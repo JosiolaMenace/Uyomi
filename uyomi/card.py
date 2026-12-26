@@ -100,8 +100,9 @@ LIGHT_TEXT = {
     "#9CC7FF": "#1F5FBF", "#6FD1C1": "#13756A", "#A9B6C8": "#44556B", "#A8A8A8": "#5A5A5A",
     "#9A9A9A": "#666666", "#8A8A8A": "#6B6B6B", "#7A7A7A": "#707070", "#5E5E5E": "#A3A3A3", "#7FD38A": "#1E7B34",
     "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
+    "#A3ADBA": "#5F6977", "#5FC77A": "#1F7A38", "#62A8F7": "#1C62C4", "#B98AF5": "#7A3FC8", "#F2B544": "#955F00",
 }
-_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-left):\s*)([\d.]+)px")
+_STYLE_PX = re.compile(r"((?:font-size|margin-top|margin-bottom|padding-left|padding-right):\s*)([\d.]+)px")
 _CELL_WIDTH = re.compile(r"(<td\b[^>]*? width=')(\d+)(')")
 _ICON_TAG = re.compile(r"<img src='icon:[^>]*>")
 _ICON_SIZE = re.compile(r"((?:width|height)=')([\d.]+)'")
@@ -142,6 +143,35 @@ def commonness(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool
     if jlpt_level in JLPT_COMMONNESS:
         return JLPT_COMMONNESS[jlpt_level]
     return 1 if news else None
+
+
+# Rarity from 1 to 10 (setting): a gem that fills up, in the colors games give to rarity. The limits of COMMONNESS are
+# among these: very common 1 to 3, common 4 and 5, uncommon 6 and 7, rare 8 to 10.
+RARITY_RANKS = (500, 1000, 2000, 4000, 8000, 15000, 25000, 50000, 100000)   # rank up to which a word is 1, 2, 3…
+RARITY_MAX = len(RARITY_RANKS) + 1
+JLPT_RARITY = {5: 2, 4: 3, 3: 4, 2: 5, 1: 6}   # word that no frequency dictionary knows
+RARITY_COLORS = ("#A3ADBA", "#5FC77A", "#62A8F7", "#B98AF5", "#F2B544")   # two levels each: gray … gold
+
+
+def rarity(rank: Optional[int], jlpt_level: Optional[int] = None, news: bool = False) -> Optional[int]:
+    """How rare a word is, from 1 (among the most common) to RARITY_MAX, None when nothing is known about it."""
+    if rank is not None:
+        return 1 + sum(rank > limit for limit in RARITY_RANKS)
+    return JLPT_RARITY.get(jlpt_level, 5 if news else None)
+
+
+def rarity_color(level: int, theme: str = "dark") -> str:
+    color = RARITY_COLORS[(level - 1) // 2]
+    return LIGHT_TEXT[color] if theme == "light" else color
+
+
+def rarity_html(level: int) -> str:
+    """The gem, filled up to this level, and the number: a cell each, so that they stay side by side, level with one
+    another, and leave the height of the badges alone."""
+    return (f"<td valign='middle' style='padding-left:4px;'>{icon_image(f'{GEM}{level}', '◆')}</td>"
+            f"<td valign='middle' style='padding-left:3px; padding-right:3px;'><nobr><span style='"
+            f"color:{rarity_color(level)}; font-size:13px; font-weight:600;'>{level}</span>"
+            f"<span class='lbl'>/{RARITY_MAX}</span></nobr></td>")
 
 
 def rank_color(rank: int) -> str:
@@ -212,6 +242,7 @@ AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapaneseP
 # on a Mac (different fonts).
 ICON_SCHEME = "icon:"
 ICON_NAMES = ("play", "add", "open", "done", "busy")   # ▶ ＋ ↗ in a frame; ✓ and … without a frame
+GEM = "gem"    # "gem7": rarity 7 out of 10, a gem filled up to there (rarity_html)
 ICON_PX = 22   # side of a button at a text size of 100 %
 
 
@@ -221,7 +252,7 @@ def icon_size(scale: float = 1.0) -> int:
 
 
 def icon_image(name: str, alt: str) -> str:
-    """Image `name` (ICON_NAMES), centered on the text line; `alt`: the symbol it draws."""
+    """Image `name` (ICON_NAMES, or a gem), centered on the text line; `alt`: the symbol it draws."""
     return (f"<img src='{ICON_SCHEME}{name}' alt='{alt}' width='{ICON_PX}' height='{ICON_PX}' "
             "style='vertical-align: middle;'>")
 
@@ -281,12 +312,13 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
               anki_forceable: bool = False, anki_open_shown: bool = False,
               kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None, alt_links: bool = False,
               dictionaries: tuple[str, str] = ("", ""), audio_link: bool = False,
-              max_senses: int = MAX_SENSES, frequency_details: bool = False) -> str:
+              max_senses: int = MAX_SENSES, frequency_details: bool = False, rarity_gem: bool = False) -> str:
     """`kanji_links`: the word's kanji are clickable (KANJI_LINK link); `kanji`: KANJIDIC entries
     per character, to show the readings section under the header (None: section folded);
     `dictionaries`: (main, backup) chosen in the settings (see split_dictionaries);
     `audio_link`: ▶ button (AUDIO_LINK) next to ＋ / ✓, to listen to the word; `frequency_details`: the JLPT
-    level, newspaper tag and frequency rank themselves (advanced setting) instead of one "common / rare" badge."""
+    level, newspaper tag and frequency rank themselves (advanced setting) instead of one "common / rare" badge;
+    `rarity_gem`: the rarity from 1 to 10 (setting) instead of that badge, or of the rank in the details."""
     if not entries:
         return ""
     e = entries[0]
@@ -319,20 +351,23 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
             badges.append(_badge(f"JLPT N{level}", JLPT_COLOR))
         if news:
             badges.append(_badge(news[0], "#2B6CB0"))
-        if rank is not None:
+        if rank is not None and not rarity_gem:   # both would not fit beside the buttons
             badges.append(_badge(f"{freq_dict} {rank}", rank_color(rank)))
-    else:
+    elif not rarity_gem:
         line = commonness(rank, level, bool(news))
         if line is not None:
             _limit, label, color = COMMONNESS[line]
             badges.append(_badge(tr(label), color))
+    rare = rarity(rank, level, bool(news)) if rarity_gem else None
     # right column: ▶ (listen), ↗ (open in Anki) if the word is already there, and ＋ / ✓. The last one keeps its
     # place when the word is added: a second click there must not fall on ↗
     side = [audio_button()] if audio_link else []
     if anki_button_shown:
         side += [open_button()] if anki_open_shown else []
         side.append(anki_button(anki_status, anki_forceable))
-    right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>"
+    right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>" if badges or rare is None else ""
+    if rare is not None:
+        right += rarity_html(rare)
     if side:  # small nested table: the buttons stay next to the badges
         right += f"<td align='right' valign='top' style='padding-left:4px;'>{'&nbsp;'.join(side)}</td>"
     parts.append("<table width='100%' cellspacing='0' cellpadding='0'><tr>"

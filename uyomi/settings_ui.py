@@ -101,6 +101,7 @@ PREVIEW_ENTRY = {"headwords": [{"term": "食べる", "reading": "たべる", "so
                  "definitions": [{"dictionary": "Jitendex.org", "entries": [g]} for g in
                                  ("to eat", "to live on (e.g. a salary)", "to bite (of insects)", "to consume",
                                   "to make a living")],
+                 "frequencies": [{"dictionary": "BCCWJ", "frequency": 199, "headwordIndex": 0}],
                  "inflectionRuleChainCandidates": [{"source": "algorithm",
                                                     "inflectionRules": [{"name": "negative"}, {"name": "-た"}]}]}
 PREVIEW_BACKDROP = ("「ねえ、まだ何も食べなかったの？」", "「うん……お腹すいたなあ」")
@@ -117,7 +118,7 @@ class SettingsDialog(QDialog):
               "click_reread_s",
               "layer_click_passes", "layer_wheel_passes",
               "language", "startup_notice", "card_scale", "card_theme", "card_width", "card_opacity", "card_senses",
-              "dictionary_source", "card_audio", "frequency_details")
+              "dictionary_source", "card_audio", "frequency_details", "rarity_gem")
 
     def __init__(self, settings: Settings, autostart: bool, anki_formats: Optional[list[str]] = None,
                  anki_decks: Optional[list[str]] = None, dictionaries: Optional[list[str]] = None,
@@ -601,6 +602,10 @@ class SettingsDialog(QDialog):
         self.frequency_details.setToolTip(tr("Unchecked: one badge says how common the word is (very common, "
                                              "common, uncommon, rare)."))
         self.frequency_details.setChecked(settings.frequency_details)
+        self.rarity_gem = QCheckBox(tr("Rarity from 1 to 10: a gem that fills up"))
+        self.rarity_gem.setToolTip(tr("1: among the most common words; 10: very rare. It replaces the badge that says "
+                                      "how common the word is, or the rank in the frequency details."))
+        self.rarity_gem.setChecked(settings.rarity_gem)
         self.card_theme = QComboBox()
         for k, label in CARD_THEMES.items():
             self.card_theme.addItem(tr(label), k)
@@ -632,6 +637,8 @@ class SettingsDialog(QDialog):
         form = QFormLayout()
         form.addRow(self.kanji_always)
         form.addRow(self.card_audio)
+        form.addRow(self.rarity_gem)
+        form.addRow(self._gem_scale())
         form.addRow(self.frequency_details)
         return self._page(self._group(tr("Appearance"), looks), self._group(tr("Content"), form))
 
@@ -748,6 +755,26 @@ class SettingsDialog(QDialog):
         box.addWidget(label)
         return slider, row
 
+    def _gem_scale(self) -> QLabel:
+        """The ten gems in a row, under their option: what the numbers mean, at a glance."""
+        from PySide6.QtGui import QPainter, QPixmap
+
+        from .card import RARITY_MAX
+        from .overlay import gem_icon
+        ratio, size, step = self.devicePixelRatioF(), 22, 27
+        theme = "dark" if self.palette().window().color().lightness() < 128 else "light"
+        row = QPixmap(round((step * (RARITY_MAX - 1) + size) * ratio), round(size * ratio))
+        row.fill(Qt.GlobalColor.transparent)
+        p = QPainter(row)
+        for i in range(RARITY_MAX):
+            p.drawImage(round(i * step * ratio), 0, gem_icon(i + 1, size, ratio, theme))
+        p.end()
+        row.setDevicePixelRatio(ratio)
+        label = QLabel()
+        label.setPixmap(row)
+        label.setContentsMargins(22, 0, 0, 4)   # under the text of the option
+        return label
+
     def _card_preview(self) -> QWidget:
         """Preview of the card, redrawn at each change of its appearance, over a game-like background
         (the opacity shows)."""
@@ -779,6 +806,8 @@ class SettingsDialog(QDialog):
             slider.valueChanged.connect(lambda _v: self._update_preview())
         for combo in (self.card_senses, self.card_theme):
             combo.currentIndexChanged.connect(lambda _i: self._update_preview())
+        for box in (self.frequency_details, self.rarity_gem):
+            box.toggled.connect(lambda _on: self._update_preview())
         self._update_preview()
         box = QWidget()
         col = QVBoxLayout(box)
@@ -801,7 +830,9 @@ class SettingsDialog(QDialog):
         self.preview.set_style(self.card_scale.value() / 100, self.card_theme.currentData(),
                                self.card_width.value() / 100, self.card_opacity.value() / 100)
         self.preview.set_card(card_html([PREVIEW_ENTRY], max_senses=int(self.card_senses.currentData()),
-                                        kanji_links=True, anki_button_shown=True))
+                                        kanji_links=True, anki_button_shown=True,
+                                        frequency_details=self.frequency_details.isChecked(),
+                                        rarity_gem=self.rarity_gem.isChecked()))
         margin = 16
         self.preview.move(margin, margin)
         self.preview_backdrop.setMinimumSize(self.preview.width() + 2 * margin, self.preview.height() + 2 * margin)
@@ -934,6 +965,7 @@ class SettingsDialog(QDialog):
         s.card_senses = int(self.card_senses.currentData())
         s.card_audio = self.card_audio.isChecked()
         s.frequency_details = self.frequency_details.isChecked()
+        s.rarity_gem = self.rarity_gem.isChecked()
         s.dictionary_source = self.source.currentData()
         return True
 
