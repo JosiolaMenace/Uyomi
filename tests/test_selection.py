@@ -93,7 +93,7 @@ def step(app, row, i, alt=True, other=()):
 def test_alt_glide_then_release_copies_the_text(app):
     assert step(app, 0, 4) is False                         # Alt on the word: nothing visible yet
     assert step(app, 0, 8) is True and app.masked == [True]  # dragged: selection visible, menu neutralized
-    assert len(app.overlay.span) == 5 and app.overlay.selecting and not app.overlay.copied   # in blue
+    assert len(app.overlay.span) == 5 and app.overlay.selecting and not app.overlay.copied   # in orange
     assert step(app, 1, 1) is True and len(app.overlay.span) == 8
     assert step(app, 1, 1, alt=False) is True               # released: copied
     assert app.copied == ["たところで、女の"] and app.overlay.copied

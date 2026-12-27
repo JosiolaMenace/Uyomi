@@ -39,11 +39,12 @@ SMALLEST_TEXT = 0.6  # a card taller than the screen: its text is reduced, down 
 ROOM_FACTOR, ROOM_EXTRA = 1.15, 40
 SPAN_FILL = QColor(255, 196, 0, 70)
 SPAN_EDGE = QColor(255, 170, 0, 230)
-SELECT_FILL = QColor(80, 160, 255, 70)     # selection to copy (Alt): blue, the lookup (Shift) stays yellow
-SELECT_EDGE = QColor(60, 140, 255, 235)
-COPIED_FILL = QColor(90, 210, 120, 80)     # brief green flash: selected text copied
-COPIED_EDGE = QColor(60, 190, 100, 235)
-HOVER_EDGE = QColor(80, 160, 255, 220)
+# selection to copy (Alt): the orange of the icon, the word looked up stays yellow
+SELECT_FILL = QColor(224, 83, 58, 75)
+SELECT_EDGE = QColor(224, 83, 58, 235)
+COPIED_FILL = QColor(199, 67, 43, 150)    # selected text copied: the same, deeper for a moment
+COPIED_EDGE = QColor(242, 126, 103, 255)
+HOVER_EDGE = QColor(224, 83, 58, 220)
 # Colors of Uyomi's icon: cream on a warm black, or the reverse, and its orange
 ORANGE = QColor(0xE0, 0x53, 0x3A)
 POPUP_BG = QColor(31, 27, 25, 246)
@@ -642,8 +643,8 @@ class Overlay(QWidget):
         self.hover: Optional[Char] = None
         self.span: list[Char] = []
         self.vertical = False
-        self.copied = False            # green highlight: the selection has just been copied
-        self.selecting = False         # blue highlight: selection in progress
+        self.copied = False            # deeper orange: the selection has just been copied
+        self.selecting = False         # orange highlight: selection in progress
         self.popup = CardPopup(exclude_capture)
         self._side: Optional[str] = None        # side of the word where the card is (see popup_side)…
         self._side_of: Optional[Char] = None    # … and first character of that word
@@ -756,13 +757,13 @@ class Overlay(QWidget):
             self.pointer.raise_()   # the pointer stays above the card
 
     def show_selection(self, span: list[Char], vertical: bool) -> None:
-        """Highlights in blue the text being selected (without card)."""
+        """Highlights in light orange the text being selected (without card)."""
         self.set_hover(None, span, None, vertical)
         self.selecting = True
         self.update()
 
     def flash_copied(self, span: list[Char], vertical: bool) -> None:
-        """Highlights in green the text that was just copied (without card)."""
+        """Highlights in deeper orange the text that was just copied (without card)."""
         self.set_hover(None, span, None, vertical)
         self.copied = True
         self.update()
