@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+- Windows: started from the last page of the installer, Uyomi read with Windows' less accurate text recognition until
+  its next start. The installer makes the programs it starts prefer Windows' own libraries, and the Snipping Tool's
+  recognition (OneOCR) then crashed on an older one.
+
 ## 1.3.0 (2026-12-26)
 
 A new card, and a review of the whole app, tried with odd screens, odd dictionaries, a network that fails and an

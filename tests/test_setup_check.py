@@ -90,6 +90,7 @@ def test_setup_probe_copies_snipping_tool_files(tmp_path, no_ocr_files, monkeypa
     monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)
     monkeypatch.setattr(engines.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=str(tmp_path)))
     monkeypatch.setitem(sys.modules, "oneocr", SimpleNamespace(OcrEngine=object))
+    monkeypatch.setattr(engines, "_load_onnxruntime", lambda: None)   # the files here are not real libraries
     def probe(engine):
         engine()
         return ""

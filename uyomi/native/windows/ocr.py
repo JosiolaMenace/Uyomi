@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 import subprocess
@@ -71,6 +72,13 @@ def _quad(r: dict) -> Box:
 _ONEOCR_START = threading.Lock()
 
 
+def _load_onnxruntime() -> None:
+    """Loads the Snipping Tool's onnxruntime.dll by its full path; oneocr.dll, which asks for it by name, then gets
+    this one. Started by the installer ("Start Uyomi now"), Uyomi inherits its rule "Windows' own libraries first":
+    oneocr.dll got the older onnxruntime.dll of System32 and crashed."""
+    ctypes.WinDLL(str(ONEOCR_DIR / "onnxruntime.dll"))
+
+
 class OneOcrEngine:
     name = "oneocr"
     MIN_SIDE = 50  # OneOCR refuses smaller images
@@ -80,6 +88,7 @@ class OneOcrEngine:
             ensure_oneocr_files()
             import oneocr
             try:
+                _load_onnxruntime()
                 self._engine = oneocr.OcrEngine()
             except Exception as e:  # noqa: BLE001
                 raise EngineStartError(tr("OneOCR could not start: {error}").format(error=e)) from e
