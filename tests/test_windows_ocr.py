@@ -1,4 +1,8 @@
 """Windows' built-in OCR: automatic fallback when OneOCR (Snipping Tool) is missing."""
+import subprocess
+import sys
+import types
+
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
@@ -96,3 +100,61 @@ def test_an_engine_that_crashes_while_starting_is_tried_once_more(monkeypatch):
     monkeypatch.setitem(engines.ENGINES, "oneocr", crashes)
     engine, why = open_engine("oneocr")
     assert isinstance(engine, FakeWindows) and "access violation" in why    # crashes twice: the fallback reads
+
+
+def run_preferring_system32(code: str) -> int:
+    """Exit code of a Python started as the installer starts Uyomi: libraries looked for in System32 first (the
+    rule must be there from the start: set by the program itself, it changes nothing)."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    class StartupInfoEx(ctypes.Structure):
+        _fields_ = [("cb", w.DWORD), ("names", w.LPWSTR * 3), ("numbers", w.DWORD * 8), ("words", w.WORD * 2),
+                    ("reserved", ctypes.c_void_p), ("std", w.HANDLE * 3), ("attributes", ctypes.c_void_p)]
+
+    class ProcessInfo(ctypes.Structure):
+        _fields_ = [("process", w.HANDLE), ("thread", w.HANDLE), ("pid", w.DWORD), ("tid", w.DWORD)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    size = ctypes.c_size_t()
+    k.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
+    attributes = ctypes.create_string_buffer(size.value)
+    policy = ctypes.c_uint64(1 << 60)   # PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON
+    assert k.InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size))
+    assert k.UpdateProcThreadAttribute(attributes, 0, ctypes.c_size_t(0x20007), ctypes.byref(policy),
+                                       ctypes.c_size_t(8), None, None)
+    start, info = StartupInfoEx(), ProcessInfo()
+    start.cb, start.attributes = ctypes.sizeof(start), ctypes.addressof(attributes)
+    command = ctypes.create_unicode_buffer(subprocess.list2cmdline([sys.executable, "-c", code]))
+    extended, no_window = 0x80000, 0x08000000
+    if not k.CreateProcessW(None, command, None, None, False, extended | no_window, None, None,
+                            ctypes.byref(start), ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    process = w.HANDLE(info.process)
+    try:
+        if k.WaitForSingleObject(process, 60000) != 0:
+            k.TerminateProcess(process, 1)
+            pytest.fail("no answer after 60 s")
+        result = w.DWORD()
+        k.GetExitCodeProcess(process, ctypes.byref(result))
+        return result.value
+    finally:
+        k.CloseHandle(process)
+        k.CloseHandle(w.HANDLE(info.thread))
+
+
+@pytest.mark.skipif(not engines.oneocr_present(), reason="Snipping Tool's files missing")
+def test_oneocr_starts_when_the_installer_starts_uyomi():
+    code = "import os; from uyomi.native.windows.ocr import OneOcrEngine; OneOcrEngine(); os._exit(42)"
+    assert run_preferring_system32(code) == 42
+
+
+def test_snipping_tool_onnxruntime_is_loaded_before_oneocr(monkeypatch, tmp_path):
+    order = []
+    monkeypatch.setattr(engines, "ONEOCR_DIR", tmp_path)
+    monkeypatch.setattr(engines, "ensure_oneocr_files", lambda: None)
+    monkeypatch.setattr(engines.ctypes, "WinDLL", lambda path: order.append(path))
+    fake = types.SimpleNamespace(OcrEngine=lambda: order.append("oneocr"))
+    monkeypatch.setitem(sys.modules, "oneocr", fake)
+    engines.OneOcrEngine()
+    assert order == [str(tmp_path / "onnxruntime.dll"), "oneocr"]
