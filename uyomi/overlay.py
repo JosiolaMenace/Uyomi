@@ -244,6 +244,10 @@ class CardPopup(QWidget):
         v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                   | Qt.TextInteractionFlag.TextSelectableByKeyboard
                                   | Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        # nothing is typed in the card: no text cursor after a click or a selection (the keyboard flag, needed for
+        # Ctrl+C, would draw it), and an arrow over the text (a hand on the links)
+        v.setCursorWidth(0)
+        v.viewport().setCursor(Qt.CursorShape.ArrowCursor)
         v.viewport().setAutoFillBackground(False)
         v.setStyleSheet("QTextBrowser { background: transparent; border: none; }")
         pal = v.palette()

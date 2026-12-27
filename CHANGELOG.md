@@ -7,6 +7,7 @@
   recognition (OneOCR) then crashed on an older one.
 - Copying with Alt: the selection is in Uyomi's orange, deeper for a moment once the text is copied, instead of blue and
   green. The word looked up stays yellow.
+- Card: no blinking text cursor any more after a click or a selection in it, and the mouse stays an arrow over its text.
 
 ## 1.3.0 (2026-12-26)
 

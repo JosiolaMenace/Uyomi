@@ -300,3 +300,38 @@ def test_room_below_is_measured_with_the_real_kanji_readings_when_known():
     apply_lookup(overlay, hit, [entry], kanji_measure=many)
     typical, real = seen
     assert "genuine" in real and "genuine" not in typical                  # measured with the real readings
+
+
+def test_no_text_cursor_in_the_card_but_its_text_can_still_be_copied():
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QFocusEvent, QTextCursor
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from uyomi.overlay import CardPopup
+    app = QApplication.instance() or QApplication([])
+    popup = CardPopup(exclude_capture=False)
+    popup.set_card("<div class='sense'>to eat</div>")
+    view = popup.view
+    before = view.grab().toImage()
+
+    def focused():
+        """The card with the keyboard, as after a click in it."""
+        QApplication.sendEvent(view, QFocusEvent(QEvent.Type.FocusOut))
+        QApplication.sendEvent(view, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason))
+        return view.grab().toImage()
+    assert focused() == before
+    view.setCursorWidth(2)
+    assert focused() != before                             # the check does see a text cursor
+    view.setCursorWidth(0)
+    assert view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor
+    view.moveCursor(QTextCursor.MoveOperation.Start)
+    view.moveCursor(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+    assert popup.selected_text() == "to eat"
+    saved = app.clipboard().text()                         # the clipboard is given back intact
+    try:
+        app.clipboard().setText("")
+        QTest.keyClick(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        assert app.clipboard().text() == "to eat"
+    finally:
+        app.clipboard().setText(saved)
