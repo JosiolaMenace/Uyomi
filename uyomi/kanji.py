@@ -210,6 +210,7 @@ CSS = """
 KANJI_PX, KANA_PX = 42, 32   # characters of the opened word (card.CSS: .hwo, .hwk)
 WIDEST_OPEN = 240            # an opened word wider than this would be cut: it stays whole, its kanji go under it
 CELL_PAD = 6                 # on each side of a kanji
+SEPARATOR = "\xa0· "         # between two readings (card_columns goes to the next line there)
 PER_ROW = 3                  # kanji side by side under a long word
 TILE_LINE = "rgba(224,83,58,0.45)"
 
@@ -234,7 +235,7 @@ def _explained(ch: str, entry: Optional[dict], used: Optional[Reading]) -> tuple
     if not entry:
         return "", ""
     meaning = html.escape(", ".join((entry.get("definitions") or [])[:MAX_MEANINGS]))
-    readings = " ·&nbsp;".join(_reading_html(r, r.same(used)) for r in main_readings(entry, used))
+    readings = SEPARATOR.join(_reading_html(r, r.same(used)) for r in main_readings(entry, used))
     return f"<span class='kmean'>{meaning}</span>", f"<span class='kread'>{readings}</span>"
 
 
@@ -261,22 +262,21 @@ def can_open(term: str) -> bool:
 def opened_rows(term: str, reading: str, entries: dict[str, dict], characters: list[str], right: str,
                 room: int) -> str:
     """Rows of the opened word: its characters (`characters`: the HTML of each) spread out, each kanji above its
-    meaning and its readings. `right`: cell of the buttons; `room`: kept above the word for its reading."""
+    meaning and its readings (card_columns sets the width of the columns). `right`: cell of the buttons; `room`: kept above the word for its reading."""
     split, cells, at = split_reading(term, reading, entries), word_cells(term), 0
     rows = ["", "", ""]
     align = "center" if len(cells) > 1 else "left"   # a single kanji: in line with the text below it
-    pad = f"padding-left:{CELL_PAD if len(cells) > 1 else 0}px; padding-right:{CELL_PAD}px;"
     for cell in cells:
         ch = next((c for c in cell if is_own_kanji(c)), "")
         body = "".join(characters[at:at + len(cell)])
         at += len(cell)
         meaning, readings = _explained(ch, entries.get(ch), split.used.get(ch))
-        rows[0] += f"<td align='{align}' valign='bottom' style='{pad} padding-top:{room}px;'><nobr>{body}</nobr></td>"
-        rows[1] += f"<td align='{align}' valign='top' style='{pad}'>{meaning}</td>"
-        rows[2] += f"<td align='{align}' valign='top' style='{pad}'>{readings}</td>"
+        rows[0] += f"<td align='{align}' valign='bottom' style='padding-top:{room}px;'><nobr>{body}</nobr></td>"
+        rows[1] += f"<td align='{align}' valign='top'>{meaning}</td>"
+        rows[2] += f"<td align='{align}' valign='top'>{readings}</td>"
     whole = _whole_html(split)
     return (f"<tr>{rows[0]}{right}</tr><tr>{rows[1]}<td></td></tr><tr>{rows[2]}<td></td></tr>"
-            + (f"<tr><td colspan='{len(cells) + 1}' style='{pad} padding-top:3px;'>{whole}</td></tr>" if whole else ""))
+            + (f"<tr><td colspan='{len(cells) + 1}' style='padding-top:3px;'>{whole}</td></tr>" if whole else ""))
 
 
 def section_html(term: str, reading: str, entries: dict[str, dict]) -> str:
@@ -286,16 +286,15 @@ def section_html(term: str, reading: str, entries: dict[str, dict]) -> str:
         return ""
     split, rows = split_reading(term, reading, entries), []
     for start in range(0, len(chars), PER_ROW):
-        row = ""
+        lines = ["", "", ""]
         for i, ch in enumerate(chars[start:start + PER_ROW]):
             meaning, readings = _explained(ch, entries[ch], split.used.get(ch))
-            line = f"border-left:1px solid {TILE_LINE};" if i else ""
-            row += (f"<td width='{100 // PER_ROW}%' align='center' valign='top' style='{line} padding-left:6px; "
-                    f"padding-right:6px; padding-bottom:4px;'><span class='kc'>{html.escape(ch)}</span><br>"
-                    f"{meaning}<br>{readings}</td>")
+            border = f" style='border-left:1px solid {TILE_LINE};'" if i else ""
+            for n, text in enumerate((f"<span class='kc'>{html.escape(ch)}</span>", meaning, readings)):
+                lines[n] += f"<td align='center' valign='top'{border}>{text}</td>"
         if start:
-            rows.append("<tr><td style='font-size:6px;'>&nbsp;</td></tr>")
-        rows.append(f"<tr>{row}</tr>")
+            rows.append("<tr><td style='font-size:9px;'>&nbsp;</td></tr>")
+        rows += [f"<tr>{line}</tr>" for line in lines]
     whole = _whole_html(split)
     if whole:
         rows.append(f"<tr><td colspan='{PER_ROW}'>{whole}</td></tr>")

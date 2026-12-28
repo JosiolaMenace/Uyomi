@@ -22,6 +22,7 @@ from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QFontMetricsF, 
                            QTextCursor, QTextDocument, QTextFormat, QTextTable)
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QTextBrowser, QWidget
 
+from .card_columns import align as align_columns
 from .card_motion import DURATION_MS, Glyph, Motion, Snapshot, same_word
 from .model import Box, Char, Page
 from .native import exclude_from_capture, keep_passive
@@ -490,7 +491,7 @@ class CardPopup(QWidget):
 
     def _lay_out(self, doc: QTextDocument, html: str, width: int, scale: float) -> int:
         """Puts the card into the document at this width and text size; returns the height of the whole card."""
-        from .card import COMPACT, styled_card
+        from .card import COMPACT, OPENED, styled_card
         self._add_icons(doc, scale)
         doc.setHtml(styled_card(html, scale, self.theme))
         compact = html.startswith(COMPACT)
@@ -498,6 +499,8 @@ class CardPopup(QWidget):
         if not compact:
             self._keep_right_margin(doc)
         self._tighten_word(doc, 0.0 if compact else 4 * scale)
+        if OPENED in html:
+            align_columns(doc, width - 2 * POPUP_PAD, scale)
         return int(math.ceil(doc.size().height())) + 2 + POPUP_TOP + POPUP_PAD
 
     @staticmethod

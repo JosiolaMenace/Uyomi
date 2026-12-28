@@ -416,7 +416,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
                            FURIGANA_ROOM if shown else 3)
     else:
         rows = f"<tr><td valign='top' style='padding-top:{room}px;'>{head}</td>{buttons}</tr>"
-    below = " style='margin-bottom:5px;'" if opened else ""
+    below = f" style='margin-bottom:{9 if frequency_details else 5}px;'" if opened else ""
     parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'{below}>{rows}</table>")
     if kanji and not opened:   # a word too long to be opened: its kanji go under it
         parts.append(section_html(term, reading, kanji))
