@@ -15,7 +15,8 @@ from typing import Optional
 
 from .i18n import N_, current_language, tr
 from .jlpt import JlptIndex, default_index
-from .kanji import furigana, is_own_kanji, section_html
+from .kanji import CSS as KANJI_CSS, can_open, furigana, is_own_kanji, opened_rows, section_html
+from .textutil import is_kanji
 from .yomitan import Example, Sense, extract_senses, frequency_rank, inflection_rules, word_tags
 
 MAX_SENSES = 3          # English meanings shown
@@ -75,7 +76,9 @@ CSS = """
 .hwm { font-size: 28px; color: #FFF4E6; }
 .hwl { font-size: 22px; color: #FFF4E6; }
 .hwc { font-size: 20px; color: #FFF4E6; }
-.hw, .hwm, .hwl, .hwc { font-weight: 600; font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic',
+.hwo { font-size: 42px; color: #FFF4E6; }
+.hwk { font-size: 32px; color: #FFF4E6; }
+.hw, .hwm, .hwl, .hwc, .hwo, .hwk { font-weight: 600; font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic',
   'Yu Gothic UI', 'Meiryo'; }
 .rd { font-size: 13px; color: #F27E67; }
 .uk { font-size: 12px; color: #B8AA9D; }
@@ -300,6 +303,26 @@ def headword_html(term: str, links: bool, reading: str = "", kanji: Optional[dic
     return "".join(out)
 
 
+OPENED = "<!--kanji-->"   # in a card whose kanji are explained (its word is opened, or they are under it)
+GLYPH = "glyph:"   # name of each character of the opened word: "glyph:0:2:ことし", the first one, reading of two
+
+
+def opened_characters(term: str, reading: str, kanji: dict[str, dict]) -> list[str]:
+    """HTML of each character of the opened word; a click on a kanji closes it. The readings are drawn by the card's
+    window, as for headword_html."""
+    readings, at = {}, 0
+    for text, kana in furigana(term, reading, kanji):
+        readings[at] = f"{len(text)}:{kana}"
+        at += len(text)
+    out = []
+    for i, c in enumerate(term):
+        name = html.escape(f"{GLYPH}{i}:{readings.get(i, '1:')}", quote=True)
+        link = f" href='{KANJI_LINK}'" if is_own_kanji(c) else ""
+        out.append(f"<span class='{'hwo' if is_kanji(c) else 'hwk'}'><a name='{name}'{link} "
+                   f"style='text-decoration:none; color:#FFF4E6;'>{html.escape(c)}</a></span>")
+    return out
+
+
 def open_button() -> str:
     """↗ button left of ＋ / ✓: opens in Anki the card that already contains the word."""
     return icon_button(OPEN_LINK, "open", "↗")
@@ -361,7 +384,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
 
     if compact:
         return compact_html(term, reading, main, anki_status, anki_message, anki_button_shown, anki_forceable)
-    parts = [f"<style>{CSS}</style>"]
+    parts = [f"<style>{CSS}{KANJI_CSS}</style>" + (OPENED if kanji else "")]
 
     # 1. word, and its reading above it
     has_reading = bool(reading and reading != term)
@@ -383,10 +406,20 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
     room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
     # "padding" of the buttons: as far from the top as from the right, at every text size ("padding-top" is scaled)
-    parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
-                 f"<td valign='top' style='padding-top:{room}px;'>{head}</td>"
-                 "<td align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
-                 f"{right}</tr></table></td></tr></table>")
+    # as wide as its buttons: they stay on one line beside an opened word
+    buttons = (f"<td width='{(ICON_PX + 7) * len(side)}' align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
+               f"{right}</tr></table></td>")
+    opened = bool(kanji) and can_open(term)
+    if opened:   # after a click on a kanji, the word itself opens: each kanji above its meaning and readings
+        shown = reading if has_reading else ""
+        rows = opened_rows(term, reading, kanji, opened_characters(term, shown, kanji), buttons,
+                           FURIGANA_ROOM if shown else 3)
+    else:
+        rows = f"<tr><td valign='top' style='padding-top:{room}px;'>{head}</td>{buttons}</tr>"
+    below = " style='margin-bottom:5px;'" if opened else ""
+    parts.append(f"<table width='100%' cellspacing='0' cellpadding='0'{below}>{rows}</table>")
+    if kanji and not opened:   # a word too long to be opened: its kanji go under it
+        parts.append(section_html(term, reading, kanji))
     if frequency_details:
         parts.append(frequency_chips(level, news, freq_dict, rank))
     rules = inflection_rules(e)
@@ -396,8 +429,6 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
                      f"{' ← ' + html.escape(chain) if chain else ''}</div>")
     if has_reading and main and main[0].usually_kana:   # main meaning usually written in kana (JMdict "uk")
         parts.append(f"<div class='uk'>{html.escape(tr('usually kana'))}</div>")
-    if kanji:  # readings of the word's kanji (opened by a click on a kanji)
-        parts.append(section_html(term, reading, kanji))
 
     # 2. English
     rows = []

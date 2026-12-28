@@ -1,6 +1,6 @@
 """Readings of the word's kanji: splitting the reading, main readings, card section, click."""
-from uyomi.card import KANJI_LINK, card_html
-from uyomi.kanji import kanji_chars, main_readings, section_html, sound_variants, split_reading
+from uyomi.card import KANJI_LINK, OPENED, card_html
+from uyomi.kanji import can_open, kanji_chars, main_readings, section_html, sound_variants, split_reading, word_cells
 
 
 def k(ch, on, kun, defs=("x",)):
@@ -66,10 +66,22 @@ ENTRY = {"headwords": [{"term": "食べ物", "reading": "たべもの"}],
 
 def test_card_kanji_are_links_and_section_opens_under_the_header():
     closed = card_html([ENTRY], kanji_links=True)
-    assert closed.count(KANJI_LINK) == 2 and "kuse" not in closed          # 食 and 物, not べ
+    assert closed.count(KANJI_LINK) == 2 and OPENED not in closed          # 食 and 物, not べ
     assert KANJI_LINK not in card_html([ENTRY])
     opened = card_html([ENTRY], kanji_links=True, kanji={c: KANJIDIC[c] for c in "食物"})
-    assert opened.index("kuse") < opened.index("food</div>")                # before the English meanings
+    assert OPENED in opened and opened.count(KANJI_LINK) == 2               # a click on them closes it
+    assert opened.index("class='kuse'") < opened.index("food</div>")        # before the English meanings
+
+
+def test_the_word_opens_with_its_kana_and_a_long_one_stays_whole():
+    assert word_cells("取り扱い") == ["取り", "扱い"] and word_cells("お茶") == ["お茶"]
+    assert word_cells("一ヶ月") == ["一ヶ", "月"] and word_cells("人々") == ["人々"]
+    assert can_open("高等学校") and not can_open("自動販売機")
+    known = {c: KANJIDIC[c] for c in "食物"}
+    assert "class='kc'" not in card_html([ENTRY], kanji_links=True, kanji=known)
+    long = {"headwords": [{"term": "食物食物食物", "reading": "しょくもつ"}], "definitions": ENTRY["definitions"]}
+    card = card_html([long], kanji_links=True, kanji=known)
+    assert OPENED in card and card.count("class='kc'") == 2                 # its kanji are under it
 
 
 # ------------------------------------------------------------------ click in the application
@@ -120,8 +132,8 @@ def make_app():
 def test_click_on_a_kanji_opens_then_closes_the_readings():
     app = make_app()
     app._on_card_link(KANJI_LINK)
-    assert app.yomitan.asked == ["食", "物"] and "kuse" in app.overlay.card
+    assert app.yomitan.asked == ["食", "物"] and OPENED in app.overlay.card
     app._on_card_link(KANJI_LINK)
-    assert "kuse" not in app.overlay.card                                   # second click: folded
+    assert OPENED not in app.overlay.card                                   # second click: folded
     app._on_card_link(KANJI_LINK)
-    assert app.yomitan.asked == ["食", "物"] and "kuse" in app.overlay.card  # cache: no new request
+    assert app.yomitan.asked == ["食", "物"] and OPENED in app.overlay.card  # cache: no new request

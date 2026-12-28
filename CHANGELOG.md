@@ -5,6 +5,8 @@
 - Windows: started from the last page of the installer, Uyomi read with Windows' less accurate text recognition until
   its next start. The installer makes the programs it starts prefer Windows' own libraries, and the Snipping Tool's
   recognition (OneOCR) then crashed on an older one.
+- **The kanji of a word, larger**: click one, and the word opens, each kanji gliding above its meaning and its readings;
+  click again to close it. In a long word, the kanji are side by side under it.
 - Copying with Alt: the selection is in Uyomi's orange, deeper for a moment once the text is copied, instead of blue and
   green. The word looked up stays yellow.
 - Card: no blinking text cursor any more after a click or a selection in it, and the mouse stays an arrow over its text.
