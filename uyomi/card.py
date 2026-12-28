@@ -406,8 +406,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
     room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
     # "padding" of the buttons: as far from the top as from the right, at every text size ("padding-top" is scaled)
-    # as wide as its buttons: they stay on one line beside an opened word
-    buttons = (f"<td width='{(ICON_PX + 7) * len(side)}' align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
+    buttons = ("<td align='right' valign='top' style='padding:3px 0 0 0;'><table cellspacing='0' cellpadding='0'><tr>"
                f"{right}</tr></table></td>")
     opened = bool(kanji) and can_open(term)
     if opened:   # after a click on a kanji, the word itself opens: each kanji above its meaning and readings
