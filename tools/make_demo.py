@@ -1,7 +1,7 @@
 """Demo without protected content: a game scene drawn here, with a public-domain text
 (Natsume Sōseki, "Botchan", 1906, Aozora Bunko) written in BIZ UDGothic (free font, SIL OFL), read by
 Uyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif,
-docs/screenshot.png and docs/cards.png for the README.
+docs/screenshot.png, docs/cards.png and docs/kanji.png for the README.
 
     python tools/make_demo.py            (OCR engine and dictionaries imported into the built-in dictionary)
     UYOMI_DEMO_FONTS=folder python tools/make_demo.py      (BIZ UDGothic in that folder, when not installed)
@@ -195,7 +195,11 @@ CARD_LOOKS = (((("約束", {}), "dark"), (("甘い", {"compact": True}), "light"
 CARD_GAP = 28
 
 
-def cards_image():
+# docs/kanji.png: the same card before and after a click on a kanji
+KANJI_LOOKS = (((("図書館", {}), "dark"),), ((("図書館", {"opened": True}), "light"),))
+
+
+def cards_image(card_looks=CARD_LOOKS):
     """The card in its forms, on Uyomi's colors: dark, light with the exact frequencies, and compact (QImage)."""
     from PySide6.QtCore import QPoint, QPointF, QRectF
     from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
@@ -205,18 +209,22 @@ def cards_image():
     from uyomi.source import make_source
     words, ratio = make_source(Settings(language="en")), 2
     columns = []
-    for looks in CARD_LOOKS:
+    for looks in card_looks:
         columns.append([])
         for (word, look), theme in looks:
             card = CardPopup(exclude_capture=False)
             card.icon_ratio = float(ratio)
             card.set_style(theme=theme)
+            known = _readings(words, word)
+            look = {**look, "kanji": known if look.get("opened") else None}
+            look.pop("opened", None)
             card.set_card(card_html(words.term_entries(word), anki_button_shown=True, audio_link=True,
-                                    dictionaries=("", "none"), readings=_readings(words, word), **look))
+                                    dictionaries=("", "none"), readings=known, **look))
             columns[-1].append(card)
-    rows = [max(column[i].height() for column in columns) for i in range(2)]
+    rows = [max(column[i].height() for column in columns) for i in range(len(columns[0]))]
     widths = [max(card.width() for card in column) for column in columns]
-    width, height = sum(widths) + 3 * CARD_GAP, sum(rows) + 3 * CARD_GAP
+    width = sum(widths) + (len(widths) + 1) * CARD_GAP
+    height = sum(rows) + (len(rows) + 1) * CARD_GAP
     img = QImage(width * ratio, height * ratio, QImage.Format.Format_ARGB32_Premultiplied)
     img.setDevicePixelRatio(ratio)
     img.fill(0)
@@ -261,7 +269,8 @@ def main() -> int:
     cards = [im for im, ms in shots if ms == CARD_MS]
     cards[0].save(docs / "screenshot.png", optimize=True)     # the card of the first word
     cards_image().save(str(docs / "cards.png"))
-    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} KB), docs/screenshot.png, docs/cards.png")
+    cards_image(KANJI_LOOKS).save(str(docs / "kanji.png"))
+    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} KB), docs/screenshot.png, docs/cards.png, docs/kanji.png")
     return 0
 
 
