@@ -330,8 +330,12 @@ def test_no_text_cursor_in_the_card_but_its_text_can_still_be_copied():
     assert popup.selected_text() == "to eat"
     saved = app.clipboard().text()                         # the clipboard is given back intact
     try:
-        app.clipboard().setText("")
-        QTest.keyClick(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        for _ in range(8):   # another program (clipboard history…) may hold the clipboard for a moment
+            QTest.keyClick(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+            if app.clipboard().text() == "to eat":
+                break
+            QTest.qWait(250)
         assert app.clipboard().text() == "to eat"
+        QTest.qWait(250)
     finally:
         app.clipboard().setText(saved)

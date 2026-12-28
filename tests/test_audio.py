@@ -210,10 +210,10 @@ def test_card_shows_the_play_button_only_when_asked():
     from test_anki_model import ENTRY
     assert AUDIO_LINK not in card_html([ENTRY])
     html = card_html([ENTRY], audio_link=True, anki_button_shown=True)
-    side = html[html.index("<td align='right' valign='top'"):]   # button column, top right
+    side = html[html.index("align='right' valign='top'"):]   # button column, top right
     assert f"href='{AUDIO_LINK}'" in side and side.index(AUDIO_LINK) < side.index(ADD_LINK)   # ▶ left of ＋
     alone = card_html([ENTRY], audio_link=True)                 # without Anki: ▶ alone in the column
-    assert f"href='{AUDIO_LINK}'" in alone[alone.index("<td align='right' valign='top'"):]
+    assert f"href='{AUDIO_LINK}'" in alone[alone.index("align='right' valign='top'"):]
 
 
 def test_play_button_downloads_then_plays_or_says_why(monkeypatch):

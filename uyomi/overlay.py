@@ -15,12 +15,15 @@ import html as html_module
 import math
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
-                           QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF, QRegion, QTextBlockFormat,
+from PySide6.QtCore import (QElapsedTimer, QEvent, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QUrl,
+                            Signal)
+from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetrics, QFontMetricsF, QGuiApplication, QImage, QMouseEvent,
+                           QPainter, QPainterPath, QPainterPathStroker, QPalette, QPen, QPixmap, QPolygonF, QRegion, QTextBlockFormat,
                            QTextCursor, QTextDocument, QTextFormat, QTextTable)
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QTextBrowser, QWidget
 
+from .card_columns import align as align_columns
+from .card_motion import DURATION_MS, Glyph, Motion, Snapshot, same_word
 from .model import Box, Char, Page
 from .native import exclude_from_capture, keep_passive
 
@@ -270,6 +273,12 @@ class CardPopup(QWidget):
         self.tip.hide()
         self.again = False         # ✓ shows two ＋: a click on it adds a duplicate
         self._mouse_came = False   # the mouse was seen away from ✓ since this card is there
+        self.card_size = QSize()   # of the card itself (the window is larger while the word opens)
+        self.motion: Optional[Motion] = None       # the word is opening or closing (card_motion)
+        self._holding = False                      # the next card is laid out, but not shown yet
+        self._elapsed = QElapsedTimer()
+        self._frames = QTimer(self, interval=8, timeout=self._next_frame)
+        self._frames.setTimerType(Qt.TimerType.PreciseTimer)
         self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument, scale: float) -> None:
@@ -299,6 +308,7 @@ class CardPopup(QWidget):
     def set_card(self, html: Optional[str], width: Optional[int] = None, unfolded: Optional[str] = None) -> None:
         """`unfolded`: the same card with the kanji section unfolded; its height (`room`) is used to place the
         card where it will still fit once unfolded."""
+        self.finish_motion()
         self.html = html
         self.room = 0
         self.tip.hide()   # the next point_at shows it again, if the mouse is still there
@@ -336,13 +346,153 @@ class CardPopup(QWidget):
             width = min(width, math.ceil(doc.idealWidth()) + 2 * POPUP_PAD + 1)
             doc.setTextWidth(width - 2 * POPUP_PAD)
             height = math.ceil(doc.size().height()) + top + bottom
-        self.resize(width, height)
+        self.card_size = QSize(width, height)
+        if not self._holding:
+            self.resize(width, height)
         self.view.setGeometry(POPUP_PAD, top, width - POPUP_PAD - right, height - top - bottom)
         self.update()
 
+    # ------------------------------------------------------------ the word opens, or closes (card_motion)
+    def hold(self, html: Optional[str]) -> Optional[Snapshot]:
+        """Before set_card(html), for the same word at the same place: the card shown, if only its kanji open or
+        close. The window then stays as it is until `move_from`."""
+        from .card import COMPACT, OPENED
+        if not (html and self.html and self.isVisible()) or COMPACT in html + self.html:
+            return None
+        if (OPENED in html) == (OPENED in self.html):
+            return None
+        self.finish_motion()
+        before = self._snapshot(QRect(self.pos(), self.card_size))
+        self._holding = before is not None
+        return before
+
+    def shown_size(self) -> QSizeF:
+        """Of the card, even while its window is larger."""
+        return QSizeF(self.card_size if self._holding or self.motion is not None else self.size())
+
+    def move_from(self, before: Snapshot, place: QPoint) -> None:
+        """From the card kept by `hold` to the new one, whose place on the screen is `place`."""
+        self._holding = False
+        after = self._snapshot(QRect(place, self.card_size))
+        if after is None or not same_word(before, after):
+            self.setGeometry(QRect(place, self.card_size))
+            return
+        self.motion = Motion(before, after, POPUP_THEMES[self.theme][2], FURIGANA_COLOR[self.theme])
+        self.view.hide()
+        if self.geometry() != self.motion.window:
+            self.setGeometry(self.motion.window)
+        self._elapsed.start()
+        self._frames.start()
+        self.repaint()
+
+    def _next_frame(self) -> None:
+        if self.motion is None or self._elapsed.elapsed() >= DURATION_MS:
+            self.finish_motion()
+        else:
+            self.update()
+
+    def finish_motion(self) -> None:
+        self._frames.stop()
+        if self.motion is None:
+            return
+        place, self.motion = self.motion.after.place, None
+        if self.geometry() != place:
+            self.setGeometry(place)
+        self.view.show()
+        self.update()
+
+    def _snapshot(self, place: QRect) -> Optional[Snapshot]:
+        """The card laid out in the view, for card_motion."""
+        from .card import OPENED
+        doc, opened, origin = self.view.document(), OPENED in (self.html or ""), QPointF(self.view.pos())
+        tables = [f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)]
+        characters = self._characters()
+        if not tables or not characters:
+            return None
+        apart = opened and not self._named_glyphs()   # long word: its kanji are in a table of their own, under it
+        table = tables[1] if apart and len(tables) > 1 else tables[0]
+        ratio = float(self.icon_ratio or self.devicePixelRatioF() or 1.0)
+        layer = QPixmap(self.card_size * ratio)
+        layer.setDevicePixelRatio(ratio)
+        layer.fill(Qt.GlobalColor.transparent)
+        p = QPainter(layer)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._draw_chips(p)
+        self._draw_ties(p)
+        self.view.render(p, self.view.pos(), QRegion(), QWidget.RenderFlag.DrawChildren)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+        for rect, _glyph, _font in characters:      # the word is drawn apart
+            p.fillRect(rect.translated(origin), Qt.GlobalColor.transparent)
+        p.end()
+        # what follows the kanji, with the backgrounds of the frequencies, a little higher than their text
+        # (Qt sometimes leaves an empty line between them, out of sight)
+        after = doc.findBlock(table.lastPosition())
+        while after.isValid() and (after.position() <= table.lastPosition() or not after.text()):
+            after = after.next()
+        split = (doc.documentLayout().blockBoundingRect(after).top() - 3 * self.text_scale if after.isValid()
+                 else doc.documentLayout().frameBoundingRect(table).bottom())
+        buttons = [f for f in tables[0].childFrames() if isinstance(f, QTextTable)]
+        beside = doc.documentLayout().frameBoundingRect(buttons[0]).translated(origin) if buttons else QRectF()
+        beside.setRight(self.card_size.width())
+        readings = []
+        for rect, kana, px in self.furigana():
+            font = self._furigana_font(px)
+            metrics = QFontMetricsF(font)
+            readings.append(Glyph(kana, rect.center().x() - metrics.horizontalAdvance(kana) / 2,
+                                  rect.center().y() + (metrics.ascent() - metrics.descent()) / 2, px))
+        return Snapshot(place, layer, [Glyph(g.text, g.x + origin.x(), g.baseline + origin.y(), g.px)
+                                       for _r, g, _f in characters], readings, characters[0][2],
+                        self._furigana_font(FURIGANA_PX),
+                        split + origin.y(), beside, opened)
+
+    def _characters(self) -> list[tuple[QRectF, Glyph, QFont]]:
+        """The characters of the word in the document, in order: place, drawing and font of each."""
+        named = self._named_glyphs()
+        if named:
+            return [found for found, _count, _kana in named]
+        header = next((f for f in self.view.document().rootFrame().childFrames() if isinstance(f, QTextTable)), None)
+        if header is None:
+            return []
+        block, out, at = header.cellAt(0, 0).firstCursorPosition().block(), [], 0
+        for char in block.text():
+            size = len(char.encode("utf-16-le")) // 2
+            out.append(self._character(block, at, char, size))
+            at += size
+        return out
+
+    def _character(self, block, at: int, text: str, size: int) -> tuple[QRectF, Glyph, QFont]:
+        top = self.view.document().documentLayout().blockBoundingRect(block).topLeft()
+        line = block.layout().lineForTextPosition(at)
+        cursor = QTextCursor(block)
+        cursor.setPosition(block.position() + at + size)     # the format of the character before the cursor
+        font = cursor.charFormat().font()
+        left, right = (float(v[0] if isinstance(v, tuple) else v)
+                       for v in (line.cursorToX(at), line.cursorToX(at + size)))
+        rect = QRectF(top.x() + left, top.y() + line.y(), right - left, line.ascent() + line.descent())
+        return rect, Glyph(text, rect.x(), rect.y() + line.ascent(), font.pixelSize()), font
+
+    def _named_glyphs(self) -> list[tuple[tuple[QRectF, Glyph, QFont], int, str]]:
+        """The characters of an opened word (card.opened_characters): each with the number of characters that
+        the reading above it covers, and this reading."""
+        from .card import GLYPH
+        out, block = [], self.view.document().begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                name = next((n for n in fragment.charFormat().anchorNames() if n.startswith(GLYPH)), None)
+                if name is not None:
+                    _i, count, kana = name[len(GLYPH):].split(":", 2)
+                    text = fragment.text()
+                    out.append((self._character(block, fragment.position() - block.position(), text,
+                                                fragment.length()), int(count), kana))
+            block = block.next()
+        return out
+
     def _lay_out(self, doc: QTextDocument, html: str, width: int, scale: float) -> int:
         """Puts the card into the document at this width and text size; returns the height of the whole card."""
-        from .card import COMPACT, styled_card
+        from .card import COMPACT, OPENED, styled_card
         self._add_icons(doc, scale)
         doc.setHtml(styled_card(html, scale, self.theme))
         compact = html.startswith(COMPACT)
@@ -350,6 +500,8 @@ class CardPopup(QWidget):
         if not compact:
             self._keep_right_margin(doc)
         self._tighten_word(doc, 0.0 if compact else 4 * scale)
+        if OPENED in html:
+            align_columns(doc, width - 2 * POPUP_PAD, scale)
         return int(math.ceil(doc.size().height())) + 2 + POPUP_TOP + POPUP_PAD
 
     @staticmethod
@@ -358,6 +510,17 @@ class CardPopup(QWidget):
         `below` pixels), and what is beside the word is centered on its characters, not on that space."""
         header = next((f for f in doc.rootFrame().childFrames() if isinstance(f, QTextTable)), None)
         if header is None or header.columns() < 2:
+            return
+        if header.rows() > 1:   # opened word: its meanings come up under it, each kanji having its own column
+            for column in range(header.columns() - 1):
+                block = header.cellAt(0, column).firstCursorPosition().block()
+                if block.layout().lineCount():
+                    line = block.layout().lineAt(0)
+                    if doc.documentLayout().blockBoundingRect(block).height() - line.ascent() - line.descent() >= 1:
+                        fmt = block.blockFormat()
+                        fmt.setLineHeight(line.ascent() + line.descent(),
+                                          QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+                        QTextCursor(block).setBlockFormat(fmt)
             return
         word = header.cellAt(0, 0).firstCursorPosition().block()
         if not word.layout().lineCount():
@@ -490,8 +653,11 @@ class CardPopup(QWidget):
         size = max(1, round(FURIGANA_PX * self.text_scale))
         metrics, origin = QFontMetrics(self._furigana_font(size)), self.view.geometry().topLeft()
         found: list[tuple[float, float, float, str]] = []
-        for name, rect in self._named(FURIGANA):
-            kana, left, right, base = name.partition(":")[2], rect.left(), rect.right(), rect.top()
+        opened = self._named_glyphs()   # there, a reading can be above characters far from each other (今年)
+        places = [(kana, characters[0].united(opened[min(i + count, len(opened)) - 1][0][0]))
+                  for i, (characters, count, kana) in enumerate(opened) if kana]
+        for kana, rect in places or [(name.partition(":")[2], r) for name, r in self._named(FURIGANA)]:
+            left, right, base = rect.left(), rect.right(), rect.top()
             if found and found[-1][2] == base:
                 before = found[-1]
                 half = metrics.horizontalAdvance(before[3]) / 2, metrics.horizontalAdvance(kana) / 2
@@ -508,6 +674,34 @@ class CardPopup(QWidget):
             # the line of the word leaves some space above its characters: the reading comes down into it
             out.append((QRectF(origin.x() + x, origin.y() + base - size * 1.17, width, size * 1.35), kana, px))
         return out
+
+    def ties(self) -> list[list[QPointF]]:
+        """In an opened word, kanji read together (今年 ことし) are far from each other: a thin bracket, on each side of
+        their reading, shows that it belongs to all of them."""
+        opened, out = self._named_glyphs(), []
+        places, origin = self.furigana() if opened else [], QPointF(self.view.pos())
+        for i, ((first, _glyph, _font), count, kana) in enumerate(opened):
+            place = next(((rect, px) for rect, text, px in places if text == kana), None)
+            if count < 2 or not kana or place is None:
+                continue
+            last = opened[min(i + count, len(opened)) - 1][0][0]
+            rect, scale = place[0], self.text_scale
+            half = QFontMetricsF(self._furigana_font(place[1])).horizontalAdvance(kana) / 2 + 6 * scale
+            y, inside = rect.center().y() + scale, 3 * scale
+            for end, near in ((first.left() + origin.x() + inside, rect.center().x() - half),
+                              (last.right() + origin.x() - inside, rect.center().x() + half)):
+                if abs(near - end) > 6 * scale:
+                    out.append([QPointF(near, y), QPointF(end, y), QPointF(end, y + 5 * scale)])
+        return out
+
+    def _draw_ties(self, p: QPainter) -> None:
+        color = QColor(FURIGANA_COLOR[self.theme])
+        color.setAlpha(150)
+        p.setPen(QPen(color, max(1.0, 1.2 * self.text_scale), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for points in self.ties() if self.html else ():
+            p.drawPolyline(points)
 
     def _word_room(self) -> float:
         """Width of the word's column: a long reading must not go under the buttons, beside it at the same height."""
@@ -541,6 +735,8 @@ class CardPopup(QWidget):
         left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
         button = none if kind == "move" else left
         buttons = none if kind == "release" else left
+        if kind in ("press", "double"):
+            self.finish_motion()   # what is clicked is the card as it will be
         event = QMouseEvent(self._MOUSE_EVENTS[kind], QPointF(vp.mapFromGlobal(global_pos)), global_pos,
                             button, buttons, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(vp, event)
@@ -552,33 +748,48 @@ class CardPopup(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), POPUP_RADIUS, POPUP_RADIUS)
-        bg, edge, _text = POPUP_THEMES[self.theme]
-        if self.opacity < 1.0:
-            bg = QColor(bg)
-            bg.setAlpha(round(bg.alpha() * self.opacity))
-        p.fillPath(path, bg)
-        if not self.compact:
-            self._draw_watermark(p, path)
-        p.setPen(QPen(edge, 1))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
-        p.setPen(Qt.PenStyle.NoPen)
-        for rect, jlpt in self.chips() if self.html else ():
-            p.setBrush(CHIP_JLPT if jlpt else CHIP_BACK[self.theme])
-            p.drawRoundedRect(rect, rect.height() * 0.35, rect.height() * 0.35)
+        if self.motion is not None:
+            t = self.motion.opening(self._elapsed.elapsed() / DURATION_MS)
+            card = self.motion.card(t)
+            p.translate(card.topLeft())
+            self._draw_background(p, card.size())
+            self.motion.paint(p, t)
+            p.end()
+            return
+        self._draw_background(p, QSizeF(self.size()))
+        self._draw_chips(p)
+        self._draw_ties(p)
         p.setPen(FURIGANA_COLOR[self.theme])
         for rect, kana, px in self.furigana() if self.html else ():
             p.setFont(self._furigana_font(px))
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip, kana)
         p.end()
 
-    def _draw_watermark(self, p: QPainter, card: QPainterPath) -> None:
+    def _draw_background(self, p: QPainter, size: QSizeF) -> None:
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(QPointF(), size).adjusted(0.5, 0.5, -0.5, -0.5), POPUP_RADIUS, POPUP_RADIUS)
+        bg, edge, _text = POPUP_THEMES[self.theme]
+        if self.opacity < 1.0:
+            bg = QColor(bg)
+            bg.setAlpha(round(bg.alpha() * self.opacity))
+        p.fillPath(path, bg)
+        if not self.compact:
+            self._draw_watermark(p, path, size)
+        p.setPen(QPen(edge, 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+
+    def _draw_chips(self, p: QPainter) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        for rect, jlpt in self.chips() if self.html else ():
+            p.setBrush(CHIP_JLPT if jlpt else CHIP_BACK[self.theme])
+            p.drawRoundedRect(rect, rect.height() * 0.35, rect.height() * 0.35)
+
+    def _draw_watermark(self, p: QPainter, card: QPainterPath, size: QSizeF) -> None:
         """The う of the icon, large and barely visible, going out of the card at the bottom right."""
         from .icon import u_path
-        side = min(250.0 * self.scale, 1.25 * self.height())
-        x, y = self.width() - 0.88 * side, self.height() - 0.67 * side
+        side = min(250.0 * self.scale, 1.25 * size.height())
+        x, y = size.width() - 0.88 * side, size.height() - 0.67 * side
         shape = QPainterPath()
         for width, path in u_path(side / 100, x, y):
             stroke = QPainterPathStroker()
@@ -741,19 +952,25 @@ class Overlay(QWidget):
     def set_hover(self, hover: Optional[Char], span: list[Char], card: Optional[str], vertical: bool,
                   unfolded: Optional[str] = None) -> None:
         """`unfolded`: the card with the kanji section unfolded (see CardPopup.set_card)."""
+        # same word, and only its kanji open or close: the card moves from one to the other
+        before = self.popup.hold(card) if hover is not None and hover is self.hover and self.isVisible() else None
         self.hover, self.span, self.vertical = hover, span, vertical
         self.copied = self.selecting = False
         self.popup.set_card(card, unfolded=unfolded)
-        self._sync_popup()
+        self._sync_popup(before)
         self.update()
 
-    def _sync_popup(self) -> None:
+    def _sync_popup(self, before: Optional[Snapshot] = None) -> None:
         """Places the card window beside the word (only if the overlay is shown)."""
         r = self.popup_rect()
         if r is None or not self.isVisible():
             self.popup.hide()
             return
-        self.popup.move(self.mapToGlobal(r.topLeft().toPoint()))
+        place = self.mapToGlobal(r.topLeft().toPoint())
+        if before is not None:
+            self.popup.move_from(before, place)
+        else:
+            self.popup.move(place)
         if not self.popup.isVisible():
             self.popup.show()
         self.popup.raise_()
@@ -817,7 +1034,7 @@ class Overlay(QWidget):
         anchor_chars = self.span or ([self.hover] if self.hover else [])
         if not anchor_chars:
             return None
-        size = QSizeF(self.popup.size())
+        size = self.popup.shown_size()
         area = QRectF(self.rect())
         usable = getattr(self, "_usable", None)
         if usable is not None and usable.width() >= size.width() + 8 and usable.height() >= size.height() + 8:

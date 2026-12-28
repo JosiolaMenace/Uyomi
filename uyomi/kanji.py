@@ -16,7 +16,7 @@ from .textutil import is_kanji, to_hiragana
 
 MAX_ON = 3        # on readings shown per kanji
 MAX_KUN = 3       # kun readings shown per kanji (one per stem)
-MAX_MEANINGS = 3
+MAX_MEANINGS = 2
 REPEAT = "々"
 NOT_OWN = "々ヵヶ"   # marks and small ヶ: not kanji to explain
 
@@ -200,15 +200,19 @@ def main_readings(entry: dict, used: Optional[Reading] = None) -> list[Reading]:
 
 # ---------------------------------------------------------------- HTML (card)
 CSS = """
-.kc { font-size: 20px; color: #FFF4E6; }
-.kon { font-size: 13.5px; color: #E3D6C9; }
-.kun { font-size: 13.5px; color: #E3D6C9; }
+.kc { font-size: 34px; font-weight: 600; color: #FFF4E6; }
+.kmean { font-size: 13.5px; font-weight: 600; color: #FFF4E6; }
+.kread { font-size: 12.5px; color: #B8AA9D; }
 .kok { color: #A3958A; }
 .kuse { color: #F27E67; font-weight: 600; }
-.ksep { color: #6A5D55; }
-.kmean { font-size: 11.5px; color: #A3958A; }
 .kwhole { font-size: 11.5px; color: #A3958A; }
 """
+KANJI_PX, KANA_PX = 42, 32   # characters of the opened word (card.CSS: .hwo, .hwk)
+WIDEST_OPEN = 240            # an opened word wider than this would be cut: it stays whole, its kanji go under it
+CELL_PAD = 6                 # on each side of a kanji
+SEPARATOR = "\xa0· "         # between two readings (card_columns goes to the next line there)
+PER_ROW = 3                  # kanji side by side under a long word
+TILE_LINE = "rgba(224,83,58,0.45)"
 
 
 def _reading_html(r: Reading, used: bool) -> str:
@@ -226,26 +230,73 @@ def kanji_chars(term: str) -> list[str]:
     return list(dict.fromkeys(c for c in term if is_own_kanji(c)))
 
 
+def _explained(ch: str, entry: Optional[dict], used: Optional[Reading]) -> tuple[str, str]:
+    """Meaning and readings of a kanji, under it (the word's reading in orange)."""
+    if not entry:
+        return "", ""
+    meaning = html.escape(", ".join((entry.get("definitions") or [])[:MAX_MEANINGS]))
+    readings = SEPARATOR.join(_reading_html(r, r.same(used)) for r in main_readings(entry, used))
+    return f"<span class='kmean'>{meaning}</span>", f"<span class='kread'>{readings}</span>"
+
+
+def _whole_html(split: Split) -> str:
+    return "".join(f"<div class='kwhole'>{html.escape(t)} → {html.escape(s)}"
+                   f" · {html.escape(tr('reading of the whole word'))}</div>" for t, s in split.whole)
+
+
+def word_cells(term: str) -> list[str]:
+    """The word cut after each kanji and the kana that follow it: 取り扱い -> 取り, 扱い; お茶 stays whole."""
+    cells: list[str] = []
+    for c in term:
+        if not cells or (is_own_kanji(c) and any(is_own_kanji(x) for x in cells[-1])):
+            cells.append("")
+        cells[-1] += c
+    return cells
+
+
+def can_open(term: str) -> bool:
+    cells = word_cells(term)
+    return (sum(KANJI_PX if is_kanji(c) else KANA_PX for c in term) + 2 * CELL_PAD * len(cells)) <= WIDEST_OPEN
+
+
+def opened_rows(term: str, reading: str, entries: dict[str, dict], characters: list[str], right: str,
+                room: int) -> str:
+    """Rows of the opened word: its characters (`characters`: the HTML of each) spread out, each kanji above its
+    meaning and its readings (card_columns sets the width of the columns). `right`: cell of the buttons; `room`: kept above the word for its reading."""
+    split, cells, at = split_reading(term, reading, entries), word_cells(term), 0
+    rows = ["", "", ""]
+    align = "center" if len(cells) > 1 else "left"   # a single kanji: in line with the text below it
+    for cell in cells:
+        ch = next((c for c in cell if is_own_kanji(c)), "")
+        body = "".join(characters[at:at + len(cell)])
+        at += len(cell)
+        meaning, readings = _explained(ch, entries.get(ch), split.used.get(ch))
+        rows[0] += f"<td align='{align}' valign='bottom' style='padding-top:{room}px;'><nobr>{body}</nobr></td>"
+        rows[1] += f"<td align='{align}' valign='top'>{meaning}</td>"
+        rows[2] += f"<td align='{align}' valign='top'>{readings}</td>"
+    whole = _whole_html(split)
+    return (f"<tr>{rows[0]}{right}</tr><tr>{rows[1]}<td></td></tr><tr>{rows[2]}<td></td></tr>"
+            + (f"<tr><td colspan='{len(cells) + 1}' style='padding-top:3px;'>{whole}</td></tr>" if whole else ""))
+
+
 def section_html(term: str, reading: str, entries: dict[str, dict]) -> str:
-    """One line per kanji: character, readings (the word's in blue, like the word's reading), meanings."""
+    """The kanji of a long word, under it: side by side, each with its meaning and its readings."""
     chars = [c for c in kanji_chars(term) if entries.get(c)]
     if not chars:
         return ""
-    split = split_reading(term, reading, entries)
-    rows = []
-    for ch in chars:
-        entry, used = entries[ch], split.used.get(ch)
-        rs = main_readings(entry, used)
-        on = " · ".join(_reading_html(r, r.same(used)) for r in rs if r.kind == "on")
-        kun = " · ".join(_reading_html(r, r.same(used)) for r in rs if r.kind == "kun")
-        sep = "&nbsp;&nbsp;<span class='ksep'>|</span>&nbsp;&nbsp;" if on and kun else ""
-        meaning = ", ".join((entry.get("definitions") or [])[:MAX_MEANINGS])
-        rows.append("<tr>"
-                    f"<td valign='middle' width='30'><span class='kc'>{html.escape(ch)}</span></td>"
-                    f"<td valign='middle'><span class='kon'>{on}</span>{sep}<span class='kun'>{kun}</span>"
-                    + (f"<br><span class='kmean'>{html.escape(meaning)}</span>" if meaning else "")
-                    + "</td></tr>")
-    whole = "".join(f"<div class='kwhole' style='margin-top:2px;'>{html.escape(t)} → {html.escape(s)}"
-                    f" · {html.escape(tr('reading of the whole word'))}</div>" for t, s in split.whole)
-    return (f"<style>{CSS}</style><table cellspacing='0' cellpadding='1' style='margin-top:6px; margin-bottom:3px;'>"
-            + "".join(rows) + "</table>" + whole)
+    split, rows = split_reading(term, reading, entries), []
+    for start in range(0, len(chars), PER_ROW):
+        lines = ["", "", ""]
+        for i, ch in enumerate(chars[start:start + PER_ROW]):
+            meaning, readings = _explained(ch, entries[ch], split.used.get(ch))
+            border = f" style='border-left:1px solid {TILE_LINE};'" if i else ""
+            for n, text in enumerate((f"<span class='kc'>{html.escape(ch)}</span>", meaning, readings)):
+                lines[n] += f"<td align='center' valign='top'{border}>{text}</td>"
+        if start:
+            rows.append("<tr><td style='font-size:9px;'>&nbsp;</td></tr>")
+        rows += [f"<tr>{line}</tr>" for line in lines]
+    whole = _whole_html(split)
+    if whole:
+        rows.append(f"<tr><td colspan='{PER_ROW}'>{whole}</td></tr>")
+    return ("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:6px; margin-bottom:3px;'>"
+            + "".join(rows) + "</table>")

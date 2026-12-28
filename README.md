@@ -88,6 +88,10 @@ in a browser tab, waiting for text a computer can select. **If you can see it on
   for the rare ones. If you love numbers, one setting adds the JLPT level and the exact frequency rank.
 - **Dark, light or tiny**: choose the theme, the size and the width, or the **compact card**, a single line with the
   word, its reading and two meanings.
+- **Curious about a kanji? Click it**: the word opens, and each kanji shows its meaning and its readings, with the one
+  used in this word in orange. Click again to close it.
+
+![A click on a kanji opens the word on Uyomi's card: each kanji of 図書館 (library) above its meaning and its readings, the reading used in the word in orange](docs/kanji.png)
 
 #### Everything around it
 

@@ -115,7 +115,7 @@ def test_the_text_size_also_scales_margins_and_columns():
     kanji = {"読": {"onyomi": ["ドク"], "kunyomi": ["よ.む"], "definitions": ["read"]}}
     html = card_html([entry("読む", "よむ", "to read", "to guess")], kanji=kanji)
     big = styled_card(html, 1.5)
-    assert "width='30'" in html and "width='45'" in big
+    assert "padding-top:18px" in html and "padding-top:27px" in big and "padding-top:18px" not in big
     assert "margin-top:6px" in html and "margin-top:9px" in big and "margin-top:6px" not in big
 
 
