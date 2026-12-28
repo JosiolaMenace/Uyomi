@@ -196,7 +196,7 @@ CARD_GAP = 28
 
 
 # docs/kanji.png: the same card before and after a click on a kanji
-KANJI_LOOKS = (((("図書館", {}), "dark"),), ((("図書館", {"opened": True}), "light"),))
+KANJI_LOOKS = (((("図書館", {}), "dark"),), ((("図書館", {"opened": True}), "dark"),))
 
 
 def cards_image(card_looks=CARD_LOOKS):
