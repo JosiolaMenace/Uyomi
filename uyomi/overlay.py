@@ -418,6 +418,7 @@ class CardPopup(QWidget):
         p = QPainter(layer)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._draw_chips(p)
+        self._draw_ties(p)
         self.view.render(p, self.view.pos(), QRegion(), QWidget.RenderFlag.DrawChildren)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
         for rect, _glyph, _font in characters:      # the word is drawn apart
@@ -674,6 +675,34 @@ class CardPopup(QWidget):
             out.append((QRectF(origin.x() + x, origin.y() + base - size * 1.17, width, size * 1.35), kana, px))
         return out
 
+    def ties(self) -> list[list[QPointF]]:
+        """In an opened word, kanji read together (今年 ことし) are far from each other: a thin bracket, on each side of
+        their reading, shows that it belongs to all of them."""
+        opened, out = self._named_glyphs(), []
+        places, origin = self.furigana() if opened else [], QPointF(self.view.pos())
+        for i, ((first, _glyph, _font), count, kana) in enumerate(opened):
+            place = next(((rect, px) for rect, text, px in places if text == kana), None)
+            if count < 2 or not kana or place is None:
+                continue
+            last = opened[min(i + count, len(opened)) - 1][0][0]
+            rect, scale = place[0], self.text_scale
+            half = QFontMetricsF(self._furigana_font(place[1])).horizontalAdvance(kana) / 2 + 6 * scale
+            y, inside = rect.center().y() + scale, 3 * scale
+            for end, near in ((first.left() + origin.x() + inside, rect.center().x() - half),
+                              (last.right() + origin.x() - inside, rect.center().x() + half)):
+                if abs(near - end) > 6 * scale:
+                    out.append([QPointF(near, y), QPointF(end, y), QPointF(end, y + 5 * scale)])
+        return out
+
+    def _draw_ties(self, p: QPainter) -> None:
+        color = QColor(FURIGANA_COLOR[self.theme])
+        color.setAlpha(150)
+        p.setPen(QPen(color, max(1.0, 1.2 * self.text_scale), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for points in self.ties() if self.html else ():
+            p.drawPolyline(points)
+
     def _word_room(self) -> float:
         """Width of the word's column: a long reading must not go under the buttons, beside it at the same height."""
         doc = self.view.document()
@@ -729,6 +758,7 @@ class CardPopup(QWidget):
             return
         self._draw_background(p, QSizeF(self.size()))
         self._draw_chips(p)
+        self._draw_ties(p)
         p.setPen(FURIGANA_COLOR[self.theme])
         for rect, kana, px in self.furigana() if self.html else ():
             p.setFont(self._furigana_font(px))

@@ -77,6 +77,18 @@ def test_above_the_word_the_bottom_of_the_card_does_not_move(popup):
     painter.end()
 
 
+def test_kanji_read_together_are_tied(popup):
+    popup.set_card(card("今年", "ことし", True))
+    left, right = popup.ties()
+    first, last = (found[0] for found, _count, _kana in popup._named_glyphs())
+    middle = (first.left() + last.right()) / 2 + popup.view.x()
+    assert abs((left[1].x() + right[1].x()) / 2 - middle) < 0.5 and left[0].x() < middle < right[0].x()
+    popup.set_card(card("今年", "ことし", False))
+    assert popup.ties() == []                                            # side by side: nothing to tie
+    popup.set_card(card("食べ物", "たべもの", True))
+    assert popup.ties() == []
+
+
 def test_only_the_same_word_moves(popup):
     popup.set_card(card("食べ物", "たべもの", False))
     assert popup.hold(card("食べ物", "たべもの", False)) is None       # added to Anki: nothing opens
