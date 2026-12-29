@@ -61,3 +61,33 @@ def test_the_word_of_a_yomitan_card_is_recognized_by_its_own_fields():
     assert word_fields(FORMAT) == ["Front", "Reading"]
     assert word_fields({"fields": {"Front": {"value": "{sentence}"}, "Back": {"value": "{expression}: {glossary}"},
                                    "Kana": {"value": "{reading}"}}}) == []   # nothing sure: a new card is added
+
+
+# ---------------------------------------------------------------- the deck shown on ✓
+class Decks(Deck):
+    def decks_of(self, note_ids):
+        if self.broken:
+            raise AnkiError("busy")
+        return ["Genki::L1", "Uyomi"] if note_ids else []
+
+
+def known(broken=False):
+    adder = AnkiAdder(FakeYomitan(), Decks(broken=broken), deck="Uyomi")
+    adder.known.loaded = True
+    adder.known.add("出来る", "Ukiyomi", "できる", 5)
+    return adder
+
+
+def test_the_decks_of_a_known_word_come_with_the_chosen_one_first():
+    assert known().probe("出来る", "できる").decks == ["Uyomi", "Genki::L1"]
+    dup = known().add("出来ませんでした。", BLOCK, 2, 8, [ENTRY])
+    assert dup.status == "duplicate" and dup.decks == ["Uyomi", "Genki::L1"]
+    assert known().add("出来ませんでした。", BLOCK, 2, 8, [ENTRY], force=True).decks == ["Uyomi"]
+    busy = known(broken=True).probe("出来る", "できる")
+    assert busy.status == "present" and busy.decks == []          # ✓ all the same, without the deck
+
+
+def test_a_deck_is_shown_by_its_own_name():
+    from uyomi.app_card import deck_names
+    assert deck_names(["Japanese::Vocab::Yomitan"]) == "Yomitan" and deck_names([]) == ""
+    assert deck_names(["A::x", "B::x", "C::y"]) == "x, y" and deck_names(["a", "b", "c"]) == "a, b, …"

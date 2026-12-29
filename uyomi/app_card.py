@@ -22,10 +22,10 @@ log = logging.getLogger("uyomi")
 ANKI_RETRY_S = 30.0   # Anki unreachable: delay before asking it again "already in Anki?"
 
 
-def short_model(name: str) -> str:
-    """"Basic (optional reversed card)" -> "Basic"."""
-    import re
-    return re.sub(r"\s*\([^)]*\)\s*$", "", name or "").strip() or name
+def deck_names(decks: list[str]) -> str:
+    """"Japanese::Vocab::Yomitan" -> "Yomitan"; at most two decks, then "…"."""
+    names = list(dict.fromkeys(d.rsplit("::", 1)[-1] for d in decks))
+    return ", ".join(names[:2]) + (", …" if len(names) > 2 else "")
 
 
 def match_length(entries: list[dict]) -> int:
@@ -372,9 +372,11 @@ class CardPart:
             result = AnkiResult("absent")
         self.bridge.anki_done.emit(shown, result, (term, reading))
 
-    def _dup_message(self, source: str) -> str:
-        return tr("already in Anki ({model}) — {key} or ＋ again to add anyway").format(
-            model=short_model(source), key=key_label(self.s.anki_hotkey))
+    def _dup_message(self, decks: list[str]) -> str:
+        key = key_label(self.s.anki_hotkey)
+        if not decks:
+            return tr("already in Anki — {key} or ＋ again to add anyway").format(key=key)
+        return tr("already in Anki ({deck}) — {key} or ＋ again to add anyway").format(deck=deck_names(decks), key=key)
 
     def add_to_anki(self, again: bool = False) -> None:
         """`again`: a word already there, asked for by a click on ✓ (which shows two ＋ by then): no warning first."""
@@ -387,7 +389,7 @@ class CardPart:
         if prev and prev.status == "present" and prev.source and not again:
             # already in the collection: first press = warning, the next one adds it anyway
             shown.anki = AnkiResult("duplicate", source=prev.source, forceable=True,
-                                    message=self._dup_message(prev.source), note_ids=prev.note_ids)
+                                    message=self._dup_message(prev.decks), note_ids=prev.note_ids, decks=prev.decks)
             self._render(shown)
             return
         force = again or bool(prev and prev.status == "duplicate" and prev.forceable)
@@ -421,13 +423,13 @@ class CardPart:
         word = word or shown.word
         current = word == shown.word
         if result.status == "duplicate" and result.forceable:
-            result.message = self._dup_message(result.source)
+            result.message = self._dup_message(result.decks)
         elif result.status == "present":
-            result.message = short_model(result.source) if result.source else ""
+            result.message = deck_names(result.decks)
         if result.status in ("added", "present") or (result.status == "duplicate" and not result.forceable):
             self.anki_known[word] = AnkiResult(
-                "present", source=result.source, message=short_model(result.source) if result.source else "",
-                note_ids=list(result.note_ids))
+                "present", source=result.source, message=deck_names(result.decks),
+                note_ids=list(result.note_ids), decks=list(result.decks))
         if result.status == "added":
             log.info("Anki card added: %s (%s)", word[0], result.deck)
         elif result.status == "error":

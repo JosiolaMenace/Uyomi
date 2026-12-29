@@ -5,6 +5,7 @@
 - Anki: a word added again (✓, or Alt+A twice) no longer makes a second card in the chosen deck. If that deck already
   has a card of the same type for it, the new one replaces it, with its new sentence, and keeps its review history.
   The cards of your other decks are left alone.
+- Card: ✓, already in Anki, says in which deck the word is, instead of its note type.
 
 ## 1.3.1 (2026-12-28)
 

@@ -19,23 +19,23 @@ msgstr "Paquet Anki introuvable : {deck} — choisissez le paquet dans Réglages
 msgid "Anki: {error}"
 msgstr "Anki : {error}"
 
-#: anki.py:600
+#: anki.py:628
 msgid "No Anki card model is set up in Yomitan."
 msgstr "Aucun modèle de carte Anki n'est configuré dans Yomitan."
 
-#: anki.py:631
+#: anki.py:659
 msgid "Anki did not add the Audio field to the Uyomi note type: cards are added without audio. Turn the audio option off and on again to retry."
 msgstr "Anki n'a pas ajouté le champ Audio au type de note Uyomi : les cartes sont ajoutées sans audio. Décochez puis recochez l'option audio pour réessayer."
 
-#: anki.py:648
+#: anki.py:676
 msgid "For the audio, Uyomi adds an Audio field to the Uyomi note type. Anki may ask you to confirm it (a full sync follows): answer in the Anki window."
 msgstr "Pour l'audio, Uyomi ajoute un champ Audio au type de note Uyomi. Anki peut vous demander de le confirmer (une synchronisation complète suivra) : répondez dans la fenêtre d'Anki."
 
-#: anki.py:777
+#: anki.py:851
 msgid "The built-in dictionary does not find this word."
 msgstr "Le dictionnaire intégré ne trouve pas ce mot."
 
-#: anki.py:778
+#: anki.py:852
 msgid "Yomitan does not find this word."
 msgstr "Yomitan ne trouve pas ce mot."
 
@@ -87,15 +87,19 @@ msgstr "JapanesePod101 ne répond pas : vérifiez la connexion Internet."
 msgid "The pronunciation could not be played."
 msgstr "La prononciation n'a pas pu être jouée."
 
-#: app_card.py:376
-msgid "already in Anki ({model}) — {key} or ＋ again to add anyway"
-msgstr "déjà dans Anki ({model}) — {key} ou ＋ à nouveau pour l'ajouter quand même"
+#: app_card.py:378
+msgid "already in Anki — {key} or ＋ again to add anyway"
+msgstr "déjà dans Anki — {key} ou ＋ à nouveau pour l'ajouter quand même"
 
-#: app_card.py:436
+#: app_card.py:379
+msgid "already in Anki ({deck}) — {key} or ＋ again to add anyway"
+msgstr "déjà dans Anki ({deck}) — {key} ou ＋ à nouveau pour l'ajouter quand même"
+
+#: app_card.py:438
 msgid "“{word}” was not added to Anki: {error}"
 msgstr "« {word} » n'a pas été ajouté à Anki : {error}"
 
-#: app_card.py:475
+#: app_card.py:477
 msgid "This note is no longer in Anki."
 msgstr "Cette note n'est plus dans Anki."
 
@@ -283,223 +287,223 @@ msgstr "Uyomi — {key} : lire ({mode})"
 msgid "Diagnostic copied: paste it into your bug report (it contains no text you read)."
 msgstr "Diagnostic copié : collez-le dans votre signalement (il ne contient aucun texte lu)."
 
-#: card.py:36
+#: card.py:37
 msgid "past"
 msgstr "passé"
 
-#: card.py:36
+#: card.py:37
 msgid "negative"
 msgstr "négatif"
 
-#: card.py:36
+#: card.py:37
 msgid "volitional"
 msgstr "volitif"
 
-#: card.py:37
+#: card.py:38
 msgid "volitional (casual)"
 msgstr "volitif (familier)"
 
-#: card.py:37
+#: card.py:38
 msgid "negative volitional"
 msgstr "volitif négatif"
 
-#: card.py:38
+#: card.py:39
 msgid "polite"
 msgstr "poli"
 
-#: card.py:38
+#: card.py:39
 msgid "te-form"
 msgstr "forme en -te"
 
-#: card.py:38
+#: card.py:39
 msgid "conditional (-ba)"
 msgstr "conditionnel (-ba)"
 
-#: card.py:39
+#: card.py:40
 msgid "conditional (casual)"
 msgstr "conditionnel (familier)"
 
-#: card.py:39
+#: card.py:40
 msgid "conditional (-tara)"
 msgstr "conditionnel (-tara)"
 
-#: card.py:39
+#: card.py:40
 msgid "listing (-tari)"
 msgstr "énumération (-tari)"
 
-#: card.py:40
+#: card.py:41
 msgid "wanting to"
 msgstr "envie de"
 
-#: card.py:40
+#: card.py:41
 msgid "looks like"
 msgstr "a l'air de"
 
-#: card.py:40 card.py:40
+#: card.py:41 card.py:41
 msgid "too much"
 msgstr "trop"
 
-#: card.py:41
+#: card.py:42
 msgid "potential"
 msgstr "potentiel"
 
-#: card.py:41
+#: card.py:42
 msgid "passive"
 msgstr "passif"
 
-#: card.py:41
+#: card.py:42
 msgid "potential or passive"
 msgstr "potentiel ou passif"
 
-#: card.py:42
+#: card.py:43
 msgid "causative"
 msgstr "causatif"
 
-#: card.py:42
+#: card.py:43
 msgid "causative (short)"
 msgstr "causatif (court)"
 
-#: card.py:42
+#: card.py:43
 msgid "imperative"
 msgstr "impératif"
 
-#: card.py:43
+#: card.py:44
 msgid "negative imperative (casual)"
 msgstr "impératif négatif (familier)"
 
-#: card.py:43
+#: card.py:44
 msgid "polite command"
 msgstr "ordre poli"
 
-#: card.py:44
+#: card.py:45
 msgid "stem"
 msgstr "radical"
 
-#: card.py:44 card.py:44
+#: card.py:45 card.py:45
 msgid "completed (casual)"
 msgstr "accompli (familier)"
 
-#: card.py:45
+#: card.py:46
 msgid "completed"
 msgstr "accompli"
 
-#: card.py:45
+#: card.py:46
 msgid "-te wa (casual)"
 msgstr "-te wa (familier)"
 
-#: card.py:45
+#: card.py:46
 msgid "done in advance"
 msgstr "fait à l'avance"
 
-#: card.py:46
+#: card.py:47
 msgid "ongoing"
 msgstr "en cours"
 
-#: card.py:46
+#: card.py:47
 msgid "without"
 msgstr "sans"
 
-#: card.py:46 card.py:47
+#: card.py:47 card.py:48
 msgid "negative (literary)"
 msgstr "négatif (littéraire)"
 
-#: card.py:46
+#: card.py:47
 msgid "negative (casual)"
 msgstr "négatif (familier)"
 
-#: card.py:47
+#: card.py:48
 msgid "negative conditional"
 msgstr "conditionnel négatif"
 
-#: card.py:47
+#: card.py:48
 msgid "as if about to"
 msgstr "comme sur le point de"
 
-#: card.py:48
+#: card.py:49
 msgid "about to"
 msgstr "sur le point de"
 
-#: card.py:48
+#: card.py:49
 msgid "volitional (archaic)"
 msgstr "volitif (archaïque)"
 
-#: card.py:48
+#: card.py:49
 msgid "adverb"
 msgstr "adverbe"
 
-#: card.py:48
+#: card.py:49
 msgid "noun (-sa)"
 msgstr "nom (-sa)"
 
-#: card.py:49
+#: card.py:50
 msgid "seeming"
 msgstr "apparence"
 
-#: card.py:49
+#: card.py:50
 msgid "showing signs of"
 msgstr "montre des signes de"
 
-#: card.py:49
+#: card.py:50
 msgid "contemptuous"
 msgstr "méprisant"
 
-#: card.py:50 card.py:50
+#: card.py:51 card.py:51
 msgid "emphatic negative"
 msgstr "négatif insistant"
 
-#: card.py:50
+#: card.py:51
 msgid "casual pronunciation"
 msgstr "prononciation familière"
 
-#: card.py:51
+#: card.py:52
 msgid "casual"
 msgstr "familier"
 
-#: card.py:51
+#: card.py:52
 msgid "Kansai dialect"
 msgstr "dialecte du Kansai"
 
-#: card.py:51
+#: card.py:52
 msgid "attributive (archaic)"
 msgstr "attributif (archaïque)"
 
-#: card.py:52
+#: card.py:53
 msgid "archaic"
 msgstr "archaïque"
 
-#: card.py:133
+#: card.py:136
 msgid "very common"
 msgstr "très courant"
 
-#: card.py:134
+#: card.py:137
 msgid "common"
 msgstr "courant"
 
-#: card.py:135
+#: card.py:138
 msgid "uncommon"
 msgstr "peu courant"
 
-#: card.py:136
+#: card.py:139
 msgid "rare"
 msgstr "rare"
 
-#: card.py:317
+#: card.py:340
 msgid "in Anki"
 msgstr "dans Anki"
 
-#: card.py:317
-msgid "in Anki · {model}"
-msgstr "dans Anki · {model}"
+#: card.py:340
+msgid "in Anki · {deck}"
+msgstr "dans Anki · {deck}"
 
-#: card.py:330
+#: card.py:353
 msgid "already in Anki — not added again"
 msgstr "déjà dans Anki — pas ajouté une seconde fois"
 
-#: card.py:397
+#: card.py:430
 msgid "usually kana"
 msgstr "surtout en kana"
 
-#: card.py:407
+#: card.py:438
 msgid "+ {n} more"
 msgstr "+ {n} sens"
 
@@ -767,7 +771,7 @@ msgstr "Annulé."
 msgid "The {engine} engine is not available (see the messages above)."
 msgstr "Le moteur {engine} n'est pas disponible (voir les messages ci-dessus)."
 
-#: kanji.py:249
+#: kanji.py:244
 msgid "reading of the whole word"
 msgstr "lecture du mot entier"
 
@@ -807,7 +811,7 @@ msgstr "Autoriser l'accès à l'écran"
 msgid "Ready (Live Text of macOS)."
 msgstr "Prête (Texte en direct de macOS)."
 
-#: native/macos/ocr.py:1002 native/macos/ocr.py:999 native/macos/ocr.py:1001 native/windows/ocr.py:284 native/windows/ocr.py:274
+#: native/macos/ocr.py:1002 native/macos/ocr.py:999 native/macos/ocr.py:1001 native/windows/ocr.py:293 native/windows/ocr.py:283
 msgid "Text recognition"
 msgstr "Reconnaissance de texte"
 
@@ -823,83 +827,83 @@ msgstr "Uyomi : lire le japonais à l'écran (Alt+S)"
 msgid "Warning"
 msgstr "Attention"
 
-#: native/windows/ocr.py:42
+#: native/windows/ocr.py:43
 msgid "The Snipping Tool reads text only on Windows 11."
 msgstr "L'Outil Capture ne lit le texte que sous Windows 11."
 
-#: native/windows/ocr.py:50
+#: native/windows/ocr.py:51
 msgid "Snipping Tool not found ({error})"
 msgstr "Outil Capture introuvable ({error})"
 
-#: native/windows/ocr.py:53
+#: native/windows/ocr.py:54
 msgid "Uyomi reads the screen with the text recognition of Windows' Snipping Tool, which is not installed: install “Snipping Tool” from the Microsoft Store, then restart Uyomi."
 msgstr "Uyomi lit l'écran avec la reconnaissance de texte de l'Outil Capture de Windows, qui n'est pas installé : installez « Outil Capture » depuis le Microsoft Store, puis relancez Uyomi."
 
-#: native/windows/ocr.py:56
+#: native/windows/ocr.py:57
 msgid "This version of Snipping Tool has no text recognition yet: update it in the Microsoft Store (Library › Get updates), then restart Uyomi."
 msgstr "Cette version de l'Outil Capture n'a pas encore la reconnaissance de texte : mettez-la à jour dans le Microsoft Store (Bibliothèque › Obtenir les mises à jour), puis relancez Uyomi."
 
-#: native/windows/ocr.py:64
+#: native/windows/ocr.py:65
 msgid "The files of Snipping Tool could not be copied: {error}"
 msgstr "Les fichiers de l'Outil Capture n'ont pas pu être copiés : {error}"
 
-#: native/windows/ocr.py:85
+#: native/windows/ocr.py:94
 msgid "OneOCR could not start: {error}"
 msgstr "OneOCR n'a pas pu démarrer : {error}"
 
-#: native/windows/ocr.py:124
+#: native/windows/ocr.py:133
 msgid "Windows text recognition is not available ({error})."
 msgstr "La reconnaissance de texte de Windows n'est pas disponible ({error})."
 
-#: native/windows/ocr.py:126
+#: native/windows/ocr.py:135
 msgid "Windows' Japanese text recognition is not installed: in Windows settings, add the Japanese language with its “Optical character recognition” feature."
 msgstr "La reconnaissance de texte japonais de Windows n'est pas installée : dans les paramètres de Windows, ajoutez la langue japonaise avec sa fonctionnalité « Reconnaissance optique de caractères »."
 
-#: native/windows/ocr.py:213
+#: native/windows/ocr.py:222
 msgid "The OCR test text was not recognized."
 msgstr "Le moteur n’a pas reconnu le texte de test."
 
-#: native/windows/ocr.py:225
+#: native/windows/ocr.py:234
 msgid "Installing Japanese OCR…"
 msgstr "Installation de l’OCR japonais…"
 
-#: native/windows/ocr.py:241
+#: native/windows/ocr.py:250
 msgid "Windows PowerShell could not start. Add Japanese from “Language settings” instead."
 msgstr "Windows PowerShell n'a pas pu démarrer. Ajoutez plutôt le japonais depuis « Paramètres de langue »."
 
-#: native/windows/ocr.py:243
+#: native/windows/ocr.py:252
 msgid "Restart Windows to finish installing Japanese OCR."
 msgstr "Redémarrez Windows pour terminer l’installation de l’OCR japonais."
 
-#: native/windows/ocr.py:245
+#: native/windows/ocr.py:254
 msgid "Installation failed or was cancelled (code {code})."
 msgstr "Installation annulée ou en échec (code {code})."
 
-#: native/windows/ocr.py:260
+#: native/windows/ocr.py:269
 msgid "Using Windows' text recognition, which is less accurate. For better results, install Snipping Tool from the Microsoft Store, then restart Uyomi."
 msgstr "Uyomi utilise la reconnaissance de texte de Windows, moins précise. Pour de meilleurs résultats, installez l'Outil Capture depuis le Microsoft Store, puis relancez Uyomi."
 
-#: native/windows/ocr.py:275
+#: native/windows/ocr.py:284
 msgid "Ready: a sample text was read with the Snipping Tool's recognition (OneOCR)."
 msgstr "Prêt : un texte d'essai a été lu avec la reconnaissance de l'Outil Capture (OneOCR)."
 
-#: native/windows/ocr.py:277
+#: native/windows/ocr.py:286
 msgid "Get Snipping Tool"
 msgstr "Obtenir l'Outil Capture"
 
-#: native/windows/ocr.py:279
+#: native/windows/ocr.py:288
 msgid "Japanese Windows OCR"
 msgstr "OCR japonais de Windows"
 
-#: native/windows/ocr.py:279
+#: native/windows/ocr.py:288
 msgid "ready"
 msgstr "prêt"
 
-#: native/windows/ocr.py:281
+#: native/windows/ocr.py:290
 msgid "Install Japanese OCR"
 msgstr "Installer l’OCR japonais"
 
-#: native/windows/ocr.py:282
+#: native/windows/ocr.py:291
 msgid "Language settings"
 msgstr "Paramètres de langue"
 

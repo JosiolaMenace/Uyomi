@@ -636,6 +636,10 @@ class CardPopup(QWidget):
         tip.adjustSize()
         gap, edge = 3 * scale, 6
         width, height = min(tip.width(), self.width() - 2 * edge), tip.height()
+        if tip.width() > width:   # small compact card, long name of a deck: "…" instead of a cut letter
+            letters = tip.fontMetrics()
+            around = tip.width() - letters.horizontalAdvance(text)
+            tip.setText(letters.elidedText(text, Qt.TextElideMode.ElideRight, int(width - around)))
         x, y = self.width() - POPUP_CORNER - 2 - width, mark.top() - gap - height   # above ✓: usually empty
         if y < edge:
             y = mark.bottom() + gap

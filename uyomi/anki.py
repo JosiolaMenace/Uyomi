@@ -109,6 +109,14 @@ class AnkiClient:
         """Writes these fields in an existing note; its cards keep their reviews, its tags and other fields stay."""
         self.invoke("updateNoteFields", note={"id": note_id, "fields": fields})
 
+    def decks_of(self, note_ids: list[int], timeout: float = 1.0) -> list[str]:
+        """Decks that hold the cards of these notes. Short timeout: this is only shown on the card."""
+        if not note_ids or not self.listening():
+            return []
+        query = "nid:" + ",".join(str(int(i)) for i in note_ids)
+        cards = self.invoke_slow("findCards", timeout, query=query) or []
+        return list(self.invoke_slow("getDecks", timeout, cards=cards) or {}) if cards else []
+
     def store_media(self, filename: str, b64: str) -> None:
         self.invoke("storeMediaFile", filename=filename, data=b64)
 
@@ -248,6 +256,7 @@ class AnkiResult:
     source: str = ""          # note type where the word was found (e.g. "Genki Decks")
     forceable: bool = False   # duplicate reported by the index: pressing again adds it anyway
     note_ids: list[int] = field(default_factory=list)  # Anki notes that already contain the word ("open" button)
+    decks: list[str] = field(default_factory=list)     # decks of these notes, the chosen one first
 
 
 # ---------------------------------------------------------------- words already in Anki
@@ -684,6 +693,22 @@ class AnkiAdder:
         fields[AUDIO_FIELD] = f"[sound:{name}]"
 
     def probe(self, term: str, reading: str, usually_kana: bool = False) -> AnkiResult:
+        """Is the word already in Anki, and in which decks?"""
+        result = self._probe(term, reading, usually_kana)
+        result.decks = self._decks_of(result)
+        return result
+
+    def _decks_of(self, result: AnkiResult) -> list[str]:
+        if result.status not in ("present", "duplicate") or not result.note_ids:
+            return []
+        try:
+            decks = self.anki.decks_of(result.note_ids)
+            target = self.target_deck()
+        except Exception:  # noqa: BLE001 — Anki busy or just closed: the card says "in Anki", without the deck
+            return []
+        return sorted(decks, key=lambda name: (name != target, name))
+
+    def _probe(self, term: str, reading: str, usually_kana: bool = False) -> AnkiResult:
         """Is the word already in Anki? First the index of the whole collection (all note types),
         then Anki's duplicate check on the first field of the note type used."""
         found = self.known_match(term, reading, usually_kana)
@@ -738,12 +763,15 @@ class AnkiAdder:
         if not force:
             found = self.known_match(term, reading, uk)
             if found:
-                return AnkiResult("duplicate", source=found[0], forceable=True, note_ids=found[1])
+                result = AnkiResult("duplicate", source=found[0], forceable=True, note_ids=found[1])
+                result.decks = self._decks_of(result)
+                return result
         add = self._add_own if self.own_model else self._add_yomitan
         try:
             result = add(lookup_text, block, offset, length, entries, force)
         except (AnkiError, YomitanError) as e:
             result = AnkiResult("error", str(e))
+        result.decks = [result.deck] if result.status == "added" and result.deck else self._decks_of(result)
         if result.status == "added" and term:
             self.known.add(term, self.model_name if self.own_model else self.format_name, reading,
                            result.note_ids[0] if result.note_ids else None)

@@ -334,10 +334,10 @@ TIP = "tip:"   # `alt` of an image, "tip:1:text": the card's window shows it whi
 
 def anki_button(status: Optional[str], forceable: bool = False, message: str = "") -> str:
     """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki). The mouse on ✓ shows
-    where (`message`, the note type) and turns it into two ＋: a click adds the word anyway."""
+    where (`message`, the deck) and turns it into two ＋: a click adds the word anyway."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
         known = status == "present" and message
-        where = tr("in Anki · {model}").format(model=message) if known else tr("in Anki")
+        where = tr("in Anki · {deck}").format(deck=message) if known else tr("in Anki")
         return icon_button(AGAIN_LINK, "done", f"{TIP}1:{html.escape(where)}")
     if status == "adding":
         return icon_image("busy", "…")

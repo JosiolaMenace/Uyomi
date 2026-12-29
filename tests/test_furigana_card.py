@@ -317,3 +317,13 @@ def test_the_settings_are_readable_in_light_and_dark():
             assert contrast(rgb(colors[text]), rgb(colors[back])) >= 4.5, (text, back)
         assert not re.search(r"\{\w+\}", look.sheet(colors))
         assert all(Path(f).exists() for f in re.findall(r'url\("([^"]+)"\)', look.sheet(colors)))
+
+
+@pytest.mark.parametrize("scale", [0.8, 1.0, 2.0])
+def test_a_deck_name_too_long_for_the_compact_card_ends_with_dots(scale):
+    popup = shown(card_html([entry("ある", "ある", "be")], compact=True, anki_button_shown=True, anki_status="present",
+                            anki_message="1. JLPT Tango N5, 01 Vocabulary of the textbook"), scale)
+    popup.point_at(mark_place(popup))
+    assert popup.tip.text().startswith("dans Anki") and popup.tip.text().endswith("…")
+    assert popup.tip.sizeHint().width() <= popup.tip.width() + 1        # nothing cut
+    assert popup.rect().contains(popup.tip.geometry())
