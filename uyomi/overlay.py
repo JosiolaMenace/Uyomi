@@ -271,7 +271,7 @@ class CardPopup(QWidget):
         self.tip = QLabel(self)
         self.tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.tip.hide()
-        self.again = False         # ✓ shows two ＋: a click on it adds a duplicate
+        self.again = False         # ✓ shows two ＋: a click on it adds the word anyway
         self._mouse_came = False   # the mouse was seen away from ✓ since this card is there
         self.card_size = QSize()   # of the card itself (the window is larger while the word opens)
         self.motion: Optional[Motion] = None       # the word is opening or closing (card_motion)

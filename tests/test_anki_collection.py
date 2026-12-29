@@ -1,6 +1,7 @@
 """Adding cards to a collection that lives its own life: words already there, decks and note types deleted, another
 profile opened, another word chosen on the card. AnkiConnect is a small server that answers like the real one."""
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
@@ -88,7 +89,10 @@ def anki():
             col.notes.append(p["note"])
             return len(col.notes)
         elif action == "findNotes":
-            return list(range(1, len(col.notes) + 1))
+            deck = re.search(r'(?<!-)"deck:([^"*]+)"', p["query"])
+            return [i for i, n in enumerate(col.notes, 1) if not deck or n["deckName"] == deck[1]]
+        elif action == "updateNoteFields":
+            col.notes[p["note"]["id"] - 1]["fields"].update(p["note"]["fields"])
         elif action == "notesInfo":
             return [{"noteId": i, "modelName": n["modelName"], "tags": [], "cards": [],
                      "fields": {name: {"value": n["fields"].get(name, ""), "order": k}
@@ -128,14 +132,21 @@ def add(adder, entries, **kw):
 
 @pytest.mark.parametrize("builtin", [True, False])
 def test_adding_anyway_really_adds_the_word(anki, builtin):
-    """The card says "＋ again to add anyway": Anki must not refuse it because it already has the same note type."""
-    anki.decks |= {"Japonais"}
+    """The card says "＋ again to add anyway": Anki must not refuse it because it already has the same note type.
+    In the deck that already has the word, the card is replaced; in another one, it is added."""
+    anki.decks |= {"Japonais", "Lecture"}
     adder = AnkiAdder(Dictionary(builtin), anki.client, format_name="Mots", deck="Japonais")
     adder.refresh_known(force=True)
     assert add(adder, [IKU, OKONAU]).status == "added"
     again = add(adder, [IKU, OKONAU])
     assert again.status == "duplicate" and again.forceable and len(anki.notes) == 1
-    assert add(adder, [IKU, OKONAU], force=True).status == "added" and len(anki.notes) == 2
+    anki.notes[0]["fields"][anki.models[anki.notes[0]["modelName"]][-1]] = "old"
+    again = add(adder, [IKU, OKONAU], force=True)
+    assert again.status == "added" and again.note_ids == [1] and len(anki.notes) == 1
+    assert "old" not in anki.notes[0]["fields"].values()
+    anki.notes[0]["deckName"] = "Lecture"                     # the word is in another deck only
+    assert add(adder, [IKU, OKONAU], force=True).status == "added"
+    assert [n["deckName"] for n in anki.notes] == ["Lecture", "Japonais"]
 
 
 @pytest.mark.parametrize("lost", ["deck", "note type", "both"])

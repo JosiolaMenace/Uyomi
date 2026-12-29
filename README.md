@@ -355,7 +355,7 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 | **Alt+S** | Read the screen (again) |
 | Rest the mouse on a word | Look up the word (after 0.2 s; or hold a key instead, such as Shift: **Settings › Reading**) |
 | **Alt** + move | Select text and copy it |
-| **Alt+A** or **＋** | Add the word to Anki (✓: already there, the mouse on it says in which note type, a click adds a duplicate; **↗** shows it in Anki) |
+| **Alt+A** or **＋** | Add the word to Anki (✓: already there, the mouse on it says in which note type, a click adds it anyway; **↗** shows it in Anki) |
 | **D / A** | Lengthen / shorten the matched word, while a card is shown (D / Q on AZERTY keyboards; the mouse wheel does it too on Windows; on a Mac, turn it on in **Settings › Keys and mouse**) |
 | **Esc**, or a click outside the card | Close |
 | **Alt+Shift+S** | Draw a fixed area to read (for example a game's dialogue box) |
@@ -381,7 +381,8 @@ area. A fixed area (Alt+Shift+S) is the fastest: draw it once around a game's di
    add-on: in Anki, **Tools › Add-ons › Get Add-ons…**, paste the code `2055492159`, then restart Anki.
 2. Keep Anki open while you read: **Alt+A** (or **＋** on the card) adds the word, with the sentence you read it
    in. The *Uyomi* note type and deck are created at your first card. A **✓** on the card means the word is
-   already in your collection (**↗** shows it in Anki).
+   already in your collection (**↗** shows it in Anki). Click it to add the word anyway, to the deck you chose; if
+   that deck already has a card for it, the new one replaces it and keeps its review history.
 
 The deck, the card model, the pronunciation and the decks that count as "already known" are in **Settings ›
 Anki**. The setup check (う menu › **Setup check…**) shows whether Anki answers.

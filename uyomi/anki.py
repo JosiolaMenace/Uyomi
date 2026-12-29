@@ -105,6 +105,10 @@ class AnkiClient:
     def add_note(self, note: dict) -> int:
         return int(self.invoke("addNote", note=note))
 
+    def update_note(self, note_id: int, fields: dict[str, str]) -> None:
+        """Writes these fields in an existing note; its cards keep their reviews, its tags and other fields stay."""
+        self.invoke("updateNoteFields", note={"id": note_id, "fields": fields})
+
     def store_media(self, filename: str, b64: str) -> None:
         self.invoke("storeMediaFile", filename=filename, data=b64)
 
@@ -209,6 +213,21 @@ def sentence_parts(block: Block, offset: int, length: int) -> tuple[str, str, st
     suffix = "".join(chars[offset + length:end]).rstrip()
     prefix, suffix = _trim(prefix, suffix)
     return prefix, body, suffix
+
+
+WORD_MARKERS = {"expression", "furigana", "furigana-plain"}
+
+
+def word_fields(fmt: dict) -> list[str]:
+    """Fields of a Yomitan card format that say which word a note is about: nothing in them but the word or its
+    reading. Empty if none has the word: a note cannot be recognized then."""
+    found, has_word = [], False
+    for name, spec in (fmt.get("fields") or {}).items():
+        markers = set(MARKER.findall(spec.get("value", "") if isinstance(spec, dict) else str(spec)))
+        if markers and markers <= WORD_MARKERS | {"reading"}:
+            found.append(name)
+            has_word = has_word or bool(markers & WORD_MARKERS)
+    return found if has_word else []
 
 
 def build_note(fmt: dict, values: dict, tags: Optional[list[str]] = None, allow_duplicate: bool = False) -> dict:
@@ -713,7 +732,8 @@ class AnkiAdder:
     def add(self, lookup_text: str, block: Block, offset: int, length: int,
             entries: Optional[list[dict]] = None, force: bool = False) -> AnkiResult:
         """Adds the card. Without `force`, refuses a word already in the collection (result "duplicate"
-        with forceable=True: a second call with force=True adds it anyway)."""
+        with forceable=True: a second call with force=True adds it anyway). A forced card goes into the chosen deck
+        like any other; if that deck already has one for this word, it takes its place (see _place)."""
         term, reading, uk = self.word_of(entries)
         if not force:
             found = self.known_match(term, reading, uk)
@@ -744,8 +764,34 @@ class AnkiAdder:
             return AnkiResult("duplicate", deck=fmt.get("deck", ""), note_ids=self._first_field_ids(note))
         for m in media:   # only for a card that will really be added
             self.anki.store_media(m["ankiFilename"], m["content"])
-        nid = self.anki.add_note(note)
+        nid = self._place(note, word_fields(fmt), force)
         return AnkiResult("added", deck=fmt.get("deck", ""), note_ids=[nid] if nid else [])
+
+    def _place(self, note: dict, same: list[str], force: bool) -> int:
+        """Adds the note, or, for a forced addition, writes it over the one its deck already has for this word: same
+        note type and same `same` fields (人気 にんき is not 人気 ひとけ). Written over rather than deleted, the card
+        keeps its reviews. Returns the note's id."""
+        old = self._same_note(note, same) if force else None
+        if old is None:
+            return self.anki.add_note(note)
+        self.anki.update_note(old, note["fields"])
+        log.info("Anki card replaced: note %s (%s)", old, note["deckName"])
+        return old
+
+    def _same_note(self, note: dict, same: list[str]) -> Optional[int]:
+        """Oldest note of the note's own deck (not its subdecks) for the same word; None if there is none."""
+        filled = [name for name in same if note["fields"].get(name)]
+        if not filled:
+            return None
+        deck = search_text(note["deckName"])
+        query = (f'"note:{search_text(note["modelName"])}" "deck:{deck}" -"deck:{deck}::*" '
+                 f'"{search_text(filled[0])}:{search_text(note["fields"][filled[0]])}"')
+        ids = sorted(int(i) for i in (self.anki.invoke("findNotes", query=query) or []))
+        for info in (self.anki.invoke("notesInfo", notes=ids) or []) if ids else []:
+            fields = info.get("fields") or {}   # Anki's search ignores case, and the reading is not in it
+            if all((fields.get(n) or {}).get("value", "") == note["fields"].get(n, "") for n in same):
+                return int(info["noteId"])
+        return None
 
     def _yomitan_values(self, lookup_text: str, markers: list[str],
                         entries: Optional[list[dict]]) -> tuple[dict[str, str], list[dict]]:
@@ -803,7 +849,7 @@ class AnkiAdder:
         if not accepted:
             return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
         self.add_word_audio(note["fields"])   # only for a card that will really be added
-        nid = self.anki.add_note(note)
+        nid = self._place(note, ["Word", "Reading"], force)
         return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
 
     def _checked_note(self, fields: dict[str, str], force: bool) -> tuple[dict, bool]:

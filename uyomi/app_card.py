@@ -377,7 +377,7 @@ class CardPart:
             model=short_model(source), key=key_label(self.s.anki_hotkey))
 
     def add_to_anki(self, again: bool = False) -> None:
-        """`again`: a duplicate, asked for by a click on ✓ (which shows two ＋ by then): no warning first."""
+        """`again`: a word already there, asked for by a click on ✓ (which shows two ＋ by then): no warning first."""
         shown = self.shown
         if shown is None or not self.active:
             return
