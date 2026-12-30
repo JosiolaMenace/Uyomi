@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-30)
 
 - Anki: a word usually written in kana has two buttons on the card. **漢** adds it as before; **あ** adds a card with
   the word in kana, in the sentence too, its kanji being on the back only. A word can have both cards.
