@@ -25,6 +25,7 @@ log = logging.getLogger("uyomi")
 # Automatic re-read (text changed on screen): wait until the text is still (text written letter
 # by letter, fade…), at most SETTLE_MAX_S; after MAX_EMPTY_REREADS reads without text, the overlay closes
 SETTLE_STEP_S, SETTLE_MAX_S, MAX_EMPTY_REREADS = 0.25, 3.0, 3
+CLICK_CHANGE_S = 4.0   # after a click, how long the screen may take to change
 
 
 def mss_monitor_at(x: int, y: int) -> tuple[int, dict]:
@@ -68,6 +69,7 @@ class ReadingPart:
     _read = 0                 # number of the current read: the result of an older one is ignored
     _auto_read = False        # read in progress started by the automatic re-read (not by Alt+S)
     _empty_reads = 0          # reads in a row without any text found
+    _click_before = None      # automatic mode, overlay closed by a click: what the screen showed (ChangeDetector)
     _scroll_closing = False   # overlay closed by a scroll: the cursor stays where it is
 
     # ------------------------------------------------------------ text recognition engine
@@ -177,6 +179,8 @@ class ReadingPart:
             log.exception("area to read")
             self._on_ocr_failed(str(e), read)   # said, and the next Alt+S reads again
             return
+        if not auto:
+            self._link_window(x, y, rect)
         self.cap_rect = rect
         screen = qt_screen_at_physical(mon["left"] + 1, mon["top"] + 1)
         self.overlay.cover(screen.geometry(), screen.devicePixelRatio(), (mon["left"], mon["top"]))
@@ -230,7 +234,7 @@ class ReadingPart:
         self._empty_reads = 0 if n else self._empty_reads + 1
         if auto and not n and self._empty_reads >= MAX_EMPTY_REREADS:
             log.info("automatic re-read: no text left, overlay removed")
-            self.close_overlay()
+            self._close_but_stay_linked()
             return
         if auto:
             self.overlay.show_banner(None)   # automatic re-read: no message at each line of dialogue
@@ -257,9 +261,14 @@ class ReadingPart:
         self._mouse_was_down = True
         self.sel, self._sel_press = None, "stale"  # Alt still held after Alt+S: not a selection
         self.poll.start()
+        self._start_watch()
+
+    def _start_watch(self) -> None:
+        """Watches the area just read, if something is to be done when it changes."""
+        self.watch.stop()
         self.detector = None
-        reread = self.s.text_change == "reread"
-        if self.s.text_change != "nothing" and self.overlay.excluded and (page.blocks or reread):
+        page, cap, reread = self.page, self.cap, self._text_change() == "reread"
+        if self._text_change() != "nothing" and self.overlay.excluded and (page.blocks or reread):
             if page.blocks:   # watch the text read
                 regions = []
                 for b in page.blocks:
@@ -282,6 +291,7 @@ class ReadingPart:
     # ------------------------------------------------------------ closing
     def close_overlay(self) -> None:
         self.click_reread.stop()   # settings, setup check, choice of an area…: all close the overlay first
+        self._forget_window()
         self.active = False
         self.busy = False          # the read in progress is given up, another one can start at once
         self._read += 1
@@ -311,23 +321,62 @@ class ReadingPart:
         self._hold_quit_key(False)
 
     def _close_by_click(self) -> None:
-        """A click outside the card closed the overlay; with the option, the same area is read again a moment
-        later (visual novels: the click has shown the next line)."""
-        rect = getattr(self, "cap_rect", None)
-        self.close_overlay()
-        if self.s.click_reread_s and rect and rect[2] > 0:
+        """A click outside the card closed the overlay; in automatic mode, the same area is read again after the
+        chosen time (visual novels: the click has shown the next line). When only the changes of the screen count,
+        it is read again only if the click changed it."""
+        rect, before = getattr(self, "cap_rect", None), getattr(self, "detector", None)
+        self._close_but_stay_linked()
+        if self.s.auto_mode and rect and rect[2] > 0 and (self.s.auto_on_click or (self.s.auto_on_change and before)):
             self._click_reread_rect = tuple(rect)
-            self.click_reread.start(self.s.click_reread_s * 1000)
+            self._click_before = None if self.s.auto_on_click else before
+            self.click_reread.start(self.s.auto_delay_ms)
 
     def _reread_after_click(self) -> None:
         rect, self._click_reread_rect = self._click_reread_rect, None
-        if rect is None or self.active or self.busy or not self.s.click_reread_s:
+        before, self._click_before = self._click_before, None
+        back, self._back_on_window = self._back_on_window, False
+        if rect is None or self.active or self.busy or not self.s.auto_mode:
             return
-        if self._picker is not None or QApplication.activeWindow() or QApplication.activePopupWidget():
-            return   # choosing an area, in the settings, the setup check or the icon's menu: not over them
-        log.info("read again %d s after the click", self.s.click_reread_s)
+        if self._in_uyomi() or not self._check_window():
+            return
+        if back:
+            rect = self._area_on_screen(rect, mss_monitor_at(rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)[1])
+            if rect is None:
+                return
+            log.info("read again: the window is back in its place")
+            # no text at this moment: watched until some appears, if the changes of the screen count
+            self._empty_reads = 0 if self.s.auto_on_change else MAX_EMPTY_REREADS - 1
+            self.read_screen(rect, auto=True)
+            return
+        if before is not None:
+            self.ocr_pool.submit(self._closed_task, before, rect, self._read)
+            return
+        log.info("read again %.1f s after the click", self.s.auto_delay_ms / 1000)
         self._empty_reads = MAX_EMPTY_REREADS - 1   # no text (yet): nothing is shown
         self.read_screen(rect, auto=True)
+
+    def _in_uyomi(self) -> bool:
+        """Choosing an area, in the settings, the setup check or the icon's menu: nothing is read over them."""
+        return bool(self._picker is not None or QApplication.activeWindow() or QApplication.activePopupWidget())
+
+    def _closed_task(self, before: ChangeDetector, rect, read: int) -> None:
+        """Waits for the click to change the screen: a game may take a moment. Given up as soon as something else is
+        read or closed, or the mode turned off (worker thread, shared with the reads)."""
+        deadline = time.monotonic() + CLICK_CHANGE_S
+        changed = self._has_changed(before, rect)
+        while not changed and time.monotonic() < deadline and read == self._read and self.s.auto_mode:
+            time.sleep(SETTLE_STEP_S)
+            changed = self._has_changed(before, rect)
+        self.bridge.closed_checked.emit(rect, read, changed)
+
+    def _on_closed_checked(self, rect, read: int, changed: bool) -> None:
+        """Overlay closed by a click, only the changes of the screen count: did it change? `read`: number of the last
+        read then (another one, or a closing with Esc, came meanwhile: nothing to do)."""
+        if (changed and read == self._read and not self.active and not self.busy and self.s.auto_mode
+                and not self._in_uyomi() and self._check_window()):
+            log.info("the click changed the screen: read again")
+            self._empty_reads = MAX_EMPTY_REREADS - 1
+            self.read_screen(rect, auto=True)
 
     def _scroll_closes(self) -> bool:
         """Mac, "Scrolling the page closes the overlay" setting. With the mouse on the overlay, its option
@@ -347,28 +396,36 @@ class ReadingPart:
             QTimer.singleShot(0, self.close_overlay)   # after the current event (the watch stops inside it)
 
     # ------------------------------------------------------------ text changed on the screen
+    def _text_change(self) -> str:
+        """What to do then: "reread" in automatic mode, otherwise the setting (TEXT_CHANGES)."""
+        return "reread" if self.s.auto_mode and self.s.auto_on_change else self.s.text_change
+
+    @staticmethod
+    def _has_changed(det: ChangeDetector, rect) -> bool:
+        """Is something else on the screen where `det` was made, in the area `rect` (worker thread)?"""
+        l, t, w, h = det.crop_rect   # only the rectangle of the text, not the whole screen read
+        try:
+            return bool(det.changed(capture_screen(region=(rect[0] + l, rect[1] + t, w, h)).image))
+        except Exception:  # noqa: BLE001
+            return False
+
     def _watch_screen(self) -> None:
         if self._watch_busy or self.detector is None or self.busy:
             return
         self._watch_busy = True
-        det = self.detector
-        l, t, w, h = det.crop_rect   # only the rectangle of the text, not the whole screen read
-        region = (self.cap_rect[0] + l, self.cap_rect[1] + t, w, h)
-
-        def task() -> None:
-            try:
-                changed = det.changed(capture_screen(region=region).image)
-            except Exception:  # noqa: BLE001
-                changed = False
-            self.bridge.screen_checked.emit(det, changed)
-
-        self.ocr_pool.submit(task)
+        det, rect = self.detector, self.cap_rect
+        self.ocr_pool.submit(lambda: self.bridge.screen_checked.emit(det, self._has_changed(det, rect)))
 
     def _on_screen_checked(self, det, changed: bool) -> None:
         self._watch_busy = False
         if not (changed and self.active and det is self.detector and not self._selftest) or self.busy:
             return   # busy: already being read again (Alt+S), that read must not be given up
-        if self.s.text_change != "reread":
+        if not self._check_window():           # another window came over it (Alt+Tab): not a new text
+            return
+        if self._text_change() == "nothing":   # automatic mode turned off meanwhile
+            self.watch.stop()
+            return
+        if self._text_change() != "reread":
             log.info("text changed on the screen: overlay removed")
             self.close_overlay()
             return
@@ -388,12 +445,18 @@ class ReadingPart:
         self._set_adjust_keys(False)
 
     def _settle_task(self, det, rect) -> None:
-        """Waits until the area read stops changing (text written letter by letter…), at most SETTLE_MAX_S."""
+        """Waits for the chosen time, then until the area read stops changing (text written letter by letter…), at
+        most SETTLE_MAX_S more."""
+        def go_on(until: float) -> bool:
+            # closed, or read again by hand (Alt+S) meanwhile: that read is waiting for this thread
+            return time.monotonic() < until and det is self.detector and not self.busy and self.s.auto_mode
+        chosen = time.monotonic() + self.s.auto_delay_ms / 1000
+        while go_on(chosen):
+            time.sleep(max(0.0, min(0.1, chosen - time.monotonic())))
         deadline = time.monotonic() + SETTLE_MAX_S
         try:
             prev = capture_screen(region=rect).image
-            # closed, or read again by hand (Alt+S) meanwhile: that read is waiting for this thread
-            while time.monotonic() < deadline and det is self.detector and not self.busy:
+            while go_on(deadline):
                 time.sleep(SETTLE_STEP_S)
                 cur = capture_screen(region=rect).image
                 if still(prev, cur):
@@ -405,5 +468,38 @@ class ReadingPart:
 
     def _on_text_settled(self, det) -> None:
         self._watch_busy = False
-        if self.active and det is self.detector:
-            self.read_screen(self.cap_rect, auto=True)
+        if self.active and det is self.detector and self._check_window():
+            if self._text_change() == "reread":
+                self.read_screen(self.cap_rect, auto=True)
+            else:   # automatic mode turned off during the wait: the old text is already gone
+                self.close_overlay()
+
+    # ------------------------------------------------------------ automatic mode on / off
+    def set_auto_mode(self, on: bool) -> None:
+        """Icon's menu, or shortcut. On while a text is shown: it applies to it at once."""
+        self.s.auto_mode = bool(on)
+        if on and not (self.s.auto_on_change or self.s.auto_on_click):
+            self.s.auto_on_change = self.s.auto_on_click = True   # nothing would make it read again
+        if not on:
+            self.click_reread.stop()
+            if self.active:
+                self._watch_window()    # still known, if the mode is turned on again over this text
+            else:
+                self._forget_window()
+        elif self.active and self.page is not None:
+            self._start_watch()
+            self._watch_window()
+        self._keep_choice()
+        log.info("automatic mode: %s", "on" if on else "off")
+
+    def toggle_auto_mode(self) -> None:
+        """Shortcut: the change is said, on the overlay or in a notification."""
+        self.set_auto_mode(not self.s.auto_mode)
+        text = tr("Automatic mode off")
+        if self.s.auto_mode:
+            text = tr("Automatic mode on") if self.active else tr("Automatic mode on: {key} to start reading").format(
+                key=key_label(self.s.hotkey))
+        if self.active:
+            self.overlay.show_banner(text, 2000)
+        else:
+            self.notify(text)

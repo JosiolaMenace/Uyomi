@@ -59,6 +59,9 @@ def report() -> str:
         f"Anki: AnkiConnect {'answers' if listening('http://127.0.0.1:8765') else 'does not answer'}",
         f"Reading: area {settings.capture_mode}, lookup key {settings.lookup_key}, mouse on the overlay "
         f"{'yes' if settings.mouse_layer else 'no'}, text change: {settings.text_change}",
+        f"Automatic mode: {'on' if settings.auto_mode else 'off'} (after a change: "
+        f"{'yes' if settings.auto_on_change else 'no'}, after a click: {'yes' if settings.auto_on_click else 'no'}, "
+        f"only in the window read: {'yes' if settings.auto_window else 'no'}, wait: {settings.auto_delay_ms} ms)",
     ]
     log = LOG_DIR / "app.log"
     if log.exists():

@@ -103,8 +103,8 @@ in a browser tab, waiting for text a computer can select. **If you can see it on
 - **Anki sentence mining in one key**: Alt+A (or ＋) adds a clean card (through AnkiConnect) with the word, its
   reading with furigana, the meanings, the sentence you read it in, its kanji and, if you turn it on, its
   pronunciation (JapanesePod101). Words already in your collection are marked ✓: old friends, met again.
-- **Made for games**: reading follows the dialogue (optional automatic re-read when the line changes, or a
-  moment after the click that shows the next line); a fixed area can be read in a fraction of a second;
+- **Made for games**: in **automatic mode**, reading follows the dialogue by itself, when the line changes or
+  after the click that shows the next one, as quickly as you choose; a fixed area can be read in a fraction of a second;
   optionally, the game underneath stops seeing the mouse while you read (*Mouse on the overlay*).
 - **Works with video too**: any video player, in the browser or not (Netflix, YouTube, VLC, mpv…), and even
   subtitles burned into the image (hardsubs), as long as the Japanese text is on screen.
@@ -362,10 +362,19 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 
 All keys can be changed in **Settings › Keys and mouse**.
 
+#### Automatic mode (games, visual novels)
+
+Read once with Alt+S: Uyomi then reads the same area again by itself, when what is on the screen changes, when a click
+closes the overlay, or both. **Settings › Reading** has these two choices and a slider for the wait before reading
+again (0 to 10 seconds). It belongs to the window you read: go to another one (Alt+Tab) and it pauses, come back and
+it reads again. To follow a video on one screen while you work on the other, uncheck **Only in the window read**. Tabs
+of a browser are all one window. Esc stops it until your next Alt+S. To turn the mode on or off: the menu of the う icon, or a
+shortcut of your own (**Settings › Keys and mouse**, none at first).
+
 #### The う icon
 
-On Windows, the **left click** opens a quick menu (look up on hover, mouse on the overlay, area to read,
-connection status) and the **right click** the full menu. On a Mac, a click on the う icon in the menu bar opens
+On Windows, the **left click** opens a quick menu (look up on hover, automatic mode, mouse on the overlay, area to
+read, connection status) and the **right click** the full menu. On a Mac, a click on the う icon in the menu bar opens
 one menu with everything. The full menu has, from top to bottom: **Read the screen**, **Choose the fixed
 area…**, **Close the overlay**, **Area to read**, **Mouse on the overlay** (for games), **Settings…**, **Setup
 check…**, **Help** (the guide, report a problem, the version) and **Quit**.
@@ -383,6 +392,8 @@ area. A fixed area (Alt+Shift+S) is the fastest: draw it once around a game's di
    in. The *Uyomi* note type and deck are created at your first card. A **✓** on the card means the word is
    already in your collection (**↗** shows it in Anki). Click it to add the word anyway, to the deck you chose; if
    that deck already has a card for it, the new one replaces it and keeps its review history.
+3. A word **usually written in kana** (できる, 出来る) has two buttons: **漢** makes the usual card, **あ** a card in
+   kana, with the kanji on the back only. (With the *Uyomi* note type; Alt+A is 漢.)
 
 The deck, the card model, the pronunciation and the decks that count as "already known" are in **Settings ›
 Anki**. The setup check (う menu › **Setup check…**) shows whether Anki answers.
@@ -406,7 +417,7 @@ undoes every change, **Help** opens this page, **Apply** tries the settings with
 | Tab | What you find there |
 |---|---|
 | **General** | Language of Uyomi, start with Windows / open at login on a Mac, the "Ready" notification |
-| **Reading** | What Alt+S reads (window, around the mouse, whole screen, fixed area); hover or hold a key to look up, and the wait before the card; the key to copy text; for games and visual novels, reading again when the line changes or after a click |
+| **Reading** | What Alt+S reads (window, around the mouse, whole screen, fixed area); hover or hold a key to look up, and the wait before the card; the key to copy text; the automatic mode |
 | **Card** | Text size, width, background opacity, number of meanings, dark or light theme (with a live preview); compact card on one line; kanji readings always shown; ▶ pronunciation button; frequency details (JLPT level, rank) |
 | **Dictionaries** | Built-in (offline) or Yomitan in the browser; the imported dictionaries (recommended ones in one click, import, order, remove); which one gives the meanings, and the optional second-language line |
 | **Keys and mouse** | All the shortcuts; what a click and the wheel do on the overlay; **Mouse on the overlay** for games |

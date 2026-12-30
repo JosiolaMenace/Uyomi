@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from .anki import SENTENCE_REACH, AnkiAdder, AnkiResult
-from .card import (ADD_LINK, AGAIN_LINK, AUDIO_LINK, EXPAND_LINK, KANJI_LINK, OPEN_LINK, card_html,
+from .card import (ADD_LINK, AGAIN_LINK, AUDIO_LINK, EXPAND_LINK, KANA_LINK, KANJI_LINK, OPEN_LINK, card_html,
                    dictionary_names, message_html)
 from .i18n import tr
 from .kanji import kanji_chars
@@ -46,12 +46,13 @@ def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] 
                  kanji: Optional[dict[str, dict]] = None, dictionaries: tuple[str, str] = ("", ""),
                  audio: bool = False, kanji_measure: Optional[dict[str, dict]] = None,
                  max_senses: int = 3, frequency_details: bool = False,
-                 compact: bool = False) -> None:
+                 compact: bool = False, kana_cards: bool = False) -> None:
     """Updates the overlay with a lookup result (list of entries) or an error.
     `kanji`: readings of the word's kanji to show (section opened by a click on a kanji);
     `dictionaries`: main and backup dictionaries chosen in the settings; `audio`: ▶ button;
     `kanji_measure`: the real readings of the word's kanji when already known (section still folded), to measure
-    the room the unfolded card will take; otherwise typical readings are used; `compact`: card on one line."""
+    the room the unfolded card will take; otherwise typical readings are used; `compact`: card on one line;
+    `kana_cards`: a word usually written in kana has a second button, to add it in kana."""
     if isinstance(result, Exception):
         overlay.set_hover(hit.char, [], message_html(str(result), error=True), hit.block.vertical)
     elif not result:
@@ -65,7 +66,8 @@ def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] 
                                                   and anki.status in ("present", "added", "duplicate")),
                              kanji_links=True, kanji=kanji_section, dictionaries=dictionaries,
                              audio_link=audio, max_senses=max_senses, frequency_details=frequency_details,
-                             compact=compact, readings=kanji or kanji_measure)
+                             compact=compact, readings=kanji or kanji_measure,
+                             anki_kana=bool(anki and anki.kana) if kana_cards else None)
         # kanji section folded: the unfolded card (placeholder readings, same number of lines) tells how much room
         # it will take after a click on a kanji
         term = ((result[0].get("headwords") or [{}])[0]).get("term", "")
@@ -213,13 +215,16 @@ class CardPart:
                      kanji=shown.kanji if shown.kanji_open else None, dictionaries=self._dictionaries(),
                      audio=self.s.card_audio, kanji_measure=None if shown.kanji_open else self._cached_kanji(shown),
                      max_senses=self.s.card_senses, frequency_details=self.s.frequency_details,
-                     compact=self.s.card_compact and not shown.full)
+                     compact=self.s.card_compact and not shown.full,
+                     kana_cards=bool(getattr(getattr(self, "adder", None), "own_model", False)))
 
     def _on_card_link(self, link: str) -> None:
         if link == ADD_LINK:
             self.add_to_anki()
         elif link == AGAIN_LINK:
             self.add_to_anki(again=True)
+        elif link == KANA_LINK:
+            self.add_to_anki(kana=True)
         elif link == EXPAND_LINK and self.shown is not None:
             self.shown.full = True
             self._render(self.shown)
@@ -378,23 +383,24 @@ class CardPart:
             return tr("already in Anki — {key} or ＋ again to add anyway").format(key=key)
         return tr("already in Anki ({deck}) — {key} or ＋ again to add anyway").format(deck=deck_names(decks), key=key)
 
-    def add_to_anki(self, again: bool = False) -> None:
-        """`again`: a word already there, asked for by a click on ✓ (which shows two ＋ by then): no warning first."""
+    def add_to_anki(self, again: bool = False, kana: bool = False) -> None:
+        """`again`: a word already there, asked for by a click on ✓ (which shows two ＋ by then): no warning first.
+        `kana`: click on あ, a card with the word in kana; the word being there in kanji does not matter then."""
         shown = self.shown
         if shown is None or not self.active:
             return
         prev = shown.anki
-        if prev and (prev.status == "adding" or (prev.status == "added" and not again)):
-            return
-        if prev and prev.status == "present" and prev.source and not again:
+        if prev and (prev.status == "adding" or (prev.status == "added" and not again and (prev.kana or not kana))):
+            return   # (a double click on あ comes here too)
+        if prev and prev.status == "present" and prev.source and not again and not kana:
             # already in the collection: first press = warning, the next one adds it anyway
             shown.anki = AnkiResult("duplicate", source=prev.source, forceable=True,
-                                    message=self._dup_message(prev.decks), note_ids=prev.note_ids, decks=prev.decks)
+                                    message=self._dup_message(prev.decks), note_ids=prev.note_ids, decks=prev.decks, kana=prev.kana)
             self._render(shown)
             return
-        force = again or bool(prev and prev.status == "duplicate" and prev.forceable)
+        force = again or bool(prev and (kana or (prev.status == "duplicate" and prev.forceable)))
         earlier = list(prev.note_ids) if prev else []
-        shown.anki = AnkiResult("adding", note_ids=earlier)
+        shown.anki = AnkiResult("adding", note_ids=earlier, kana=bool(prev and prev.kana))
         self._render(shown)
         # the word of the card now: the wheel may change it before Anki answers
         entries, word, length = shown.entries, shown.word, match_length(shown.entries)
@@ -408,7 +414,7 @@ class CardPart:
 
         def task() -> None:
             try:
-                result = self.adder.add(lookup, block, offset, length, entries, force=force)
+                result = self.adder.add(lookup, block, offset, length, entries, force=force, kana=kana)
             except Exception as e:  # noqa: BLE001 — unexpected: the card says so instead of staying on "…"
                 log.exception("adding to Anki")
                 result = AnkiResult("error", str(e))
@@ -429,7 +435,7 @@ class CardPart:
         if result.status in ("added", "present") or (result.status == "duplicate" and not result.forceable):
             self.anki_known[word] = AnkiResult(
                 "present", source=result.source, message=deck_names(result.decks),
-                note_ids=list(result.note_ids), decks=list(result.decks))
+                note_ids=list(result.note_ids), decks=list(result.decks), kana=result.kana)
         if result.status == "added":
             log.info("Anki card added: %s (%s)", word[0], result.deck)
         elif result.status == "error":
@@ -481,4 +487,4 @@ class CardPart:
             return
         log.info("opened in Anki: %s (%d card(s))", shown.word[0], cards)
         if self.active:
-            self.close_overlay()  # Anki comes to the front: the overlay, always on top, would be in the way
+            self._close_but_stay_linked()  # Anki comes to the front: the overlay, always on top, would be in the way

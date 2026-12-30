@@ -36,7 +36,7 @@ class Adder:
     def __init__(self):
         self.added, self.sentences, self.forced = [], [], []
 
-    def add(self, lookup, block, offset, length, entries, force=False):
+    def add(self, lookup, block, offset, length, entries, force=False, kana=False):
         self.added.append((lookup, length, entries[0]["headwords"][0]["term"]))
         self.forced.append(force)
         self.sentences.append(sentence_parts(block, offset, length))

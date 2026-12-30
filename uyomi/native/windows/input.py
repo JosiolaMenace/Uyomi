@@ -74,6 +74,8 @@ if IS_WINDOWS:
     user32.WindowFromPoint.restype = wintypes.HWND
     user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
     user32.GetAncestor.restype = wintypes.HWND
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.IsWindow.argtypes = [wintypes.HWND]
     user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
@@ -102,11 +104,25 @@ def cursor_pos() -> tuple[int, int]:
 Rect = tuple[int, int, int, int]  # (left, top, width, height) in physical pixels
 
 _SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
+# the taskbar and the box of its hidden icons
+_TASKBAR_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow",
+                    "TopLevelWindowForOverflowXamlIsland"}
 
 
-def window_rect_at(x: int, y: int) -> Optional[Rect]:
-    """Frame (without shadow) of the main window under the point, or None (desktop, taskbar,
-    window of this program)."""
+def _class_name(hwnd: int) -> str:
+    cls = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, cls, 64)
+    return cls.value
+
+
+def _is_ours(hwnd: int) -> bool:
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value == kernel32.GetCurrentProcessId()
+
+
+def window_at(x: int, y: int) -> Optional[int]:
+    """Main window under the point, or None (desktop, taskbar, window of this program)."""
     if not IS_WINDOWS:
         return None
     hwnd = user32.WindowFromPoint(wintypes.POINT(x, y))
@@ -115,19 +131,37 @@ def window_rect_at(x: int, y: int) -> Optional[Rect]:
     root = user32.GetAncestor(hwnd, 2)  # GA_ROOT
     if not root:
         return None
-    cls = ctypes.create_unicode_buffer(64)
-    user32.GetClassNameW(root, cls, 64)
-    if cls.value in _SHELL_CLASSES:
-        return None
-    pid = wintypes.DWORD()
-    user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
-    if pid.value == kernel32.GetCurrentProcessId():
+    return None if _class_name(root) in _SHELL_CLASSES or _is_ours(root) else root
+
+
+def front_window() -> Optional[int]:
+    """Main window that has the keyboard (the desktop counts). None: none at this moment, the taskbar (its icons are
+    clicked without leaving the window for good), or a window of this program."""
+    hwnd = user32.GetForegroundWindow() if IS_WINDOWS else None
+    root = user32.GetAncestor(hwnd, 2) if hwnd else None
+    return None if not root or _class_name(root) in _TASKBAR_CLASSES or _is_ours(root) else root
+
+
+def same_window(a: int, b: int) -> bool:
+    """The same window, or one and its dialog box (GA_ROOTOWNER)."""
+    return a == b or (user32.GetAncestor(a, 3) or a) == (user32.GetAncestor(b, 3) or b)
+
+
+def window_frame(hwnd: int) -> Optional[Rect]:
+    """Frame of this window, without shadow; None once it is closed."""
+    if not user32.IsWindow(hwnd):
         return None
     r = wintypes.RECT()
-    if dwmapi.DwmGetWindowAttribute(root, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # extended frame
-        if not user32.GetWindowRect(root, ctypes.byref(r)):
+    if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # extended frame
+        if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
             return None
     return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def window_rect_at(x: int, y: int) -> Optional[Rect]:
+    """Frame (without shadow) of the main window under the point, or None (see window_at)."""
+    hwnd = window_at(x, y)
+    return window_frame(hwnd) if hwnd else None
 
 
 def single_instance(name: str = "Local\\uyomi_instance") -> bool:

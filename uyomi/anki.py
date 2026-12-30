@@ -257,6 +257,7 @@ class AnkiResult:
     forceable: bool = False   # duplicate reported by the index: pressing again adds it anyway
     note_ids: list[int] = field(default_factory=list)  # Anki notes that already contain the word ("open" button)
     decks: list[str] = field(default_factory=list)     # decks of these notes, the chosen one first
+    kana: bool = False        # word usually written in kana: Anki has a card with the word in kana
 
 
 # ---------------------------------------------------------------- words already in Anki
@@ -676,15 +677,14 @@ class AnkiAdder:
         self._tell(tr("For the audio, Uyomi adds an Audio field to the Uyomi note type. Anki may ask you to "
                       "confirm it (a full sync follows): answer in the Anki window."))
 
-    def add_word_audio(self, fields: dict[str, str]) -> None:
+    def add_word_audio(self, fields: dict[str, str], word: tuple[str, str]) -> None:
         """Pronunciation of the word (JapanesePod101) in the Audio field, if the note type has it; nothing if the word has
         no recording or if the internet does not answer."""
         if not (self.audio and self.has_audio_field):
             return
         from .anki_model import AUDIO_FIELD
         from .audio import media_filename, word_audio
-        term = fields.get("Word", "")
-        reading = fields.get("Reading", "") or term
+        term, reading = word[0], word[1] or word[0]   # with its kanji, even for a card in kana: a surer recording
         data = word_audio(term, reading)[1]   # already heard with ▶: no second download
         if data is None:
             return
@@ -696,7 +696,11 @@ class AnkiAdder:
         """Is the word already in Anki, and in which decks?"""
         result = self._probe(term, reading, usually_kana)
         result.decks = self._decks_of(result)
+        result.kana = self._in_kana(reading, usually_kana)
         return result
+
+    def _in_kana(self, reading: str, usually_kana: bool) -> bool:
+        return bool(usually_kana and reading and reading in self.known.words)
 
     def _decks_of(self, result: AnkiResult) -> list[str]:
         if result.status not in ("present", "duplicate") or not result.note_ids:
@@ -755,26 +759,32 @@ class AnkiAdder:
         return self.find_note_ids(note.get("modelName", ""), name, value)
 
     def add(self, lookup_text: str, block: Block, offset: int, length: int,
-            entries: Optional[list[dict]] = None, force: bool = False) -> AnkiResult:
+            entries: Optional[list[dict]] = None, force: bool = False, kana: bool = False) -> AnkiResult:
         """Adds the card. Without `force`, refuses a word already in the collection (result "duplicate"
         with forceable=True: a second call with force=True adds it anyway). A forced card goes into the chosen deck
-        like any other; if that deck already has one for this word, it takes its place (see _place)."""
+        like any other; if that deck already has one for this word, it takes its place (see _place).
+        `kana`: the card shows the word in kana, its kanji being on the back only (Uyomi note type)."""
         term, reading, uk = self.word_of(entries)
         if not force:
             found = self.known_match(term, reading, uk)
             if found:
                 result = AnkiResult("duplicate", source=found[0], forceable=True, note_ids=found[1])
-                result.decks = self._decks_of(result)
+                result.decks, result.kana = self._decks_of(result), self._in_kana(reading, uk)
                 return result
-        add = self._add_own if self.own_model else self._add_yomitan
         try:
-            result = add(lookup_text, block, offset, length, entries, force)
+            if self.own_model:
+                result = self._add_own(lookup_text, block, offset, length, entries, force, kana)
+            else:
+                result = self._add_yomitan(lookup_text, block, offset, length, entries, force)
         except (AnkiError, YomitanError) as e:
             result = AnkiResult("error", str(e))
         result.decks = [result.deck] if result.status == "added" and result.deck else self._decks_of(result)
         if result.status == "added" and term:
             self.known.add(term, self.model_name if self.own_model else self.format_name, reading,
                            result.note_ids[0] if result.note_ids else None)
+            if kana and self.own_model:
+                self.known.add(reading, self.model_name, "", result.note_ids[0] if result.note_ids else None)
+        result.kana = self._in_kana(reading, uk)
         return result
 
     def _add_yomitan(self, lookup_text: str, block: Block, offset: int, length: int,
@@ -842,8 +852,8 @@ class AnkiAdder:
         return values, media
 
     def build_own_fields(self, lookup_text: str, block: Block, offset: int, length: int,
-                         entries: Optional[list[dict]] = None) -> dict[str, str]:
-        from .dictionary.furigana import furigana_html
+                         entries: Optional[list[dict]] = None, kana: bool = False) -> dict[str, str]:
+        from .dictionary.furigana import furigana_html, in_kana
         from .jlpt import default_index
         from .textutil import is_kanji
         entries = entries or self.yomitan.term_entries(lookup_text)
@@ -857,14 +867,22 @@ class AnkiAdder:
             found = self.yomitan.kanji_entries(ch)
             if found:
                 kanji.append(found[0])
-        return ocr_fields(entry, furigana_html(term, reading), sentence_parts(block, offset, length), kanji,
-                          default_index().entry_level(entry), self.dictionaries)
+        sentence = sentence_parts(block, offset, length)
+        if kana:   # front (word, sentence) without the kanji of the word; the back still explains them
+            sentence = sentence[0], in_kana(sentence[1], term, reading), sentence[2]
+        fields = ocr_fields(entry, furigana_html(term, reading), sentence, kanji,
+                            default_index().entry_level(entry), self.dictionaries)
+        if kana:
+            fields.update({"Word": _esc(reading), "Reading": "", "Furigana": _esc(reading),
+                           "Info": f"in kanji: {_esc(term)}"})
+        return fields
 
     def _add_own(self, lookup_text: str, block: Block, offset: int, length: int,
-                 entries: Optional[list[dict]], force: bool) -> AnkiResult:
+                 entries: Optional[list[dict]], force: bool, kana: bool = False) -> AnkiResult:
         ready = self._model_ready   # note type and deck checked during an earlier addition
         self.ensure_model()
-        fields = self.build_own_fields(lookup_text, block, offset, length, entries)
+        entries = entries or self.yomitan.term_entries(lookup_text)
+        fields = self.build_own_fields(lookup_text, block, offset, length, entries, kana)
         try:
             note, accepted = self._checked_note(fields, force)
         except AnkiRefused:
@@ -876,8 +894,9 @@ class AnkiAdder:
             note, accepted = self._checked_note(fields, force)
         if not accepted:
             return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
-        self.add_word_audio(note["fields"])   # only for a card that will really be added
-        nid = self._place(note, ["Word", "Reading"], force)
+        self.add_word_audio(note["fields"], self.word_of(entries)[:2])   # only for a card that will really be added
+        # a word in kana has no reading: the kanji in Info tell かける (掛ける) from かける (賭ける)
+        nid = self._place(note, ["Word", "Reading" if fields["Reading"] else "Info"], force)
         return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
 
     def _checked_note(self, fields: dict[str, str], force: bool) -> tuple[dict, bool]:

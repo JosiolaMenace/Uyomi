@@ -483,7 +483,10 @@ def test_screen_coordinates_are_physical_pixels():
     assert system.to_points(*system.to_physical(l + 10, t + 20))[:2] == pytest.approx((l + 10, t + 20))
     x, y = keys.cursor_pos()
     assert isinstance(x, int) and isinstance(y, int)
-    assert keys.window_rect_at(-10 ** 6, -10 ** 6) is None
+    assert keys.window_rect_at(-10 ** 6, -10 ** 6) is None and keys.window_at(-10 ** 6, -10 ** 6) is None
+    assert keys.window_frame(2 ** 31 - 1) is None                            # no such window
+    front = keys.front_window()
+    assert front is None or (keys.same_window(front, front) and len(keys.window_frame(front)) == 4)
 
 
 def test_only_one_copy_runs(tmp_path):
@@ -541,7 +544,8 @@ def test_settings_window_speaks_mac():
     assert [dlg.lookup.itemText(i) for i in range(3)] == ["⇧ Maj", "⌘ Commande", "⌥ Option"]
     assert dlg.mouse_layer.parentWidget() is not None and not dlg.mouse_layer.isChecked()   # for games, off
     assert "Accessibilité" in dlg.mouse_layer.toolTip() and not dlg.cursor_return.isEnabled()
-    assert "sans ⌥S" in dlg.text_change.toolTip()
+    from PySide6.QtWidgets import QLabel
+    assert any("⌥S" in label.text() for label in dlg.auto_mode.findChildren(QLabel))
     dlg._accept()
     assert dlg.result_settings()[0].hotkey == "alt+s"
 

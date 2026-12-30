@@ -74,6 +74,9 @@ class Hotkeys:
         self.on.pop(hid, None)
 
 
+from uyomi import app_window  # noqa: E402
+
+
 @pytest.fixture
 def app(monkeypatch):
     QApplication.instance() or QApplication([])
@@ -83,6 +86,8 @@ def app(monkeypatch):
     monkeypatch.setattr(app_reading, "mss_monitor_at",
                         lambda x, y: (1, {"left": 0, "top": 0, "width": 800, "height": 600}))
     monkeypatch.setattr(app_reading, "window_rect_at", lambda x, y: None)
+    monkeypatch.setattr(app_window, "window_at", lambda x, y: None)
+    monkeypatch.setattr(app_window, "front_window", lambda: None)
     a = App.__new__(App)
     a.s, a.bridge, a.overlay, a.hotkeys = Settings(), Bridge(), FakeOverlay(), Hotkeys()
     a.ocr_pool, a.lookup_pool, a.anki_pool, a.links_pool = FakePool(), FakePool(), FakePool(), FakePool()
@@ -275,7 +280,7 @@ def test_the_answer_of_anki_is_for_the_word_asked_about(app):
     shown, asked = two_matches(app), []
     app.adder = SimpleNamespace(
         probe=lambda term, reading, kana=False: AnkiResult("present" if term == "食べ物" else "absent", source="Basic"),
-        add=lambda lookup, block, offset, length, entries, force=False: asked.append(
+        add=lambda lookup, block, offset, length, entries, force=False, kana=False: asked.append(
             (lookup, length, entries[0]["headwords"][0]["term"])) or AnkiResult("added", source="Uyomi", note_ids=[5]))
     late = []
     app.bridge.anki_done.disconnect(app._on_anki_done)

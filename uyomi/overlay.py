@@ -118,7 +118,8 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
     """Card button (card.icon_button), `size` pixels wide: a symbol in round strokes like the う of the icon, in the
     center, drawn at the screen's sharpness (`ratio`: physical pixels per pixel) and in the theme's colors.
     ▶ listen, ＋ add, ↗ open in Anki, ⌄ show the whole card; ✓ already in Anki,
-    two ＋ add once more; and a mark: … being added."""
+    two ＋ add once more; 漢 or あ with a small ＋ add the word in kanji or in kana (✓: already there in kana); and a
+    mark: … being added."""
     px = max(1, round(size * ratio))
     img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)   # no devicePixelRatio: the card draws it on `size` pixels (tag)
@@ -155,6 +156,20 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         p.setPen(front)
         plus(11, 11, 5.4)
+    elif name in ("addkanji", "addkana", "kanadone"):   # the character, and its sign up on the right
+        font = QFont(p.font())
+        font.setFamilies(["Yu Gothic UI", "Hiragino Sans", "Noto Sans CJK JP", "Meiryo"])
+        font.setPixelSize(15)
+        font.setWeight(QFont.Weight.DemiBold)
+        p.setFont(font)
+        p.drawText(QRectF(0, 3.2, 16.5, 17.5), Qt.AlignmentFlag.AlignCenter, "漢" if name == "addkanji" else "あ")
+        sign = FURIGANA_COLOR[theme]
+        p.setPen(QPen(sign, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        if name == "kanadone":
+            p.drawPolyline(QPolygonF([QPointF(14.6, 4.9), QPointF(16.6, 6.9), QPointF(20.6, 2.5)]))
+        else:
+            p.drawLine(QPointF(14.6, 4.6), QPointF(20.8, 4.6))
+            p.drawLine(QPointF(17.7, 1.5), QPointF(17.7, 7.7))
     elif name == "more":  # ⌄
         p.drawPolyline(QPolygonF([QPointF(6.0, 8.5), QPointF(11.0, 13.5), QPointF(16.0, 8.5)]))
     else:                 # ↗: line and tip, centered
@@ -272,6 +287,7 @@ class CardPopup(QWidget):
         self.tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.tip.hide()
         self.again = False         # ✓ shows two ＋: a click on it adds the word anyway
+        self._tip_name = ""
         self._mouse_came = False   # the mouse was seen away from ✓ since this card is there
         self.card_size = QSize()   # of the card itself (the window is larger while the word opens)
         self.motion: Optional[Motion] = None       # the word is opening or closing (card_motion)
@@ -597,15 +613,19 @@ class CardPopup(QWidget):
         """The mouse is there on the card (None: elsewhere). On an image that has something to say (card.TIP: ✓), its
         text shows beside it, and ✓ becomes two ＋. Not when ✓ appeared under the mouse: a word just added must look
         so, and a double click on ＋ must not add it twice."""
-        from .card import TIP
+        from .card import HINT, TIP
         origin = QPointF(self.view.geometry().topLeft())
-        for name, rect in self._named(TIP) if self.html and pos is not None else ():
-            mark = rect.translated(origin)
-            if mark.adjusted(-3, -3, 3, 3).contains(pos):
-                if self.tip.isHidden():
-                    self._show_tip(html_module.unescape(name.partition(":")[2]), mark)
-                self._set_again(self._mouse_came)
-                return
+        near = [(kind, name, rect.translated(origin)) for kind in (TIP, HINT) for name, rect in self._named(kind)
+                if rect.translated(origin).adjusted(-3, -3, 3, 3).contains(pos)] if self.html and pos is not None else []
+        if near:   # buttons side by side: the closest one
+            kind, name, mark = min(near, key=lambda n: abs(n[2].center().x() - pos.x()))
+            if self.tip.isHidden() or self._tip_name != name:
+                self._tip_name = name
+                self._show_tip(html_module.unescape(name.partition(":")[2]), mark)
+            if kind == HINT:   # あ, 漢: nothing changes on them
+                self._mouse_came = True
+            self._set_again(kind == TIP and self._mouse_came)
+            return
         self.tip.hide()
         self._mouse_came = True
         self._set_again(False)

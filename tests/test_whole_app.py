@@ -13,10 +13,10 @@ from PIL import Image
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtWidgets import QApplication, QDialogButtonBox
 
-from uyomi import anki, app_dialogs, app_mouse, app_reading, app_tray, native, overlay, source
+from uyomi import anki, app_dialogs, app_mouse, app_reading, app_tray, app_window, native, overlay, source
 from uyomi import app as app_main
 from uyomi.app import App
-from uyomi.app_base import HK_ANKI, HK_CLOSE, HK_LONGER, HK_READ, HK_REGION, HK_SHORTER
+from uyomi.app_base import HK_ANKI, HK_AUTO, HK_CLOSE, HK_LONGER, HK_READ, HK_REGION, HK_SHORTER
 from uyomi.capture import Capture
 from uyomi.config import Settings
 from uyomi.engines import RawLine, RawWord
@@ -24,6 +24,7 @@ from uyomi.model import Box
 
 TEXT = "小学校で勉強した。"
 WORDS = {"小学校": "しょうがっこう", "小": "しょう", "勉強": "べんきょう"}
+GAME, BROWSER = 11, 22                         # numbers of windows
 MONITOR = {"left": 0, "top": 0, "width": 800, "height": 600}
 
 
@@ -88,7 +89,8 @@ class Collection:
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
-    world = SimpleNamespace(mouse=(700, 500), screen=Image.new("RGB", (800, 600), "white"), read=[], told=[])
+    world = SimpleNamespace(mouse=(700, 500), screen=Image.new("RGB", (800, 600), "white"), read=[], told=[],
+                            front=None, frames={})       # window in front; {number: frame} of those open
     collection = Collection()
 
     def capture(region):
@@ -105,7 +107,11 @@ def app(tmp_path, monkeypatch):
         monkeypatch.setattr(part, "cursor_pos", lambda: world.mouse)
     monkeypatch.setattr(app_mouse, "key_down", lambda vk: False)
     monkeypatch.setattr(app_reading, "mss_monitor_at", lambda x, y: (1, MONITOR))
-    monkeypatch.setattr(app_reading, "window_rect_at", lambda x, y: None)
+    monkeypatch.setattr(app_reading, "window_rect_at", lambda x, y: world.frames.get(GAME))
+    monkeypatch.setattr(app_window, "window_at", lambda x, y: GAME if GAME in world.frames else None)
+    monkeypatch.setattr(app_window, "front_window", lambda: world.front)
+    monkeypatch.setattr(app_window, "same_window", lambda a, b: a == b)
+    monkeypatch.setattr(app_window, "window_frame", world.frames.get)
     monkeypatch.setattr(app_reading, "capture_screen", capture)
     monkeypatch.setattr(app_reading, "open_engine", lambda wanted: (Engine(), None))
     monkeypatch.setattr(app_dialogs, "autostart_enabled", lambda: False)
@@ -128,7 +134,7 @@ def app(tmp_path, monkeypatch):
     a.close_overlay()
     a.shutdown()
     a.qapp.focusChanged.disconnect(a._on_focus_changed)
-    for timer in (a.poll, a.watch, a.click_reread, a.known_timer, a.links_timer):
+    for timer in (a.poll, a.watch, a.click_reread, a.window_watch, a.known_timer, a.links_timer):
         timer.stop()
     for pool in (a.ocr_pool, a.lookup_pool, a.anki_pool, a.audio_pool, a.links_pool):
         pool.shutdown(wait=True)                         # none goes on with the real Anki once the test is over
@@ -178,6 +184,135 @@ def test_the_overlay_goes_away_with_the_text(app):
     assert wait(lambda: not app.active) and not app.overlay.isVisible()
     app.hotkeys.press(HK_READ)
     assert wait(lambda: app.active)
+
+
+def reads(app):
+    """Counts the texts recognized from now on."""
+    count = []
+    app.bridge.ocr_done.connect(lambda *_: count.append(1))
+    return count
+
+
+def test_automatic_mode_reads_again_when_the_screen_changes(app):
+    app.s.auto_mode, app.s.auto_delay_ms = True, 300
+    done = reads(app)
+    app.hotkeys.press(HK_READ)
+    assert wait(lambda: app.active and app.detector is not None)
+    start = time.monotonic()
+    app.world.screen = Image.new("RGB", (800, 600), "black")
+    assert wait(lambda: len(done) == 2 and app.active)
+    assert time.monotonic() - start >= 0.3
+    assert not wait(lambda: len(done) > 2, 1.5)              # nothing moves any more: no loop
+    app.s.auto_hotkey = "ctrl+alt+m"
+    app._register_hotkeys()
+    app.hotkeys.press(HK_AUTO)                               # off: the next change closes, as without the mode
+    app.world.screen = Image.new("RGB", (800, 600), "white")
+    assert wait(lambda: not app.active) and not wait(lambda: len(done) > 2, 1.0)
+
+
+def test_automatic_mode_reads_again_after_a_click_and_escape_stops_it(app):
+    app.s.auto_mode, app.s.auto_on_change, app.s.auto_delay_ms = True, False, 200
+    done = reads(app)
+    app.hotkeys.press(HK_READ)
+    assert wait(lambda: app.active)
+    app._close_by_click()
+    assert not app.active and wait(lambda: len(done) == 2 and app.active)
+    app.hotkeys.press(HK_CLOSE)
+    assert not app.active and not wait(lambda: len(done) > 2, 1.0)
+
+
+def test_automatic_mode_on_changes_only_waits_for_a_slow_game_after_the_click(app):
+    app.s.auto_mode, app.s.auto_on_click, app.s.auto_delay_ms = True, False, 0
+    done = reads(app)
+    app.hotkeys.press(HK_READ)
+    assert wait(lambda: app.active and app.detector is not None)
+    app._close_by_click()
+    assert not wait(lambda: len(done) > 1, 0.6)              # the click has not changed anything yet
+    app.world.screen = Image.new("RGB", (800, 600), "black")
+    assert wait(lambda: len(done) == 2 and app.active)
+
+
+def play(app, **settings):
+    """A game read in automatic mode, in its window."""
+    for name, value in dict(auto_mode=True, auto_delay_ms=0, **settings).items():
+        setattr(app.s, name, value)
+    app.world.frames.update({GAME: (0, 0, 700, 500), BROWSER: (0, 0, 800, 600)})
+    app.world.front = GAME if app.world.front is None else app.world.front
+    done = reads(app)
+    app.hotkeys.press(HK_READ)
+    assert wait(lambda: app.active and not app.busy)
+    return done
+
+
+@pytest.mark.parametrize("settings", [{}, {"auto_on_change": False}, {"auto_on_click": False},
+                                      {"auto_on_change": False, "text_change": "nothing"}])
+def test_automatic_mode_pauses_in_another_window_and_goes_on_when_back(app, settings):
+    done = play(app, **settings)
+    app.world.front, app.world.screen = BROWSER, Image.new("RGB", (800, 600), "black")    # Alt+Tab
+    assert wait(lambda: not app.active and app.linked.away)
+    app.world.screen = Image.new("RGB", (800, 600), "white")                              # another page there
+    assert not wait(lambda: len(done) > 1, 1.0)
+    app.world.front = None                                   # over the taskbar: not back yet
+    assert not wait(lambda: len(done) > 1, 0.5)
+    app.world.front = GAME
+    assert wait(lambda: len(done) == 2 and app.active)
+    assert not wait(lambda: len(done) > 2, 1.0)              # read once, not in a loop
+    app.world.front = BROWSER
+    assert wait(lambda: not app.active)                      # and again
+
+
+def test_escape_ends_it_even_if_the_window_comes_back(app):
+    done = play(app)
+    app.hotkeys.press(HK_CLOSE)
+    app.world.front = BROWSER
+    wait(lambda: False, 0.5)
+    app.world.front = GAME
+    assert not wait(lambda: len(done) > 1, 1.0) and app.linked is None
+
+
+def test_turned_off_while_away_it_does_not_start_again(app):
+    done = play(app)
+    app.world.front = BROWSER
+    assert wait(lambda: not app.active)
+    app.set_auto_mode(False)
+    app.world.front = GAME
+    assert not wait(lambda: len(done) > 1, 1.0)
+
+
+def test_the_area_follows_the_window_and_a_closed_window_is_forgotten(app):
+    done = play(app)
+    app.world.frames[GAME] = (60, 40, 600, 400)
+    assert wait(lambda: len(done) == 2 and app.active)
+    assert app.cap_rect == (60, 40, 600, 400)
+    app.world.front = BROWSER
+    assert wait(lambda: not app.active)
+    del app.world.frames[GAME]
+    assert wait(lambda: app.linked is None) and not app.window_watch.isActive()
+
+
+def test_a_fixed_area_moves_with_its_window(app):
+    app.s.capture_mode, app.s.region = "region", [100, 300, 400, 100]
+    done = play(app)
+    app.world.frames[GAME] = (50, 20, 700, 500)
+    assert wait(lambda: len(done) == 2 and app.active)
+    assert app.cap_rect == (150, 320, 400, 100) and app.s.region == [100, 300, 400, 100]
+
+
+def test_a_window_read_without_being_in_front_is_followed_all_the_same(app):
+    """A video on the second screen, read while the notes keep the keyboard."""
+    app.world.front = BROWSER
+    done = play(app)
+    assert not wait(lambda: not app.active, 1.0)             # not paused by the window already in front
+    app.world.front = GAME
+    wait(lambda: False, 0.5)
+    app.world.front = BROWSER                                # left for good this time
+    assert wait(lambda: not app.active) and len(done) == 1
+
+
+def test_the_option_unchecked_reads_whatever_is_in_front(app):
+    done = play(app, auto_window=False)
+    app.world.front, app.world.screen = BROWSER, Image.new("RGB", (800, 600), "black")
+    assert wait(lambda: len(done) == 2 and app.active)
 
 
 def test_the_area_drawn_is_read_at_once(app):

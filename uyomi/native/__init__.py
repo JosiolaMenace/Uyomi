@@ -45,6 +45,10 @@ API = {
     "mask_menu_key": "input",         # releasing Alt must not open the menu bar of the app below
     "cursor_pos": "input",            # mouse position in physical pixels
     "window_rect_at": "input",        # frame of the app window under a point, or None
+    "window_at": "input",             # number of the app window under a point, or None
+    "front_window": "input",          # number of the window in front; None if unknown, or one of ours or the taskbar
+    "same_window": "input",           # are these two numbers one window (or one and its dialog box)?
+    "window_frame": "input",          # frame of the window with this number, None once closed
     "exclude_from_capture": "input",  # hide one of our windows from screenshots (our own capture included)
     "allow_foreground": "input",      # let another app (Anki) come to the front after a click on the card
     "bring_to_front": "input",        # a window opened on purpose (settings…): Uyomi takes the keyboard

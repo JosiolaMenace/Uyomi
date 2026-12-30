@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Anki: a word usually written in kana has two buttons on the card. **漢** adds it as before; **あ** adds a card with
+  the word in kana, in the sentence too, its kanji being on the back only. A word can have both cards.
+- **Automatic mode**, for games and visual novels, replaces the two options that made Uyomi read again by itself. It
+  reads again when what is on the screen changes, when a click closes the overlay, or both, after a wait chosen with a
+  slider (0 to 10 seconds, by tenths). It pauses while you are in another window (Alt+Tab) and reads again when you
+  come back; an option turns this off. It is turned on and off from the menu of the う icon, or with a shortcut of your
+  own (none at first). The choices made in 1.4 are kept.
+
 ## 1.4.0 (2026-12-29)
 
 - Anki: a word added again (✓, or Alt+A twice) no longer makes a second card in the chosen deck. If that deck already

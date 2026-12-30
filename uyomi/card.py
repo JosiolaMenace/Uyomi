@@ -238,6 +238,7 @@ def first_example(senses: list[Sense]) -> Optional[Example]:
 
 
 ADD_LINK = "anki:add"
+KANA_LINK = "anki:kana"   # word usually in kana: add a card with the word in kana
 OPEN_LINK = "anki:open"
 KANJI_LINK = "kanji:toggle"
 EXPAND_LINK = "card:full"   # compact card: show the whole card
@@ -248,7 +249,8 @@ AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapaneseP
 # frame. A font symbol (▶ ＋ ↗) does not fall in the middle of its frame, nor at the same place on Windows and
 # on a Mac (different fonts).
 ICON_SCHEME = "icon:"
-ICON_NAMES = ("play", "add", "open", "more", "done", "again", "busy")   # ▶ ＋ ↗ ⌄ ✓ are buttons; … only a mark;
+ICON_NAMES = ("play", "add", "open", "more", "done", "again", "busy", "addkanji", "addkana", "kanadone")   # ▶ ＋ ↗ ⌄ ✓ are buttons; … only a mark;
+# "addkanji" and "addkana", 漢 and あ with a small ＋ ("kanadone": a small ✓), for a word usually written in kana;
 # "again", two ＋ one behind the other, takes the place of ✓ while the mouse is on it (overlay.CardPopup.point_at)
 BAR = "bar"    # "bar7": how common the word is, seven marks out of ten filled (bar_image)
 BAR_PX = (88, 8)
@@ -332,16 +334,36 @@ AGAIN_LINK = "anki:again"   # ✓: add the word once more
 TIP = "tip:"   # `alt` of an image, "tip:1:text": the card's window shows it while the mouse is on the image
 
 
-def anki_button(status: Optional[str], forceable: bool = False, message: str = "") -> str:
+HINT = "hint:"   # the same, on a button that stays as it is
+
+
+def kana_button(reading: str, done: bool = False) -> str:
+    """あ left of ＋ / ✓, for a word usually written in kana: add a card with the word in kana. `done`: Anki has one."""
+    text = tr("in Anki in kana") if done else tr("add in kana · {word}").format(word=reading)
+    return icon_button(KANA_LINK, "kanadone" if done else "addkana", f"{HINT}1:{html.escape(text, quote=True)}")
+
+
+def anki_button(status: Optional[str], forceable: bool = False, message: str = "", kanji: str = "") -> str:
     """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki). The mouse on ✓ shows
-    where (`message`, the deck) and turns it into two ＋: a click adds the word anyway."""
+    where (`message`, the deck) and turns it into two ＋: a click adds the word anyway. `kanji`: the word, when あ is there too: 漢 instead of ＋."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
         known = status == "present" and message
         where = tr("in Anki · {deck}").format(deck=message) if known else tr("in Anki")
         return icon_button(AGAIN_LINK, "done", f"{TIP}1:{html.escape(where)}")
     if status == "adding":
         return icon_image("busy", "…")
+    if kanji:
+        text = tr("add in kanji · {word}").format(word=kanji)
+        return icon_button(ADD_LINK, "addkanji", f"{HINT}1:{html.escape(text, quote=True)}")
     return icon_button(ADD_LINK, "add", "＋")
+
+
+def anki_buttons(term: str, reading: str, senses: list[Sense], status: Optional[str], forceable: bool, message: str,
+                 kana: Optional[bool]) -> list[str]:
+    """＋ or ✓; for a word usually written in kana, あ and 漢 (`kana`: see card_html)."""
+    if kana is None or not (reading and reading != term and senses and senses[0].usually_kana):
+        return [anki_button(status, forceable, message)]
+    return [kana_button(reading, kana), anki_button(status, forceable, message, term)]
 
 
 def anki_line(status: Optional[str], message: str = "") -> str:
@@ -360,14 +382,15 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
               kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None,
               dictionaries: tuple[str, str] = ("", ""), audio_link: bool = False,
               max_senses: int = MAX_SENSES, frequency_details: bool = False, compact: bool = False,
-              readings: Optional[dict[str, dict]] = None) -> str:
+              readings: Optional[dict[str, dict]] = None, anki_kana: Optional[bool] = None) -> str:
     """`kanji_links`: the word's kanji are clickable (KANJI_LINK link); `kanji`: KANJIDIC entries
     per character, to show the readings section under the header (None: section folded);
     `dictionaries`: (main, backup) chosen in the settings (see split_dictionaries);
     `audio_link`: ▶ button (AUDIO_LINK) next to ＋ / ✓, to listen to the word; `frequency_details`: the JLPT
     level, newspaper tag and frequency rank themselves (advanced setting), under the word;
     `compact`: one line (setting, see compact_html); `readings`: KANJIDIC entries already known, to place the reading
-    above each kanji (otherwise above the whole run of kanji)."""
+    above each kanji (otherwise above the whole run of kanji); `anki_kana`: whether Anki has the word in kana, for the
+    second button of a word usually written so (None: no such button)."""
     if not entries:
         return ""
     e = entries[0]
@@ -383,7 +406,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     second_label = (dictionary_language(second_names[0]) if second_names else "").upper() or "·"
 
     if compact:
-        return compact_html(term, reading, main, anki_status, anki_message, anki_button_shown, anki_forceable)
+        return compact_html(term, reading, main, anki_status, anki_message, anki_button_shown, anki_forceable, anki_kana)
     parts = [f"<style>{CSS}{KANJI_CSS}</style>" + (OPENED if kanji else "")]
 
     # 1. word, and its reading above it
@@ -402,7 +425,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     side = [audio_button()] if audio_link else []
     if anki_button_shown:
         side += [open_button()] if anki_open_shown else []
-        side.append(anki_button(anki_status, anki_forceable, anki_message))
+        side += anki_buttons(term, reading, main, anki_status, anki_forceable, anki_message, anki_kana)
     right = f"<td><nobr>{'&nbsp;'.join(side)}</nobr></td>" if side else "<td></td>"
     room = FURIGANA_ROOM if FURIGANA in head else 3   # above the word only: the buttons stay at the top
     # "padding" of the buttons: as far from the top as from the right, at every text size ("padding-top" is scaled)
@@ -483,7 +506,7 @@ def short_gloss(sense: Sense) -> str:
 
 
 def compact_html(term: str, reading: str, senses: list[Sense], anki_status: Optional[str], anki_message: str,
-                 anki_button_shown: bool, anki_forceable: bool) -> str:
+                 anki_button_shown: bool, anki_forceable: bool, anki_kana: Optional[bool] = None) -> str:
     """The word, its reading and its two main meanings, one translation each, on one line. A click on the word or on
     ⌄ shows the whole card."""
     shown = list(dict.fromkeys(g for g in map(short_gloss, senses) if g))[:2]
@@ -491,7 +514,7 @@ def compact_html(term: str, reading: str, senses: list[Sense], anki_status: Opti
     kana = f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>" if reading and reading != term else ""
     side = [icon_button(EXPAND_LINK, "more", "⌄")]
     if anki_button_shown:
-        side.append(anki_button(anki_status, anki_forceable, anki_message))
+        side += anki_buttons(term, reading, senses, anki_status, anki_forceable, anki_message, anki_kana)
     line = anki_line(anki_status, anki_message)
     return (f"{COMPACT}<style>{CSS}</style><table cellspacing='0' cellpadding='0'><tr>"
             f"<td valign='middle'><a href='{EXPAND_LINK}' style='text-decoration:none; color:#FFF4E6;'>"

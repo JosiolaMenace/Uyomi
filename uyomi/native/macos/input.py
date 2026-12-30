@@ -119,21 +119,70 @@ def cursor_pos() -> tuple[int, int]:
 Rect = tuple[int, int, int, int]  # (left, top, width, height) in physical pixels
 
 
-def window_rect_at(x: int, y: int) -> Optional[Rect]:
-    """Frame of the app window under the point, or None (desktop, menu bar, Dock, a window of Uyomi)."""
-    px, py, scale = to_points(x, y)
+def _bounds(info) -> tuple[float, float, float, float]:
+    b = info.get(Quartz.kCGWindowBounds) or {}
+    return b.get("X", 0), b.get("Y", 0), b.get("Width", 0), b.get("Height", 0)
+
+
+def _windows_on_screen() -> list:
+    """Descriptions of the windows shown, front to back."""
     options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
-    for info in Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []:   # front to back
-        b = info.get(Quartz.kCGWindowBounds) or {}
-        l, t, w, h = b.get("X", 0), b.get("Y", 0), b.get("Width", 0), b.get("Height", 0)
+    return Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []
+
+
+def _window_info_at(x: int, y: int):
+    px, py, _scale = to_points(x, y)
+    for info in _windows_on_screen():
+        l, t, w, h = _bounds(info)
         if not (l <= px < l + w and t <= py < t + h) or info.get(Quartz.kCGWindowAlpha, 1) == 0:
             continue
         if info.get(Quartz.kCGWindowOwnerPID) == os.getpid():
             continue                                   # our overlay or card
         if info.get(Quartz.kCGWindowLayer, 0) != 0:
             return None                                # menu bar, Dock, a floating panel…
-        return round(x - (px - l) * scale), round(y - (py - t) * scale), round(w * scale), round(h * scale)
+        return info
     return None
+
+
+def _frame(info, x: int, y: int) -> Rect:
+    """Its frame in the pixels of the screen where the point x, y is."""
+    px, py, scale = to_points(x, y)
+    l, t, w, h = _bounds(info)
+    return round(x - (px - l) * scale), round(y - (py - t) * scale), round(w * scale), round(h * scale)
+
+
+def window_rect_at(x: int, y: int) -> Optional[Rect]:
+    """Frame of the app window under the point, or None (desktop, menu bar, Dock, a window of Uyomi)."""
+    info = _window_info_at(x, y)
+    return None if info is None else _frame(info, x, y)
+
+
+def window_at(x: int, y: int) -> Optional[int]:
+    """Number of the app window under the point, or None (see window_rect_at)."""
+    info = _window_info_at(x, y)
+    return None if info is None else info.get(Quartz.kCGWindowNumber)
+
+
+def front_window() -> Optional[int]:
+    """Number of the app window in front of the others, those of Uyomi left out; None if there is none."""
+    for info in _windows_on_screen():
+        if (info.get(Quartz.kCGWindowLayer, 0) == 0 and info.get(Quartz.kCGWindowAlpha, 1) != 0
+                and info.get(Quartz.kCGWindowOwnerPID) != os.getpid()):
+            return info.get(Quartz.kCGWindowNumber)
+    return None
+
+
+def same_window(a: int, b: int) -> bool:
+    return a == b
+
+
+def window_frame(number: int) -> Optional[Rect]:
+    """Frame of this window, even hidden or on another desktop; None once it is closed."""
+    found = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionIncludingWindow, number)
+    if not found:
+        return None
+    l, t, w, h = _bounds(found[0])
+    return _frame(found[0], *to_physical(l + w / 2, t + h / 2))   # its screen: the one of its center
 
 
 def exclude_from_capture(hwnd: int, on: bool = True) -> bool:

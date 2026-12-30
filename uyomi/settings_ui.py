@@ -10,13 +10,13 @@ from typing import Optional
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
                                QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QScrollArea, QSlider, QTabWidget, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
-from .config import (AROUND_SIZES, AUTO_DICT, CAPTURE_MODES, CARD_OPACITIES, CARD_SCALES, CARD_SENSES, CARD_THEMES,
-                     CARD_WIDTHS, CURSOR_RETURNS, CLICK_REREADS, DICTIONARY_SOURCES, HOVER_DELAYS, LOOKUP_KEYS,
+from .config import (AROUND_SIZES, AUTO_DELAY_MAX, AUTO_DICT, CAPTURE_MODES, CARD_OPACITIES, CARD_SCALES, CARD_SENSES, CARD_THEMES,
+                     CARD_WIDTHS, CURSOR_RETURNS, DICTIONARY_SOURCES, HOVER_DELAYS, LOOKUP_KEYS,
                      NO_DICT, SELECT_KEYS, SHORTER_KEY, TEXT_CHANGES, Settings, decks_query, follow_lookup_key,
                      query_decks, typing_key)
 from . import HOME_PAGE
@@ -116,7 +116,7 @@ class SettingsDialog(QDialog):
               "anki_format", "anki_deck", "anki_check_duplicates", "anki_known_query", "kanji_always", "anki_audio",
               "main_dictionary", "backup_dictionary", "lookup_key", "select_key", "capture_mode", "around_size",
               "hover_delay_ms", "mouse_layer", "cursor_return", "close_on_click", "scroll_closes", "text_change",
-              "click_reread_s",
+              "auto_mode", "auto_on_change", "auto_on_click", "auto_delay_ms", "auto_window", "auto_hotkey",
               "layer_click_passes", "layer_wheel_passes",
               "language", "startup_notice", "card_scale", "card_theme", "card_width", "card_opacity", "card_senses",
               "dictionary_source", "card_audio", "frequency_details", "card_compact")
@@ -250,6 +250,9 @@ class SettingsDialog(QDialog):
         if settings.mouse_layer != s.mouse_layer:
             s.mouse_layer = settings.mouse_layer
             self.mouse_layer.setChecked(s.mouse_layer)
+        if settings.auto_mode != s.auto_mode:   # (turned on without anything to make it read: both are checked)
+            s.auto_mode = settings.auto_mode
+            self.auto_mode.setChecked(s.auto_mode)
         if settings.region != s.region:
             s.region = copy.copy(settings.region)
             self.region_label.setText(region_text(s.region))
@@ -286,18 +289,7 @@ class SettingsDialog(QDialog):
         for k, label in TEXT_CHANGES.items():
             self.text_change.addItem(tr(label), k)
         self.text_change.setCurrentIndex(list(TEXT_CHANGES).index(settings.text_change))
-        self.text_change.setToolTip(tr("“Read again”: at each new line of dialogue (once the text is still), the "
-                                       "same area is read again, without {read}.").format(
-            read=key_label(settings.hotkey)))
-
-        self.click_reread = QComboBox()
-        for sec in CLICK_REREADS:
-            self.click_reread.addItem(tr("Nothing") if not sec else tr("Read again after {n} s").format(n=sec), sec)
-        self.click_reread.setCurrentIndex(max(self.click_reread.findData(settings.click_reread_s), 0))
-        self.click_reread.setToolTip(tr("For visual novels: the click that closes the overlay also shows the next "
-                                        "line of the game; a moment later, the same area is read again, without "
-                                        "{read}. Nothing is shown if no text is found.").format(
-            read=key_label(settings.hotkey)))
+        self.text_change.setToolTip(tr("When the automatic mode does not read it again."))
 
         area = QFormLayout()
         area.addRow(tr("Area read by {key}:").format(key=key_label(settings.hotkey)), self.mode)
@@ -308,11 +300,71 @@ class SettingsDialog(QDialog):
         look.addRow(tr("Key to hold to look up:"), self.lookup)
         look.addRow(tr("Wait before the card appears:"), self.hover_delay)
         look.addRow(tr("Key to hold to copy text:"), self.select)
-        games = QFormLayout()
-        games.addRow(tr("When the text changes on screen:"), self.text_change)
-        games.addRow(tr("After a click closes the overlay:"), self.click_reread)
+        area.addRow(tr("When the text changes on screen:"), self.text_change)
         return self._page(self._group(tr("What is read"), area), self._group(tr("Look up and copy"), look),
-                          self._group(tr("Games and visual novels"), games))
+                          self._auto_group(settings))
+
+    def _auto_group(self, settings: Settings) -> QGroupBox:
+        """Automatic mode, checked or unchecked in its frame's title: what makes Uyomi read again, and after how long."""
+        self.auto_mode = QGroupBox(tr("Automatic mode (games, visual novels)"))
+        self.auto_mode.setCheckable(True)
+        self.auto_mode.setChecked(settings.auto_mode)
+        self.auto_change = QCheckBox(tr("When what is on the screen changes"))
+        self.auto_change.setToolTip(tr("A new line of dialogue, a page turned… If you close the overlay with a click, "
+                                       "Uyomi reads again only if the click changed the text."))
+        self.auto_change.setChecked(settings.auto_on_change)
+        self.auto_click = QCheckBox(tr("When a click closes the overlay"))
+        self.auto_click.setToolTip(tr("The click that closes the overlay also shows the next line of the game. Nothing "
+                                      "is shown if no text is found."))
+        self.auto_click.setChecked(settings.auto_on_click)
+        self.auto_window = QCheckBox(tr("Only in the window read (paused while you are in another one)"))
+        self.auto_window.setToolTip(tr("Alt+Tab or a click in another window: nothing is read there. Back on the "
+                                       "window, Uyomi reads it again. Unchecked: useful to follow a video on one "
+                                       "screen while you work on the other."))
+        self.auto_window.setChecked(settings.auto_window)
+        self.auto_delay = QSlider(Qt.Orientation.Horizontal)   # tenths of a second
+        self.auto_delay.setRange(0, AUTO_DELAY_MAX // 100)
+        self.auto_delay.setPageStep(5)
+        self.auto_seconds = QDoubleSpinBox()                   # the same value, to type it or change it by one tenth
+        self.auto_seconds.setRange(0, AUTO_DELAY_MAX / 1000)
+        self.auto_seconds.setDecimals(1)
+        self.auto_seconds.setSingleStep(0.1)
+        self.auto_seconds.setSuffix(" s")
+        self.auto_delay.valueChanged.connect(lambda v: self.auto_seconds.setValue(v / 10))
+        self.auto_seconds.valueChanged.connect(lambda v: self.auto_delay.setValue(round(v * 10)))
+        self.auto_delay.setValue(round(settings.auto_delay_ms / 100))
+        wait = QWidget()
+        box = QHBoxLayout(wait)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(self.auto_delay, 1)
+        box.addWidget(self.auto_seconds)
+        wait.setToolTip(tr("Longer if the game shows its text slowly. A text still being written is always waited for "
+                           "after a change."))
+        form = QFormLayout(self.auto_mode)
+        form.addRow(Hint(tr("Read once with {read}: Uyomi then reads the same area again by itself. {close} stops it "
+                            "until your next read.").format(read=key_label(settings.hotkey),
+                                                            close=key_label(settings.close_key))))
+        form.addRow(self.auto_change)
+        form.addRow(self.auto_click)
+        form.addRow(tr("Wait before reading again:"), wait)
+        form.addRow(self.auto_window)
+        form.addRow(Hint(tr("Also in the menu of the う icon. A shortcut can turn it on and off: Keys and mouse tab.")))
+        self.auto_mode.toggled.connect(self._on_auto_toggled)
+        for box in (self.auto_change, self.auto_click):
+            box.toggled.connect(self._on_auto_trigger)
+        return self.auto_mode
+
+    def _on_auto_toggled(self, on: bool) -> None:
+        if on and not (self.auto_change.isChecked() or self.auto_click.isChecked()):
+            self.auto_change.setChecked(True)
+            self.auto_click.setChecked(True)
+        self._sync_enabled()
+
+    def _on_auto_trigger(self, _on: bool) -> None:
+        """Nothing left to make it read again: the mode is off, and looks so."""
+        if not (self.auto_change.isChecked() or self.auto_click.isChecked()):
+            self.auto_mode.setChecked(False)
+        self._sync_enabled()
 
     def _controls_tab(self, settings: Settings) -> QWidget:
         """Keys and mouse: the shortcuts, then the click and the wheel on the overlay, then the mouse on the overlay
@@ -652,12 +704,15 @@ class SettingsDialog(QDialog):
         K = SHORTER_KEY.upper()
         self.read_key = self._key_edit(settings.hotkey)
         self.region_key = self._key_edit(settings.region_hotkey)
+        self.auto_key = self._key_edit(settings.auto_hotkey)
+        self.auto_key.setToolTip(tr("Optional: leave it empty if you do not need it."))
         self.anki_key = self._key_edit(settings.anki_hotkey)
         self.shorter_key = self._key_edit(settings.shorter_hotkey)
         self.longer_key = self._key_edit(settings.longer_hotkey)
         screen = QFormLayout()
         screen.addRow(tr("Read the screen:"), self.read_key)
         screen.addRow(tr("Choose the fixed area:"), self.region_key)
+        screen.addRow(tr("Automatic mode on / off:"), self.auto_key)
         screen.addRow(Hint(tr("To change a shortcut: click in its field, then press the keys you want. The "
                                "cross empties a field.")))
         form = QFormLayout()
@@ -867,6 +922,7 @@ class SettingsDialog(QDialog):
         with it (Mac: its wheel option then decides)."""
         self.around.setEnabled(self.mode.currentData() == "around")
         self.hover_delay.setEnabled(self.lookup.currentData() == "none")
+        self.text_change.setEnabled(not (self.auto_mode.isChecked() and self.auto_change.isChecked()))
         layer = self.mouse_layer.isChecked()
         self.cursor_return.setEnabled(layer)
         self.layer_click.setEnabled(layer and self.close_click.isChecked())
@@ -899,16 +955,17 @@ class SettingsDialog(QDialog):
         """Settings of the window into result_settings(); False (with a message) if a shortcut is invalid."""
         spec = self._spec
         read, region, anki = spec(self.read_key), spec(self.region_key), spec(self.anki_key)
-        # shorten / lengthen may stay empty (disabled); the others are required
+        # shorten / lengthen and the automatic mode may stay empty (disabled); the others are required
+        auto = "" if self.auto_key.keySequence().isEmpty() else spec(self.auto_key)
         shorter = "" if self.shorter_key.keySequence().isEmpty() else spec(self.shorter_key)
         longer = "" if self.longer_key.keySequence().isEmpty() else spec(self.longer_key)
         if (not all((read, region, anki)) or shorter is None or longer is None
-                or typing_key(read) or typing_key(region)):
+                or auto is None or typing_key(read) or typing_key(region) or (auto and typing_key(auto))):
             QMessageBox.warning(self, tr("Invalid shortcut"),
                                 tr("Choose a simple combination, for example {a} or {b}.").format(
                                     a=key_label("alt+s"), b=key_label("ctrl+alt+f1")))
             return False
-        used = [read, region, anki, self._s.close_key] + [k for k in (shorter, longer) if k]
+        used = [read, region, anki, self._s.close_key] + [k for k in (shorter, longer, auto) if k]
         if len(set(used)) < len(used):
             QMessageBox.warning(self, tr("Identical shortcuts"), tr("Each shortcut must be different."))
             return False
@@ -941,7 +998,12 @@ class SettingsDialog(QDialog):
         s.layer_wheel_passes = self.layer_wheel.isChecked()
         s.scroll_closes = self.scroll_close.isChecked()
         s.text_change = self.text_change.currentData()
-        s.click_reread_s = int(self.click_reread.currentData())
+        s.auto_mode = self.auto_mode.isChecked()
+        s.auto_on_change = self.auto_change.isChecked()
+        s.auto_on_click = self.auto_click.isChecked()
+        s.auto_delay_ms = self.auto_delay.value() * 100
+        s.auto_window = self.auto_window.isChecked()
+        s.auto_hotkey = auto
         s.language = self.language.currentData() or AUTO_LANGUAGE
         s.startup_notice = self.startup_notice.isChecked()
         s.card_scale = self.card_scale.value()

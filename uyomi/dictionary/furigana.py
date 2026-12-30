@@ -36,6 +36,27 @@ def segments(term: str, reading: str) -> list[tuple[str, str]]:
     return out
 
 
+# (end of the word, end of its reading) whose kanji is read otherwise once conjugated: 来る くる, but 来ない こない
+IRREGULAR = (("来る", "くる"), ("為る", "する"), ("い", "いい"))
+
+
+def in_kana(text: str, term: str, reading: str) -> str:
+    """`text`, the word as it was read on screen (出来ませんでした), in kana (できませんでした), from its dictionary form
+    and reading (出来る, できる). Unchanged when the reading of its kanji is not sure."""
+    if text == term:
+        return reading
+    if any(term.endswith(end) and reading.endswith(kana) for end, kana in IRREGULAR):
+        return text
+    out, at = "", 0
+    for piece, kana in segments(term, reading):
+        if not text.startswith(piece, at):
+            break
+        out += kana or piece
+        at += len(piece)
+    rest = text[at:]
+    return out + rest if out and all(_is_kana(c) for c in rest) else text
+
+
 def furigana_html(term: str, reading: str, plain: bool = False) -> str:
     """HTML <ruby> ({furigana} marker) or, with `plain`, Anki's format "食[た]べる" ({furigana-plain})."""
     parts = []

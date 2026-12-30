@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import QObject, Signal
 
 log = logging.getLogger("uyomi")
-HK_READ, HK_CLOSE, HK_REGION, HK_ANKI, HK_SHORTER, HK_LONGER = 1, 2, 3, 4, 5, 6
+HK_READ, HK_CLOSE, HK_REGION, HK_ANKI, HK_SHORTER, HK_LONGER, HK_AUTO = 1, 2, 3, 4, 5, 6, 7
 
 
 class Pool(ThreadPoolExecutor):
@@ -32,6 +32,7 @@ class Bridge(QObject):
     ocr_failed = Signal(str, int)            # error, number of the read
     lookup_done = Signal(int, object, object)
     screen_checked = Signal(object, bool)
+    closed_checked = Signal(object, object, bool)   # automatic mode, overlay closed: area, detector, has it changed?
     anki_done = Signal(object, object, object)   # card, result, (word, reading) it is about
     anki_opened = Signal(object, int, str)   # card, cards shown in Anki, error
     kanji_done = Signal(object, object, int)   # card, KANJIDIC entries {kanji: entry or None}, dictionary source

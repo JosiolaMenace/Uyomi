@@ -29,9 +29,9 @@ def test_old_settings_are_carried_over(tmp_path):
     path.write_text(json.dumps({"text_change": "?", "around_size": "?", "hover_delay_ms": -5}), encoding="utf-8")
     s = Settings.load(path)
     assert (s.text_change, s.around_size, s.hover_delay_ms) == ("close", "medium", 200)   # default: 200 ms
-    Settings(text_change="reread", around_size="small", hover_delay_ms=0).save(path)
+    Settings(text_change="nothing", around_size="small", hover_delay_ms=0).save(path)
     s = Settings.load(path)
-    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("reread", "small", 0)
+    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("nothing", "small", 0)
 
 
 def test_settings_window_saves_the_new_options():
@@ -46,10 +46,10 @@ def test_settings_window_saves_the_new_options():
     assert dlg.hover_delay.isEnabled() and dlg.around.isEnabled()
     dlg.hover_delay.setCurrentIndex(dlg.hover_delay.findData(300))
     dlg.around.setCurrentIndex(dlg.around.findData("large"))
-    dlg.text_change.setCurrentIndex(dlg.text_change.findData("reread"))
+    dlg.text_change.setCurrentIndex(dlg.text_change.findData("nothing"))
     dlg._accept()
     s, _ = dlg.result_settings()
-    assert (s.capture_mode, s.around_size, s.hover_delay_ms, s.text_change) == ("around", "large", 300, "reread")
+    assert (s.capture_mode, s.around_size, s.hover_delay_ms, s.text_change) == ("around", "large", 300, "nothing")
 
 
 def _box(text_len=6, cursor=False):
@@ -96,7 +96,8 @@ class FakeOverlay:
 def _app(text_change="reread"):
     from uyomi.app import App
     app = App.__new__(App)
-    app.s = Settings(text_change=text_change)
+    auto = text_change == "reread"
+    app.s = Settings(text_change="close" if auto else text_change, auto_mode=auto, auto_delay_ms=0)
     app.overlay = FakeOverlay()
     app.layer, app.active, app.busy = None, True, True
     app.lookup_vk, app.sel_vk = None, None
@@ -262,3 +263,70 @@ def test_restore_defaults_puts_the_window_back_without_touching_the_rest(monkeyp
     dlg._accept()
     s, autostart = dlg.result_settings()
     assert (s.card_theme, s.lookup_key, s.region, autostart) == ("dark", "none", [1, 2, 30, 40], True)
+
+
+def test_the_wait_of_the_automatic_mode_is_kept_and_ends_when_it_is_turned_off(monkeypatch):
+    import time
+
+    from uyomi import app_reading
+    picture = Image.new("RGB", (80, 24), "white")
+    monkeypatch.setattr(app_reading, "capture_screen", lambda region=None: type("C", (), {"image": picture})())
+    monkeypatch.setattr(app_reading, "SETTLE_STEP_S", 0.01)
+    app, settled = _app(), []
+    app.busy, app.detector = False, object()
+    app.bridge = type("B", (), {"text_settled": type("S", (), {"emit": lambda self, det: settled.append(det)})()})()
+    app.s.auto_delay_ms = 300
+    start = time.monotonic()
+    app._settle_task(app.detector, (0, 0, 80, 24))
+    assert settled == [app.detector] and time.monotonic() - start >= 0.3
+    app.s.auto_mode, app.s.auto_delay_ms = False, 10_000
+    start = time.monotonic()
+    app._settle_task(app.detector, (0, 0, 80, 24))
+    assert time.monotonic() - start < 5
+    app._on_text_settled(app.detector)
+    assert app.closed == [True]                                   # the old text was already gone
+
+
+def test_automatic_mode_in_the_settings_window():
+    from PySide6.QtWidgets import QApplication
+
+    from uyomi.settings_ui import SettingsDialog
+    QApplication.instance() or QApplication([])
+    dlg = SettingsDialog(Settings(), autostart=False)
+    assert not dlg.auto_mode.isChecked() and not dlg.auto_delay.isEnabled() and dlg.text_change.isEnabled()
+    dlg.auto_mode.setChecked(True)
+    assert dlg.auto_delay.isEnabled() and not dlg.text_change.isEnabled()
+    for value in (0, 7, 23, 100):                                 # slider and field always together
+        dlg.auto_delay.setValue(value)
+        assert dlg.auto_seconds.value() == value / 10
+    dlg.auto_seconds.setValue(2.3)
+    assert dlg.auto_delay.value() == 23
+    dlg.auto_change.setChecked(False)
+    assert dlg.text_change.isEnabled()
+    assert dlg.auto_window.isChecked()
+    dlg.auto_window.setChecked(False)
+    dlg.auto_key.setKeySequence("Ctrl+Alt+M")
+    assert dlg._collect()
+    s, _ = dlg.result_settings()
+    assert (s.auto_mode, s.auto_on_change, s.auto_on_click, s.auto_delay_ms) == (True, False, True, 2300)
+    assert s.auto_hotkey == "ctrl+alt+m" and not s.auto_window
+    dlg.auto_click.setChecked(False)                              # nothing left to make it read again
+    assert not dlg.auto_mode.isChecked()
+    dlg.auto_mode.setChecked(True)
+    assert dlg.auto_change.isChecked() and dlg.auto_click.isChecked()
+    dlg.show_changes(Settings(auto_mode=False))                   # turned off from the icon's menu meanwhile
+    assert not dlg.auto_mode.isChecked()
+
+
+def test_the_shortcut_of_the_automatic_mode_must_be_free(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from uyomi import settings_ui
+    QApplication.instance() or QApplication([])
+    told = []
+    monkeypatch.setattr(settings_ui.QMessageBox, "warning", lambda *a: told.append(a[1]))
+    dlg = settings_ui.SettingsDialog(Settings(), autostart=False)
+    for keys, ok in (("Alt+S", False), ("M", False), ("F9", True), ("", True)):
+        dlg.auto_key.setKeySequence(keys)
+        assert dlg._collect() is ok, keys
+    assert len(told) == 2

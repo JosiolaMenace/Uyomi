@@ -324,14 +324,15 @@ class DialogsPart:
             self.notify(text.format(error=e), error=True)
         if (new.mouse_layer and not old.mouse_layer) or (new.wheel_adjust and not old.wheel_adjust):
             self._ask_layer_permission()   # Mac: these two options need the Accessibility permission
-        if (new.hotkey, new.region_hotkey) != (old.hotkey, old.region_hotkey):
+        if (new.hotkey, new.region_hotkey, new.auto_hotkey) != (old.hotkey, old.region_hotkey, old.auto_hotkey):
             self._unregister_hotkeys()
             failed = self._register_hotkeys()
             if failed:
                 self.notify(tr("Shortcut(s) already taken: {keys}. Previous shortcuts restored.").format(
                     keys=", ".join(failed)), error=True)
                 self._unregister_hotkeys()
-                self.s.hotkey, self.s.region_hotkey = old.hotkey, old.region_hotkey
+                self.s.hotkey, self.s.region_hotkey, self.s.auto_hotkey = (
+                    old.hotkey, old.region_hotkey, old.auto_hotkey)
                 self._register_hotkeys()
             if self._hotkeys_paused:   # "Apply" with a shortcut field still in use: paused until it is left
                 self._unregister_hotkeys()

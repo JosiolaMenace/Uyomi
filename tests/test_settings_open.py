@@ -150,9 +150,9 @@ def test_apply_uses_the_settings_and_keeps_the_window_open(monkeypatch):
     dlg = app._settings_dlg
     assert dlg.apply_button.text() == "Appliquer"
     dlg.card_width.setValue(135)
-    dlg.click_reread.setCurrentIndex(dlg.click_reread.findData(2))
+    dlg.auto_delay.setValue(23)
     dlg.apply_button.click()
-    assert app.s.card_width == 135 and app.s.click_reread_s == 2           # taken at once…
+    assert app.s.card_width == 135 and app.s.auto_delay_ms == 2300         # taken at once…
     assert app._settings_dlg is dlg and dlg.isVisible()                    # … the window stays open
     dlg.card_width.setValue(90)
     dlg.reject()                                                           # Cancel after Apply: applied stays

@@ -141,6 +141,11 @@ class TrayPart:
                           "Settings › Reading."))
         act.triggered.connect(lambda _=False: self.set_lookup_key("none"))
         self._lookup_actions = {"none": act}
+        act = self._auto_action = menu.addAction("")   # automatic mode, and its shortcut
+        act.setCheckable(True)
+        act.setToolTip(tr("For games and visual novels: Uyomi reads again by itself. When, and after how long, is "
+                          "chosen in Settings › Reading."))
+        act.triggered.connect(self.set_auto_mode)
 
     def _on_menu_opened(self) -> None:
         """Mac: the icon's menu opens; states updated, connections checked again."""
@@ -171,6 +176,11 @@ class TrayPart:
                 act.setEnabled(key != "region" or bool(self.s.region))
         for act in getattr(self, "_lookup_actions", {}).values():   # checked again even when clicked while on
             act.setChecked(self.s.lookup_key == "none")
+        auto = getattr(self, "_auto_action", None)
+        if auto is not None:
+            key = f" ({key_label(self.s.auto_hotkey)})" if self.s.auto_hotkey else ""
+            auto.setText(tr("Automatic mode") + key)
+            auto.setChecked(self.s.auto_mode)
         for act in self._layer_actions:
             act.setChecked(self.s.mouse_layer)
         for key, acts in self._return_actions.items():
@@ -209,7 +219,7 @@ class TrayPart:
             return
         shorter = follow_lookup_key(self.s.shorter_hotkey, old, key)
         longer = follow_lookup_key(self.s.longer_hotkey, old, key)
-        taken = {self.s.hotkey, self.s.region_hotkey, self.s.anki_hotkey, self.s.close_key}
+        taken = {self.s.hotkey, self.s.region_hotkey, self.s.anki_hotkey, self.s.close_key, self.s.auto_hotkey}
         if shorter != longer and not {shorter, longer} & taken:
             self._set_adjust_keys(False)   # picked up with the new keys at the next card
             self.s.shorter_hotkey, self.s.longer_hotkey = shorter, longer

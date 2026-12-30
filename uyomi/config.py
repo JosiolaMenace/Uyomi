@@ -94,11 +94,8 @@ AROUND_SIZES = {"small": (N_("Small (a third of the screen)"), 1 / 3),
                 "medium": (N_("Medium (half of the screen)"), 1 / 2),
                 "large": (N_("Large (two thirds of the screen)"), 2 / 3)}
 # Text changed on screen (new line of dialogue, page turned…) while the overlay is shown
-TEXT_CHANGES = {"close": N_("Close the overlay"), "reread": N_("Read the text again automatically"),
-                "nothing": N_("Do nothing")}
-# a click outside the card closed the overlay (and went to the game: next line of a visual novel): read the
-# same area again after this many seconds (0: no)
-CLICK_REREADS = (0, 1, 2, 3, 5)
+TEXT_CHANGES = {"close": N_("Close the overlay"), "nothing": N_("Do nothing")}
+AUTO_DELAY_MAX = 10_000   # automatic mode: longest wait before reading again (ms), chosen by tenths of a second
 HOVER_DELAYS = (0, 100, 200, 300, 500)   # plain hover: the mouse must stop this long (ms) before the card
 # keys held with the mouse: "Shift", "Ctrl", "Alt" (Mac: "⇧ Shift", "⌘ Command"…)
 LOOKUP_KEYS = ({k: modifier_label(k) for k in ("shift", "ctrl", "alt")}
@@ -241,8 +238,15 @@ class Settings:
     layer_click_passes: bool = True
     layer_wheel_passes: bool = True
     scroll_closes: bool = True          # Mac: scrolling the page (trackpad, wheel) closes the overlay
-    text_change: str = "close"          # text changed on screen: close, reread or nothing (see TEXT_CHANGES)
-    click_reread_s: int = 0             # overlay closed by a click: read the same area again after N s (0: no)
+    text_change: str = "close"          # text changed on screen, without automatic mode: see TEXT_CHANGES
+    # automatic mode (visual novels, games): the same area read again by itself, `auto_delay_ms` after what it shows
+    # changed, or after a click closed the overlay (and went to the game: next line)
+    auto_mode: bool = False
+    auto_on_change: bool = True
+    auto_on_click: bool = True
+    auto_delay_ms: int = 1000
+    auto_window: bool = True            # paused while another window than the one read is in front
+    auto_hotkey: str = ""               # turns the automatic mode on / off, anywhere (empty: no shortcut)
     hover_delay_ms: int = 200           # plain hover (no key): the mouse stops before the card
     scan_length: int = 20               # characters sent for lookup from the hovered character
     engine: str = "oneocr"
@@ -283,8 +287,9 @@ class Settings:
             _set_aside(path, why)
             return s
         # unknown shortcut (file edited by hand, or from another system): the default one, rather than none at all
-        for name in ("hotkey", "region_hotkey", "anki_hotkey", "close_key", "shorter_hotkey", "longer_hotkey"):
-            disabled = name in ("shorter_hotkey", "longer_hotkey") and data.get(name) == ""
+        for name in ("hotkey", "region_hotkey", "anki_hotkey", "close_key", "shorter_hotkey", "longer_hotkey",
+                     "auto_hotkey"):
+            disabled = name in ("shorter_hotkey", "longer_hotkey", "auto_hotkey") and data.get(name) == ""
             if name in data and not disabled and not valid_hotkey(data[name]):
                 del data[name]
         names = {f.name for f in fields(cls)}
@@ -303,10 +308,16 @@ class Settings:
             s.around_size = "medium"
         if "text_change" not in data and data.get("close_when_text_changes") is False:   # old setting
             s.text_change = "nothing"
+        if "auto_mode" not in data:   # until 1.4: two separate options
+            wait, change = data.get("click_reread_s"), data.get("text_change") == "reread"
+            click = type(wait) is int and 0 < wait <= 5
+            if click or change:
+                s.auto_mode, s.auto_on_change, s.auto_on_click = True, change, click
+                s.auto_delay_ms = wait * 1000 if click else 0   # a change was read as soon as the text was still
         if s.text_change not in TEXT_CHANGES:
             s.text_change = "close"
-        if s.click_reread_s not in CLICK_REREADS:
-            s.click_reread_s = 0
+        if not 0 <= s.auto_delay_ms <= AUTO_DELAY_MAX:
+            s.auto_delay_ms = cls.auto_delay_ms
         if not 0 <= s.hover_delay_ms <= 2000:
             s.hover_delay_ms = cls.hover_delay_ms
         if not 1 <= s.scan_length <= 100:

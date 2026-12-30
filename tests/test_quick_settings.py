@@ -285,7 +285,7 @@ def menus(app):
 def test_quick_menu_and_tray_menu_share_the_same_settings(app):
     menu, quick = menus(app)
     labels = [a.text().strip() for a in quick.actions() if a.text()]
-    assert labels == ["Connexions", "… Yomitan", "… Anki", "Chercher au survol",
+    assert labels == ["Connexions", "… Yomitan", "… Anki", "Chercher au survol", "Mode automatique",
                       "Souris sur le calque", "Retour de la souris", "À sa place d'avant la lecture",
                       "Là où est le pointeur d'Uyomi", "Zone lue", "Fenêtre sous la souris",
                       "Autour de la souris", "Écran entier", "Zone fixe"]
@@ -295,6 +295,23 @@ def test_quick_menu_and_tray_menu_share_the_same_settings(app):
     assert (app.s.cursor_return, app.s.capture_mode, app.s.mouse_layer) == ("pointer", "screen", False)
     assert app._mode_actions["screen"][0].isChecked() and not app._layer_actions[0].isChecked()  # right-click menu
     assert not app._return_actions["pointer"][0].isEnabled() and len(app.saved) == 3
+
+
+def test_the_automatic_mode_is_turned_on_and_off_from_the_quick_menu(app):
+    kept = menus(app)  # noqa: F841 — Qt deletes the entries with their menu
+    act = app._auto_action
+    app.active, app.click_reread = False, type("T", (), {"stop": lambda self: None})()
+    app.s.auto_on_click, app.s.auto_delay_ms = False, 2300
+    app._refresh_menu()
+    assert act.text() == "Mode automatique" and not act.isChecked()
+    act.trigger()
+    assert app.s.auto_mode and act.isChecked() and app._text_change() == "reread"
+    act.trigger()
+    assert not app.s.auto_mode and not act.isChecked() and app._text_change() == "close"
+    assert (app.s.auto_on_change, app.s.auto_on_click, app.s.auto_delay_ms) == (True, False, 2300)   # kept
+    app.s.auto_hotkey = "ctrl+alt+m"
+    app._refresh_menu()
+    assert act.text().startswith("Mode automatique (") and "M" in act.text()
 
 
 def test_the_quick_menu_offers_hover_only_and_brings_it_back(app):

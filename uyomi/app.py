@@ -26,13 +26,14 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from .anki import AnkiAdder, AnkiResult
-from .app_base import HK_ANKI, HK_CLOSE, HK_LONGER, HK_READ, HK_REGION, HK_SHORTER, Bridge, Pool
+from .app_base import HK_ANKI, HK_AUTO, HK_CLOSE, HK_LONGER, HK_READ, HK_REGION, HK_SHORTER, Bridge, Pool
 from .app_card import CardPart, Shown
 from .app_demo import DemoPart
 from .app_dialogs import DialogsPart
 from .app_mouse import MousePart
 from .app_reading import ReadingPart
 from .app_tray import TrayPart, tray_icon
+from .app_window import WINDOW_CHECK_MS, WindowPart
 from .capture import Capture
 from .card import dictionary_names
 from .change import ChangeDetector
@@ -63,7 +64,7 @@ def setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
 
 
-class App(TrayPart, DialogsPart, ReadingPart, MousePart, CardPart, DemoPart):
+class App(TrayPart, DialogsPart, ReadingPart, WindowPart, MousePart, CardPart, DemoPart):
     layer: Optional[MouseLayer] = None    # mouse on the overlay (None: turned off)
     scroll_watch = None                   # scrolling closes the overlay (Mac only, see __init__)
 
@@ -149,9 +150,11 @@ class App(TrayPart, DialogsPart, ReadingPart, MousePart, CardPart, DemoPart):
 
         self.poll = QTimer(interval=30, timeout=self._poll)
         self.watch = QTimer(interval=700, timeout=self._watch_screen)
-        # overlay closed by a click (next line of a visual novel): the same area read again a moment later
+        # automatic mode, overlay closed by a click (next line of a visual novel): the same area read again later
         self.click_reread = QTimer(singleShot=True, timeout=self._reread_after_click)
+        self.window_watch = QTimer(interval=WINDOW_CHECK_MS, timeout=self._check_window)
         self._click_reread_rect: Optional[tuple[int, int, int, int]] = None
+        self.bridge.closed_checked.connect(self._on_closed_checked)
         self.links: dict[str, Optional[bool]] = {"yomitan": None, "anki": None}   # None: not checked yet
         self.tray = self._make_tray()
         self.hotkeys = HotkeyThread(self.bridge.hotkey.emit)
@@ -218,14 +221,15 @@ class App(TrayPart, DialogsPart, ReadingPart, MousePart, CardPart, DemoPart):
     def _register_hotkeys(self) -> list[str]:
         """Registers the global shortcuts; returns those another program already uses."""
         failed = []
-        for hid, spec in ((HK_READ, self.s.hotkey), (HK_REGION, self.s.region_hotkey)):
-            if not self.hotkeys.register(hid, spec):
+        for hid, spec in ((HK_READ, self.s.hotkey), (HK_REGION, self.s.region_hotkey), (HK_AUTO, self.s.auto_hotkey)):
+            if spec and not self.hotkeys.register(hid, spec):
                 failed.append(key_label(spec))
         return failed
 
     def _unregister_hotkeys(self) -> None:
         self.hotkeys.unregister(HK_READ)
         self.hotkeys.unregister(HK_REGION)
+        self.hotkeys.unregister(HK_AUTO)
 
     def shutdown(self) -> None:
         if self._welcome_dlg is not None:   # its choice counts, as when the window is closed: installed next time
@@ -255,12 +259,14 @@ class App(TrayPart, DialogsPart, ReadingPart, MousePart, CardPart, DemoPart):
 
     def _on_hotkey(self, hid: int) -> None:
         log.info("shortcut received: %s", {HK_READ: "read", HK_CLOSE: "close", HK_REGION: "area", HK_ANKI: "anki",
-                                          HK_SHORTER: "shorter word", HK_LONGER: "longer word"}.get(hid, hid))
+                                          HK_SHORTER: "shorter word", HK_LONGER: "longer word", HK_AUTO: "automatic mode"}.get(hid, hid))
         self._cancel_selection()  # Alt+A, Alt+S…: Alt was for the shortcut, not for selecting
         if hid == HK_READ:
             self.read_screen()
         elif hid == HK_CLOSE:
             self.close_overlay()
+        elif hid == HK_AUTO:
+            self.toggle_auto_mode()
         elif hid == HK_REGION:
             self.pick_region()
         elif hid == HK_ANKI:
